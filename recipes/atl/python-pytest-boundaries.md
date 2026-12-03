@@ -1,17 +1,17 @@
 # ATL Recipe: Python (pytest + stdlib `ast`, 0 Dependencies)
 
-Проверяет границы модулей с помощью встроенного `ast` в `pytest` (в дополнение к `mypy --strict` / `ruff`).
+Механизм генерации архитектурного теста из правил, извлечённых на этапе `repo-audit` в `docs/LEDGER.md`.
 
-## Шаблон `tests/test_architecture.py`
+## Генераторный шаблон `tests/test_architecture.py`
 
 ```python
 import ast
 from pathlib import Path
 
-RULES = [
-    # (директория, запрещённые префиксы модулей, причина)
-    ("src/domain", ("fastapi", "sqlalchemy", "src.infra", "src.api"), "domain must not depend on infra/api"),
-    ("src/api", ("src.infra.db",), "api layer must go through services/ports"),
+# Заполняется детерминированно из Rule Enforcement Matrix (docs/LEDGER.md):
+# (директория_слоя, кортеж_запрещённых_префиксов, причина_из_документации)
+RULES: list[tuple[str, tuple[str, ...], str]] = [
+    # ("<source_layer_dir>", ("<forbidden_module_prefix>",), "<rule_from_doc>"),
 ]
 
 
@@ -41,7 +41,5 @@ def test_module_boundaries() -> None:
     assert violations == []
 ```
 
-## Рекомендуемые гейты в CI
-- `pytest -q` (включая `tests/test_architecture.py`)
-- `mypy --strict src/`
-- `ruff check .`
+## Интеграция в CI
+- Проверить наличие в CI: `pytest -q`, `mypy --strict <src_dir>`, `ruff check .`. Если чего-то из заявленного в доках нет в `.github/workflows/*` — добавить.

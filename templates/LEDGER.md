@@ -5,11 +5,20 @@
 > - **Next** — ближайший спринт / pre-production
 > - **Later** — масштабирование / high-load / compliance
 
+## 1. Rule Enforcement Matrix (Docs vs CI)
+
+> Заполняется на этапе `repo-audit`: каждое правило из документации проверяется на наличие реального автоматического гейта в тестах или CI.
+
+| Rule ID | Stated Rule / Invariant | Source (`doc:line`) | Enforced in CI? | Action / ATL Target |
+|---|---|---|---|---|
+| R-01 | `<правило из документации>` | `<file:line>` | No | Generate ATL test / add CI check |
+
+## 2. Production Readiness Findings & Risks
+
 | ID | Area | Finding / Risk | Impact | Horizon | Ticket / Action |
 |---|---|---|---|---|---|
-| L-01 | Architecture | _Пример: границы модулей описаны в доках, но не проверяются CI_ | High | Now | T-01 (ATL test) |
-| L-02 | Security | _Пример: нет auth / multi-tenancy для prod_ | High | Next | Documented in Target Arch |
+| L-01 | Architecture | `<находка>` | High | Now | T-01 |
 
-## Architectural Decision Log (ADR-lite)
+## 3. Architectural Decision Log (ADR-lite)
 
 - **ADR-01:** `<Решение>` — *Контекст:* `<почему>` — *Компромисс:* `<что отложили и как мигрировать>`.

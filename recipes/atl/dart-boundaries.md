@@ -1,8 +1,8 @@
 # ATL Recipe: Dart / Flutter (`dart test` + `dart:io`, 0 Dependencies)
 
-Проверяет границы слоёв (например, `lib/domain/` не импортирует `package:flutter/` или `lib/infra/`) встроенными средствами `dart:io`.
+Механизм генерации архитектурного теста из правил, извлечённых на этапе `repo-audit` в `docs/LEDGER.md`.
 
-## Шаблон `test/architecture_test.dart`
+## Генераторный шаблон `test/architecture_test.dart`
 
 ```dart
 import 'dart:io';
@@ -11,18 +11,10 @@ import 'package:test/test.dart';
 final _importRe = RegExp(r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''', multiLine: true);
 
 void main() {
-  test('enforces module boundaries (ATL)', () {
+  test('enforces module boundaries derived from repo docs (ATL)', () {
+    // Заполняется детерминированно из Rule Enforcement Matrix (docs/LEDGER.md):
     final rules = <({String dir, RegExp forbid, String reason})>[
-      (
-        dir: 'lib/domain',
-        forbid: RegExp(r'^package:flutter/|/infra/|/ui/'),
-        reason: 'domain layer must not depend on Flutter, UI or infra',
-      ),
-      (
-        dir: 'lib/ui',
-        forbid: RegExp(r'/infra/'),
-        reason: 'UI layer must talk to domain/application ports, not infra',
-      ),
+      // (dir: '<source_layer_dir>', forbid: RegExp(r'<forbidden_pattern>'), reason: '<rule_from_doc>'),
     ];
 
     final violations = <String>[];
@@ -45,6 +37,5 @@ void main() {
 }
 ```
 
-## Рекомендуемые гейты в CI
-- `dart analyze --fatal-infos`
-- `dart test` (или `flutter test`)
+## Интеграция в CI
+- Проверить наличие в CI: `dart analyze --fatal-infos` и `dart test` (или `flutter test`).

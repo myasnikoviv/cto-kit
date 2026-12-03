@@ -1,8 +1,14 @@
-# ATL Recipe: TypeScript / Node / React (Vitest, 0 Dependencies)
+# ATL Recipe: TypeScript / Node (Vitest, 0 Dependencies)
 
-Проверяет архитектурные границы (запрещённые импорты между слоями и список разрешённых runtime-зависимостей) за < 50 ms без установки `dependency-cruiser` или других пакетов.
+Механизм генерации архитектурного фитнес-теста по правилам, извлечённым на этапе `repo-audit` из документации и CI-конфига целевого репозитория. Не требует установки `dependency-cruiser` или других пакетов.
 
-## Шаблон `src/architecture.test.ts`
+## Входные данные для генерации
+Перед созданием теста возьми из `docs/LEDGER.md` (раздел `Rule Enforcement Matrix`) все правила со статусом `Enforced in CI? = No`:
+- пары `(sourceDir, forbiddenImportPattern, reason)` для границ слоёв;
+- белый список `allowedDependencies`, если документация запрещает новые runtime-зависимости;
+- при необходимости — проверку наличия/шага в `.github/workflows/*`.
+
+## Генераторный шаблон `architecture.test.ts`
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -33,20 +39,10 @@ function extractImports(source: string): string[] {
 }
 
 describe("architecture boundaries (ATL)", () => {
-  it("enforces forbidden layer imports", () => {
+  it("enforces layer boundaries derived from repo docs", () => {
     const rules: Array<{ fromDir: string; forbidPattern: RegExp; reason: string }> = [
-      // Пример: UI/presentation слой не импортирует инфраструктуру/пайплайн напрямую
-      {
-        fromDir: path.resolve("src/scene"),
-        forbidPattern: /(?:^|\/)pipeline(?:\/|$)|(?:^|\/)server(?:\/|$)/,
-        reason: "presentation layer must not import pipeline or server modules directly",
-      },
-      // Пример: доменный слой не импортирует React/UI
-      {
-        fromDir: path.resolve("src/domain"),
-        forbidPattern: /^react(?:-dom)?$|(?:^|\/)scene(?:\/|$)/,
-        reason: "domain logic must stay framework-agnostic",
-      },
+      // Заполняется детерминированно из Rule Enforcement Matrix (docs/LEDGER.md):
+      // { fromDir: path.resolve("<source_layer_dir>"), forbidPattern: /<forbidden_pattern>/, reason: "<rule_from_doc>" },
     ];
 
     const violations: string[] = [];
@@ -63,17 +59,18 @@ describe("architecture boundaries (ATL)", () => {
     expect(violations).toEqual([]);
   });
 
-  it("prevents unapproved runtime dependencies in package.json", () => {
+  it("enforces dependency policy derived from repo docs", () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf8"));
-    const allowed = new Set<string>(Object.keys(pkg.dependencies ?? {}));
-    // Зафиксируй белый список проекта, например: new Set(["react", "react-dom", ...])
+    // Заполняется из текущего baseline package.json, если политика репо запрещает новые runtime-зависимости:
+    const allowed = new Set<string>([/* "<dep_1>", "<dep_2>" */]);
+    if (allowed.size === 0) return;
     const unexpected = Object.keys(pkg.dependencies ?? {}).filter((d) => !allowed.has(d));
     expect(unexpected).toEqual([]);
   });
 });
 ```
 
-## Как адаптировать под целевой репо
-1. Подставь реальные директории слоёв из `CLAUDE.md` / `ARCHITECTURE.md`.
-2. В тесте зависимостей зафиксируй явный `allowed` список из исходного `package.json`.
-3. Проверь, что тест **падает**, если временно добавить запрещённый импорт.
+## Интеграция в CI
+1. Помести сгенерированный тест туда, где его подхватывает основной раннер (`npm test`).
+2. Проверь CI-воркфлоу (`.github/workflows/*`): если `npm test` уже там есть — правило автоматически защищено; если нет — добавь шаг запуска тестов и type-check.
+3. Проверь ложноотрицательный кейс: временно вставь запрещённый импорт, убедись что тест падает, и откати.
