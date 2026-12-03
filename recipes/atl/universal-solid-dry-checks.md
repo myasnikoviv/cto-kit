@@ -18,12 +18,13 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-const SRC_ROOT = path.resolve("src");
+// Configured during repo-audit: include ALL source roots (e.g. ["src", "worker", "server", "scripts"])
+const CODE_ROOTS = ["src"];
 const MAX_FILE_LINES = 350;
 const DRY_WINDOW = 8;
 const LEGACY_ALLOWLIST = new Set<string>([]);
 // Configured during repo-audit: adapter directories allowed to make direct external AI/HTTP calls
-const ADAPTER_DIRS = ["adapters", "infra", "transport", "server"];
+const ADAPTER_DIRS = ["adapters", "infra", "transport", "server", "worker"];
 const EXTERNAL_AI_PATTERN = /fetch\(|openai|anthropic|@elevenlabs|deepgram/i;
 
 function listSourceFiles(dir: string): string[] {
@@ -58,7 +59,7 @@ function extractRelativeImports(file: string, content: string): string[] {
 }
 
 describe("universal engineering ATL (SRP / Cycles / DRY / AI Isolation)", () => {
-  const files = listSourceFiles(SRC_ROOT);
+  const files = CODE_ROOTS.flatMap((r) => listSourceFiles(path.resolve(r)));
 
   it("enforces SRP file-size ceiling on non-legacy modules", () => {
     const oversized = files
@@ -104,8 +105,7 @@ describe("universal engineering ATL (SRP / Cycles / DRY / AI Isolation)", () => 
         const chunk = lines.slice(i, i + DRY_WINDOW).join("\n");
         const prev = seen.get(chunk);
         if (prev && prev !== rel) {
-          dupes.push(`${rel} duplicates ${DRY_WINDOW}-line block from ${prev}`);
-          break;
+          dupes.push(`${rel}:${i + 1} duplicates ${DRY_WINDOW}-line block from ${prev}`);
         }
         if (!prev) seen.set(chunk, rel);
       }
@@ -132,18 +132,22 @@ describe("universal engineering ATL (SRP / Cycles / DRY / AI Isolation)", () => 
 import ast
 from pathlib import Path
 
-SRC_ROOT = Path("src")
+CODE_ROOTS = [Path("src")]  # add all roots e.g. Path("worker"), Path("server"), Path("scripts")
 MAX_FILE_LINES = 350
 DRY_WINDOW = 8
 LEGACY_ALLOWLIST: set[str] = set()
-ADAPTER_DIRS = ("adapters", "infra", "clients")
+ADAPTER_DIRS = ("adapters", "infra", "clients", "worker", "server")
 FORBIDDEN_OUTSIDE_ADAPTERS = ("httpx", "requests", "openai", "anthropic", "boto3")
 
 
 def iter_py_files() -> list[Path]:
-    if not SRC_ROOT.exists():
-        return []
-    return [p for p in SRC_ROOT.rglob("*.py") if not p.name.startswith("test_")]
+    return [
+        p
+        for root in CODE_ROOTS
+        if root.exists()
+        for p in root.rglob("*.py")
+        if not p.name.startswith("test_")
+    ]
 
 
 def test_srp_file_size_ceiling() -> None:
@@ -169,8 +173,7 @@ def test_dry_no_duplicated_blocks() -> None:
         for i in range(max(0, len(lines) - DRY_WINDOW + 1)):
             chunk = "\n".join(lines[i : i + DRY_WINDOW])
             if chunk in seen and seen[chunk] != str(p):
-                dupes.append(f"{p} duplicates {DRY_WINDOW}-line block from {seen[chunk]}")
-                break
+                dupes.append(f"{p}:{i + 1} duplicates {DRY_WINDOW}-line block from {seen[chunk]}")
             seen.setdefault(chunk, str(p))
     assert dupes == []
 
