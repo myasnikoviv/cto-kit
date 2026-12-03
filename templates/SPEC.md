@@ -16,9 +16,9 @@
 - **Reliability & Fail-Mode:** `<fail-open / fail-closed, retry, timeout, idempotency>`
 - **Observability:** `<metrics, structured logs, token/cost tracking>`
 
-## 4. Acceptance Criteria (Testable)
-- [ ] **AC-1:** `<what is verified>` → `<command/test>`
-- [ ] **AC-2:** `<...>`
+## 4. Acceptance Criteria (Given / When / Then)
+- [ ] **AC-1:** **Given** `<precondition>`, **When** `<action>`, **Then** `<observable outcome>` → `<test/command>`
+- [ ] **AC-2:** **Given** `<...>`, **When** `<...>`, **Then** `<...>` → `<test/command>`
 
 ## 5. Out of Scope (Explicitly Deferred to Next / Later)
 - `<what is intentionally deferred and why>`

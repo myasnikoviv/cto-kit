@@ -1,32 +1,34 @@
 ---
 name: spec-intake
-description: Translate a product brief into a deterministic docs/SPEC.md (FR, NFR, Security, Acceptance Criteria, Out-of-Scope) via a short structured questionnaire.
+description: Distilled Superpowers + OpenSpec intake: clarify FR/NFR/Security, compare 2-3 approaches with trade-offs, and lock docs/SPEC.md with Given/When/Then criteria.
 ---
 
 # Spec Intake Skill
 
 ## Goal
-Eliminate hidden assumptions and rework: quickly convert a product prompt into a deterministic specification with testable acceptance criteria.
+Eliminate hidden assumptions and rework: turn a product prompt into a deterministic `docs/SPEC.md` with `Given / When / Then` acceptance criteria and create the corresponding feature Epic/Story in `docs/ledger.json` (per `contracts/ledger-contract.md`).
 
 ## Input
-Product brief / interviewer prompt + context from `docs/LEDGER.md`.
+Product brief / interviewer prompt + context from `docs/ledger.json`.
 
 ## Step-by-Step Protocol
-1. **Do not write implementation code before locking the spec.**
-2. **Ask a concise questionnaire (5–7 questions max)** covering:
+1. **No implementation code before the spec is locked.**
+2. **Clarifying Questionnaire (5–7 questions max, with `(Recommended)` defaults):**
    - **Roles & Happy Path:** who are the users and what is the core E2E demo flow?
-   - **Data & Persistence:** what is persisted, retention rules, and is full reset/deletion required (PII)?
-   - **AI / Policy / Fail-Mode:** if moderation or LLM calls exist, what happens on timeout/error (`fail-open` vs `fail-closed`), sync vs async?
-   - **Security & Access:** is auth required in this timebox or explicitly deferred to `Next`?
+   - **Data, Persistence & Privacy:** what is stored, retention/TTL, is full deletion (`Reset / Delete All`) required (GDPR/COPPA)?
+   - **AI / Guardrails / Fail-Mode:** sync vs async, timeout budget, and `fail-open` vs `fail-closed` on LLM/API failure?
+   - **Security & Access:** is auth/role isolation in scope now or explicitly deferred to `Next`?
    - **Timebox & Scope:** what is strictly `Now` vs `Out of Scope`?
-   *Provide a sensible default `(Recommended)` for each question to speed up alignment.*
-3. **Write `docs/SPEC.md`** using `templates/SPEC.md`:
+3. **Propose 2–3 Approaches & Trade-offs (CTO Step):**
+   - Present 2–3 architectural options (e.g., *Lean POC with ports* vs *Heavy external infra*), compare latency/deps/timebox risk, and recommend one.
+4. **Lock `docs/SPEC.md` (using `templates/SPEC.md`) & Update `docs/ledger.json`:**
    - `FR-1..FR-n` — concrete observable behavior.
-   - `NFR` — repo constraints (dependencies, rendering invariants, latency, security, observability).
-   - `AC-1..AC-n` — each criterion tied to a specific test or verification command.
-   - `Out of Scope` — logged in `docs/LEDGER.md` as `Next / Later`.
+   - `NFR` — repo constraints (dependencies, rendering invariants, latency, security/PII, observability).
+   - `AC-1..AC-n` — **`Given / When / Then`** scenarios, each mapped to a behavioral test or CLI command.
+   - `Out of Scope` — logged in `docs/ledger.json` (`BACKLOG`, `Next / Later`).
+   - Create the feature Epic (`E-*`) and Parent Story in `docs/ledger.json` (`status: "TODO"`).
 
 ## Definition of Done
-- All critical ambiguities resolved.
-- `docs/SPEC.md` saved and agreed.
-- Deferred items and risks logged in `docs/LEDGER.md`.
+- Ambiguities resolved and approach agreed.
+- `docs/SPEC.md` saved with `Given / When / Then` criteria.
+- Feature Epic/Story and deferred items recorded in `docs/ledger.json`.
