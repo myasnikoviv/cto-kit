@@ -1,46 +1,46 @@
 ---
 name: repo-audit
-description: Детерминированный CTO-аудит: извлечение правил из доков и CI, поиск незащищённых инвариантов (Docs vs CI), генерация ATL-тестов и первичный LEDGER.md.
+description: Deterministic CTO audit: extract rules from docs and CI, detect unenforced invariants (Docs vs CI), generate ATL tests, and produce LEDGER.md.
 ---
 
 # Repo Audit Skill
 
-## Цель
-За 3–5 минут детерминированно извлечь архитектурные и инженерные правила из документации целевого репозитория, сравнить их с тем, что реально проверяет CI, и автоматически закрыть пробелы ATL-тестами и гейтами.
+## Goal
+Within 3–5 minutes, deterministically extract architectural and engineering rules from the target repository's documentation, compare them against what CI actually enforces, close gaps with automated ATL tests, and log Production Readiness risks in `docs/LEDGER.md`.
 
-## Вход
-Корневая директория целевого репозитория.
+## Input
+Target repository root directory.
 
-## Пошаговый протокол
+## Step-by-Step Protocol
 
-1. **Собери контракты и гейты репо:**
-   - Документация: `README.md`, `CLAUDE.md` / `AGENTS.md`, `docs/*`.
-   - Сборка и CI: манифест зависимостей (`package.json` / `pyproject.toml` / `pubspec.yaml`), `.github/workflows/*` (или другой CI-конфиг).
-2. **Проверь базовую сборку и тесты:**
-   - Запусти существующие тесты, type-check и build. Зафиксируй зелёный baseline.
-3. **Извлеки матрицу «Docs vs CI» (обязательный шаг):**
-   - Выпиши каждое правило/инвариант, заявленное в документации (границы слоёв, запрещённые импорты, ограничения на зависимости, performance-инварианты, требования к тестам/линтерам).
-   - Для каждого правила проверь: **контролируется ли оно автоматически в `test` / `build` / CI?**
-   - Запиши результат в таблицу `Rule Enforcement Matrix` в `docs/LEDGER.md`.
-4. **Оцени Production Readiness по 6 осям:**
-   - **Module Boundaries & CI Enforcement** (что из п.3 не прикрыто автоматикой).
-   - **Scalability & State** (где состояние, SPOF, multi-tenancy).
-   - **Security & Privacy (PII / Compliance):** auth/authz, секреты, валидация, удаление данных, риски по `references/security/privacy-compliance.md` (EU GDPR, US CCPA, COPPA/GDPR-K для данных детей).
-   - **AI / External Resilience** (таймауты, retry, rate limits, fallback, prompt injection).
-   - **Observability & Cost** (логи, метрики, трассировка, бюджет токенов).
-   - **CI/CD & Testing** (качество тестов, проверка отката).
-5. **Синтезируй ATL-тесты из найденных пробелов:**
-   - Для каждого незащищённого архитектурного правила из таблицы (шаг 3) сгенерируй автоматический ATL-тест по механизму из `recipes/atl/` под стек репо.
-   - Обязательно включи универсальные проверки из `recipes/atl/universal-solid-dry-checks.md` (no God-files, no circular dependencies, DRY, изоляция внешних AI/HTTP вызовов, с `LEGACY_ALLOWLIST` для старого легаси).
-   - Убедись, что ATL-тест запускается в основном тестовом прогоне (`npm test` / `pytest` / `dart test`) и при необходимости добавь/обнови шаг в CI.
-   - Проверь, что тест **падает** при нарушении правила и **проходит** на чистом коде.
-6. **Выдай финальную Матрицу Аудита и запусти конвертацию в тикеты:**
-   - Выведи в ответе сводную матрицу: `ID | Area | Где найдено (file:line) | Enforced in CI? | Риск | Горизонт (Now/Next/Later)`.
-   - Сразу предложи пользователю готовый следующий шаг:
-     > «Аудит завершён и зафиксирован в `docs/LEDGER.md`. Преобразовать найденные пробелы и риски в приоритизированные архитектурные тикеты (`docs/TICKETS.md`) через `ticket-flow`?»
+1. **Collect repo contracts and gates:**
+   - Docs: `README.md`, `CLAUDE.md` / `AGENTS.md`, `docs/*`.
+   - Build & CI: dependency manifest (`package.json` / `pyproject.toml` / `pubspec.yaml`), `.github/workflows/*` (or other CI config).
+2. **Verify baseline build and tests:**
+   - Run existing tests, type-check, and build. Record the green baseline.
+3. **Extract the "Docs vs CI" Matrix (Mandatory):**
+   - List every rule/invariant stated in documentation (layer boundaries, forbidden imports, dependency restrictions, performance invariants, test/linter requirements).
+   - For each rule, verify: **is it automatically enforced in `test` / `build` / CI?**
+   - Record the result in `Rule Enforcement Matrix` inside `docs/LEDGER.md`.
+4. **Assess Production Readiness across 6 axes:**
+   - **Module Boundaries & CI Enforcement** (gaps from Step 3).
+   - **Scalability & State** (where state lives, SPOF, multi-tenancy).
+   - **Security & Privacy (PII / Compliance)** (auth/authz, secrets, validation, deletion, risks per `references/security/privacy-compliance.md` — EU GDPR, US CCPA, COPPA/GDPR-K for children's data).
+   - **AI / External Resilience** (timeouts, retries, rate limits, fallbacks, prompt injection).
+   - **Observability & Cost** (logs, metrics, tracing, token/cost accounting).
+   - **CI/CD & Testing** (behavioral test quality, revert-failure checks).
+5. **Synthesize ATL tests from discovered gaps:**
+   - For every unenforced architectural rule in Step 3, generate an automated ATL test using the stack-appropriate recipe from `recipes/atl/`.
+   - Include the universal checks from `recipes/atl/universal-solid-dry-checks.md` (no God-files, no circular dependencies, DRY, external AI/HTTP isolation, using `LEGACY_ALLOWLIST` for pre-existing tech debt).
+   - Ensure the ATL test runs in the main test suite (`npm test` / `pytest` / `dart test`) and add/update a CI step if missing.
+   - Verify the test **fails** when a rule is violated and **passes** on clean code.
+6. **Output the Audit Matrix & Ticket Handoff:**
+   - Present a concise summary matrix: `ID | Area | Location (file:line) | Enforced in CI? | Risk | Horizon (Now/Next/Later)`.
+   - Immediately propose the next step:
+     > "Audit complete and logged in `docs/LEDGER.md`. Convert these findings and gaps into prioritized architectural tickets (`docs/TICKETS.md`) via `ticket-flow`?"
 
 ## Definition of Done
-- Baseline-тесты и сборка проверены.
-- Создан `docs/LEDGER.md` с заполненной матрицей `Docs vs CI` и находками `Now / Next / Later`.
-- Все незащищённые архитектурные границы из документации закрыты сгенерированным ATL-тестом.
-- В ответе выведена итоговая Матрица Аудита и предложена конвертация находок в тикеты через `ticket-flow`.
+- Baseline tests and build verified.
+- `docs/LEDGER.md` created with `Rule Enforcement Matrix` and `Now / Next / Later` findings.
+- All unenforced architectural boundaries from docs are protected by a generated ATL test.
+- Final Audit Matrix and `ticket-flow` handoff prompt delivered.

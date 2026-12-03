@@ -1,14 +1,14 @@
 # ATL Recipe: TypeScript / Node (Vitest, 0 Dependencies)
 
-Механизм генерации архитектурного фитнес-теста по правилам, извлечённым на этапе `repo-audit` из документации и CI-конфига целевого репозитория. Не требует установки `dependency-cruiser` или других пакетов.
+Generates an automated architecture fitness test from rules extracted during `repo-audit` into `docs/LEDGER.md`. Requires zero extra packages.
 
-## Входные данные для генерации
-Перед созданием теста возьми из `docs/LEDGER.md` (раздел `Rule Enforcement Matrix`) все правила со статусом `Enforced in CI? = No`:
-- пары `(sourceDir, forbiddenImportPattern, reason)` для границ слоёв;
-- белый список `allowedDependencies`, если документация запрещает новые runtime-зависимости;
-- при необходимости — проверку наличия/шага в `.github/workflows/*`.
+## Inputs for Generation
+Pull every rule marked `Enforced in CI? = No` from `docs/LEDGER.md` (`Rule Enforcement Matrix`):
+- `(sourceDir, forbiddenImportPattern, reason)` pairs for layer boundaries;
+- `allowedDependencies` allowlist if docs forbid new runtime dependencies;
+- CI workflow verification in `.github/workflows/*` if missing.
 
-## Генераторный шаблон `architecture.test.ts`
+## Generator Template `architecture.test.ts`
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -41,7 +41,7 @@ function extractImports(source: string): string[] {
 describe("architecture boundaries (ATL)", () => {
   it("enforces layer boundaries derived from repo docs", () => {
     const rules: Array<{ fromDir: string; forbidPattern: RegExp; reason: string }> = [
-      // Заполняется детерминированно из Rule Enforcement Matrix (docs/LEDGER.md):
+      // Populated deterministically from Rule Enforcement Matrix (docs/LEDGER.md):
       // { fromDir: path.resolve("<source_layer_dir>"), forbidPattern: /<forbidden_pattern>/, reason: "<rule_from_doc>" },
     ];
 
@@ -61,7 +61,7 @@ describe("architecture boundaries (ATL)", () => {
 
   it("enforces dependency policy derived from repo docs", () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf8"));
-    // Заполняется из текущего baseline package.json, если политика репо запрещает новые runtime-зависимости:
+    // Populated from baseline package.json when repo docs forbid new runtime dependencies:
     const allowed = new Set<string>([/* "<dep_1>", "<dep_2>" */]);
     if (allowed.size === 0) return;
     const unexpected = Object.keys(pkg.dependencies ?? {}).filter((d) => !allowed.has(d));
@@ -70,7 +70,7 @@ describe("architecture boundaries (ATL)", () => {
 });
 ```
 
-## Интеграция в CI
-1. Помести сгенерированный тест туда, где его подхватывает основной раннер (`npm test`).
-2. Проверь CI-воркфлоу (`.github/workflows/*`): если `npm test` уже там есть — правило автоматически защищено; если нет — добавь шаг запуска тестов и type-check.
-3. Проверь ложноотрицательный кейс: временно вставь запрещённый импорт, убедись что тест падает, и откати.
+## CI Wiring
+1. Place the generated test where the main test runner (`npm test`) executes it.
+2. Verify `.github/workflows/*` runs `npm test` and type-checking; add a step if absent.
+3. Verify the test **fails** when a forbidden import is temporarily introduced, then revert.

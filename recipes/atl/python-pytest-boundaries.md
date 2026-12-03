@@ -1,15 +1,15 @@
 # ATL Recipe: Python (pytest + stdlib `ast`, 0 Dependencies)
 
-Механизм генерации архитектурного теста из правил, извлечённых на этапе `repo-audit` в `docs/LEDGER.md`.
+Generates an automated architecture boundary test from rules extracted during `repo-audit` into `docs/LEDGER.md`.
 
-## Генераторный шаблон `tests/test_architecture.py`
+## Generator Template `tests/test_architecture.py`
 
 ```python
 import ast
 from pathlib import Path
 
-# Заполняется детерминированно из Rule Enforcement Matrix (docs/LEDGER.md):
-# (директория_слоя, кортеж_запрещённых_префиксов, причина_из_документации)
+# Populated deterministically from Rule Enforcement Matrix (docs/LEDGER.md):
+# (layer_dir, forbidden_module_prefixes, reason_from_docs)
 RULES: list[tuple[str, tuple[str, ...], str]] = [
     # ("<source_layer_dir>", ("<forbidden_module_prefix>",), "<rule_from_doc>"),
 ]
@@ -41,5 +41,5 @@ def test_module_boundaries() -> None:
     assert violations == []
 ```
 
-## Интеграция в CI
-- Проверить наличие в CI: `pytest -q`, `mypy --strict <src_dir>`, `ruff check .`. Если чего-то из заявленного в доках нет в `.github/workflows/*` — добавить.
+## CI Wiring
+- Ensure CI runs `pytest -q`, `mypy --strict <src_dir>`, and `ruff check .`.

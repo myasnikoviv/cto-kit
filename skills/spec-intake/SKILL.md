@@ -1,32 +1,32 @@
 ---
 name: spec-intake
-description: Перевод бизнес-задачи в строгий docs/SPEC.md (FR, NFR, Security, Acceptance Criteria, Out-of-Scope) через короткий опросник.
+description: Translate a product brief into a deterministic docs/SPEC.md (FR, NFR, Security, Acceptance Criteria, Out-of-Scope) via a short structured questionnaire.
 ---
 
 # Spec Intake Skill
 
-## Цель
-Исключить скрытые ожидания и переделки: быстро перевести продуктовую вводную в детерминированную спецификацию с проверяемыми критериями приёмки.
+## Goal
+Eliminate hidden assumptions and rework: quickly convert a product prompt into a deterministic specification with testable acceptance criteria.
 
-## Вход
-Бизнес-задача / вводная от пользователя или интервьюера + контекст из `docs/LEDGER.md`.
+## Input
+Product brief / interviewer prompt + context from `docs/LEDGER.md`.
 
-## Пошаговый протокол
-1. **Не пиши код до фиксации спеки.**
-2. **Сформируй короткий опросник (5–7 вопросов максимум)**, закрывающий пробелы по осям:
-   - **Роли и Happy Path:** кто пользуется и какой главный E2E-сценарий должен работать на демо?
-   - **Данные и Persistence:** что храним, как долго, нужен ли reset/удаление (PII)?
-   - **AI / Policy / Fail-Mode:** если есть модерация или LLM — что делаем при сбое/таймауте (`fail-open` или `fail-closed`), синхронно или асинхронно?
-   - **Безопасность и доступ:** нужен ли auth в текущем timebox или осознанно выносим в `Next`?
-   - **Timebox & Scope:** что обязательно в `Now`, а что фиксируем как `Out of Scope`?
-   *Для каждого вопроса сразу предложи разумный default (Recommended), чтобы ускорить согласование.*
-3. **После ответов создай `docs/SPEC.md`** по шаблону `templates/SPEC.md`:
-   - `FR-1..FR-n` — конкретное наблюдаемое поведение.
-   - `NFR` — ограничения репо (зависимости, zero-renders, latency, security, observability).
-   - `AC-1..AC-n` — каждый критерий привязан к конкретному тесту или команде проверки.
-   - `Out of Scope` — переносится в `docs/LEDGER.md` с горизонтом `Next / Later`.
+## Step-by-Step Protocol
+1. **Do not write implementation code before locking the spec.**
+2. **Ask a concise questionnaire (5–7 questions max)** covering:
+   - **Roles & Happy Path:** who are the users and what is the core E2E demo flow?
+   - **Data & Persistence:** what is persisted, retention rules, and is full reset/deletion required (PII)?
+   - **AI / Policy / Fail-Mode:** if moderation or LLM calls exist, what happens on timeout/error (`fail-open` vs `fail-closed`), sync vs async?
+   - **Security & Access:** is auth required in this timebox or explicitly deferred to `Next`?
+   - **Timebox & Scope:** what is strictly `Now` vs `Out of Scope`?
+   *Provide a sensible default `(Recommended)` for each question to speed up alignment.*
+3. **Write `docs/SPEC.md`** using `templates/SPEC.md`:
+   - `FR-1..FR-n` — concrete observable behavior.
+   - `NFR` — repo constraints (dependencies, rendering invariants, latency, security, observability).
+   - `AC-1..AC-n` — each criterion tied to a specific test or verification command.
+   - `Out of Scope` — logged in `docs/LEDGER.md` as `Next / Later`.
 
 ## Definition of Done
-- Все критичные двусмысленности закрыты.
-- `docs/SPEC.md` сохранён и согласован с пользователем.
-- Новые риски/отложенные требования занесены в `docs/LEDGER.md`.
+- All critical ambiguities resolved.
+- `docs/SPEC.md` saved and agreed.
+- Deferred items and risks logged in `docs/LEDGER.md`.

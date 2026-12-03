@@ -1,23 +1,22 @@
 # Deterministic Code Quality & SOLID/DRY Checks (0 Dependencies)
 
-Дополнение к ATL-тестам границ: быстрые детерминированные проверки структурного качества кода, которые запускаются в CI и на этапе `independent-review`.
+Companion to ATL boundary tests: fast deterministic structural quality checks executed in CI and during `independent-review`.
 
-## 1. Обязательные гейты компилятора и линтера по стеку
-- **TypeScript / Node:** `tsc --noEmit` (строгий режим `strict: true`, без `any` в публичных контрактах) + ESLint/Biome если настроен в репо.
-- **Python:** `mypy --strict <src>` (или `pyright`) + `ruff check .` (включая правила сложности `C901`, неиспользуемых импортов, багберров `B`).
+## 1. Mandatory Compiler & Linter Gates by Stack
+- **TypeScript / Node:** `tsc --noEmit` (`strict: true`, ban `any` in public contracts) + ESLint/Biome if configured.
+- **Python:** `mypy --strict <src>` (or `pyright`) + `ruff check .` (complexity `C901`, unused imports, bugbear `B`).
 - **Dart / Flutter:** `dart analyze --fatal-infos` + `dart format --output=none --set-exit-if-changed .`.
 
-## 2. Проверка «God-файлов» и раздутых функций (SRP check)
-Для новых/изменённых файлов на ревью или в тесте качества можно прогнать быстрый скрипт (адаптируется под пороги целевого репо):
+## 2. God-File & SRP Size Check
+Run against new/modified files during review or CI (thresholds adapt to repo baseline):
 
 ```sh
-# Проверка размера изменённых файлов (порог > 350 строк — сигнал к декомпозиции по SRP)
 git diff --name-only main...HEAD | xargs -I{} sh -c 'test -f "{}" && wc -l "{}"' | awk '$1 > 350 {print "WARN SRP/size:", $0}'
 ```
 
-## 3. Чеклист поиска нарушений DRY / SOLID в diff
-На этапе `independent-review` агент обязан явно проверить:
-1. Есть ли повторяющиеся блоки > 5–8 строк (валидация, HTTP-обработка, SQL-запросы, LLM-парсинг), которые не вынесены в общий helper?
-2. Импортирует ли доменный сервис напрямую HTTP/UI/БД-драйвер вместо интерфейса (нарушение DIP)?
-3. Есть ли классы/модули, смешивающие UI/HTTP-парсинг, бизнес-логику и SQL в одном файле (нарушение SRP)?
-4. Нарушена ли инкапсуляция (публичные мутабельные поля, утечка внутренних коллекций без копии/интерфейса)?
+## 3. DRY / SOLID Diff Review Checklist
+During `independent-review`, explicitly verify:
+1. Are there duplicated blocks (> 5–8 lines) in validation, HTTP handling, SQL queries, or LLM parsing that should be extracted?
+2. Does any domain service import HTTP/UI/DB drivers directly instead of a port (DIP violation)?
+3. Does any module mix UI/HTTP parsing, business rules, and SQL in one file (SRP violation)?
+4. Is encapsulation preserved (no public mutable fields or leaked internal collections)?

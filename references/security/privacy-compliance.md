@@ -1,46 +1,46 @@
 # Security, Data Privacy & Legal Compliance Standard
 
-Этот документ задаёт обязательные требования по безопасности кода и данных (включая **EU GDPR**, **US CCPA/CPRA**, и **данные детей — COPPA / GDPR-K**). Используется на этапах `repo-audit`, `spec-intake`, `ai-pipeline-architect` и `independent-review`.
+Mandatory standards for code security and data protection (covering **EU GDPR**, **US CCPA/CPRA**, and **children's data — COPPA / GDPR-K**). Applied in `repo-audit`, `spec-intake`, `ai-pipeline-architect`, and `independent-review`.
 
 ---
 
-## 1. Базовая безопасность приложения (AppSec)
-- **Secrets Hygiene:** ни один API-ключ, токен или пароль не хранится в клиентском бандле, репозитории или логах. Внешние ключи живут на сервере/воркере с короткими клиентскими токенами и лимитами бюджета.
-- **AuthN / AuthZ & Isolation:** разделение ролей и поверхностей (например, админ/родитель ≠ публичный/детский клиент; отдельные origins или строгая авторизация на уровне API).
-- **Input Validation & Injection:** строгая валидация схем на входе; защита от SQLi (параметризованные запросы), XSS и **Prompt Injection** (разделение системной политики и untrusted user data в `PromptBuilder`).
-- **Rate Limits & Timeouts:** все внешние вызовы (особенно LLM) имеют жёсткий таймаут (`AbortSignal`), лимит размера тела и лимит бюджета/запросов.
+## 1. Application Security (AppSec)
+- **Secrets Hygiene:** no API keys, tokens, or passwords in client bundles, source files, or logs. Provider secrets stay server-side behind short-lived client tokens and budget caps.
+- **AuthN / AuthZ & Isolation:** separate roles and surfaces (e.g., admin/parent vs. public/child client; separate origins or strict API authorization).
+- **Input Validation & Injection Defense:** strict schema validation at boundaries; parameterized SQL queries; XSS protection; **Prompt Injection isolation** (separate system policy from untrusted user input).
+- **Rate Limits & Timeouts:** every external call (especially LLMs) enforces a hard timeout (`AbortSignal`), payload size limit, and request/budget cap.
 
 ---
 
-## 2. Защита данных и юридические требования (EU & US)
+## 2. Data Privacy & Legal Compliance (EU & US)
 
-### GDPR (Евросоюз)
-- **Data Minimization & Purpose Limitation:** собираем и храним только минимум данных, нужный для заявленной функции; не используем данные в других целях без отдельного согласия.
-- **Retention & Right to Erasure (Art. 17):** явный TTL / срок хранения и рабочая функция полного удаления данных пользователя (`Reset / Delete All`), удаляющая профиль, историю и алерты.
-- **PII Redaction before Logs & External AI:** телефоны, email, адреса, документы маскируются до записи в логи/телеметрию (`TelemetrySink`) и по возможности до отправки во внешние LLM.
-- **Data Residency / DPA:** в `Target Architecture` фиксируется выбор региона провайдеров (EU endpoints) и отсутствие обучения моделей на данных пользователей (zero-data-retention / DPA).
+### EU GDPR
+- **Data Minimization & Purpose Limitation:** collect and store only the minimum fields needed for the stated feature.
+- **Retention & Right to Erasure (Art. 17):** explicit TTL / retention policy and a working full-deletion path (`Reset / Delete All`) removing profiles, history, and alerts.
+- **PII Redaction before Logs & External AI:** mask phone numbers, emails, addresses, and IDs before writing logs/telemetry or sending context to external LLMs.
+- **Data Residency / DPA:** document regional endpoint selection (EU) and zero-data-retention / no-training agreements in `Target Architecture`.
 
 ### US Privacy (CCPA / CPRA)
-- Право на доступ к собранным данным, право на удаление и запрет продажи/передачи третьим лицам (запрет передачи PII в сторонние аналитики/рекламу).
+- Right to access, right to delete, and strict prohibition on selling or leaking PII to third-party analytics/ad networks.
 
-### Данные детей и уязвимых групп (COPPA — US, GDPR-K Art. 8 — EU)
-Если продукт касается общения с детьми или семейных профилей, применяются **повышенные требования**:
+### Children's Data (COPPA — US, GDPR-K Art. 8 — EU)
+When a product involves children or family profiles, apply **elevated controls**:
 1. **Verifiable Parental Consent & Role Separation:**
-   - Взрослый/родитель управляет правилами, профилем и удалением; у ребёнка нет доступа к настройкам политики, системным промптам и админке.
-   - В 2-часовом POC, если полноценный auth/consent вынесен в `Next`, это **явно фиксируется в `SPEC.md` и `LEDGER.md` как Blocker перед выходом в prod**.
-2. **Strict Data Minimization для детей:**
-   - Не собирать лишние PII ребёнка (фамилия, точная геолокация, контакты). Имя/возраст/интересы — только для персонализации с явным удалением.
-   - Запрет профилирования, поведенческого таргетинга и использования детских диалогов для дообучения моделей (Zero Retention / Opt-out у LLM-провайдера).
+   - Adults/parents control rules, profiles, and deletion; children cannot access policy settings, system prompts, or admin controls.
+   - If full auth/consent is deferred in a 2h POC, log it explicitly in `SPEC.md` and `LEDGER.md` as a **Production Blocker**.
+2. **Strict Data Minimization:**
+   - Do not collect unnecessary child PII (last name, exact location, contacts). Keep only minimal personalization fields with one-click deletion.
+   - Prohibit behavioral profiling and training external LLMs on child transcripts (Zero Data Retention).
 3. **Safety-First Guardrails (Fail-Safe):**
-   - Multi-tier проверка: быстрый детерминированный слой (PII/критичные паттерны) + LLM-классификатор со строгим контрактом.
-   - Для критичных угроз (самоповреждение, насилие, выманивание PII) — политика `fail-closed` или немедленный алерт родителю + безопасный шаблонный ответ.
+   - Multi-tier moderation: fast deterministic pre-check (PII / critical patterns) + structured LLM classifier.
+   - Critical safety categories (self-harm, abuse, PII solicitation) require `fail-closed` or immediate parent alert + safe canned fallback.
 4. **Transparency & Auditability:**
-   - Родитель видит историю/алерты и причину срабатывания guardrail, а также может в 1 клик полностью стереть все данные ребёнка.
+   - Parents can inspect alerts/history and the reason a guardrail triggered, and wipe all child data in one action.
 
 ---
 
-## 3. Что проверять на ревью и в ATL
-- Нет захардкоженных ключей и сырых `console.log(userText / transcript / token)` в продакшн-коде.
-- У всех внешних LLM/HTTP-вызовов заданы `timeout` и `max_tokens`.
-- Реализован полный `Delete / Reset` данных (без «висячих» записей в связанных таблицах).
-- В `docs/ARCHITECTURE.md` и `docs/LEDGER.md` явно отражены пробелы до полного соответствия GDPR / COPPA (auth, шифрование at-rest, EU data residency, DPA/ZDR).
+## 3. Automated & Review Verification
+- No hardcoded secrets or raw `console.log(userText / transcript / token)` in production code.
+- All external LLM/HTTP calls enforce `timeout` and `max_tokens`.
+- Full `Delete / Reset` removes all linked records without orphans.
+- `docs/ARCHITECTURE.md` and `docs/LEDGER.md` explicitly document production compliance gaps (auth, encryption at rest, EU residency, DPA/ZDR).

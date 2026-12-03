@@ -1,24 +1,24 @@
 # Product & Technical Specification
 
 ## 1. Goal & Context
-- **Problem:** `<какую бизнес-задачу решаем>`
-- **Primary Users:** `<роли пользователей>`
-- **Timebox / Mode:** `<например: 2h POC / Production MVP>`
+- **Problem:** `<business problem>`
+- **Primary Users:** `<user roles>`
+- **Timebox / Mode:** `<e.g., 2h POC / Production MVP>`
 
 ## 2. Functional Requirements
-- **FR-1:** `<конкретное наблюдаемое поведение>`
+- **FR-1:** `<concrete observable behavior>`
 - **FR-2:** `<...>`
 
 ## 3. Non-Functional Requirements
-- **Architecture & Deps:** `<границы модулей, ограничения на runtime-зависимости>`
-- **Performance / Latency:** `<бюджеты задержек, zero-render инварианты и т.д.>`
-- **Security & Privacy (PII):** `<валидация, защита от injection, удаление данных>`
+- **Architecture & Deps:** `<module boundaries, runtime dependency constraints>`
+- **Performance / Latency:** `<latency budgets, rendering invariants>`
+- **Security & Privacy (PII):** `<validation, injection defense, data deletion/retention>`
 - **Reliability & Fail-Mode:** `<fail-open / fail-closed, retry, timeout, idempotency>`
-- **Observability:** `<метрики, логи, учёт токенов/стоимости>`
+- **Observability:** `<metrics, structured logs, token/cost tracking>`
 
 ## 4. Acceptance Criteria (Testable)
-- [ ] **AC-1:** `<что проверяем>` → `<команда/тест>`
+- [ ] **AC-1:** `<what is verified>` → `<command/test>`
 - [ ] **AC-2:** `<...>`
 
 ## 5. Out of Scope (Explicitly Deferred to Next / Later)
-- `<что осознанно не делаем сейчас и почему>`
+- `<what is intentionally deferred and why>`

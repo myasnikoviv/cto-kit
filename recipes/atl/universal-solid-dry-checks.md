@@ -1,17 +1,17 @@
 # Universal ATL Recipes: OOP, SOLID, DRY & AI/Infra Boundaries (0 Dependencies)
 
-Эти проверки основаны не на жёстко зашитых именах классов, а на **универсальных архитектурных принципах**, которые адаптируются под директории конкретного репозитория из `docs/LEDGER.md` / `docs/ARCHITECTURE.md`:
+Principle-driven checks adapted to the target repository's directory structure from `docs/LEDGER.md` / `docs/ARCHITECTURE.md` (never tied to hardcoded class names):
 
-1. **No God-Files (SRP):** source-файл не превышает порог строк (например, `350` строк).
-2. **No Circular Dependencies (DIP / Acyclic Graph):** граф локальных импортов не содержит циклов (`A → B → A`).
-3. **No Copy-Paste Blocks (DRY):** одинаковые нормализованные блоки (`>= 8` строк) не дублируются между файлами.
-4. **External AI & Infra Isolation (Port/Adapter Boundary):** прямые вызовы внешних AI SDK / HTTP-эндпоинтов / БД разрешены только в слое адаптеров (`ADAPTER_DIRS`), а не в UI или чистом домене.
+1. **No God-Files (SRP):** source files stay below the line ceiling (e.g. `350` lines).
+2. **No Circular Dependencies (DIP / Acyclic Graph):** local module imports contain zero cycles (`A → B → A`).
+3. **No Copy-Paste Blocks (DRY):** normalized blocks (`>= 8` lines) do not duplicate across files.
+4. **External AI & Infra Isolation (Port/Adapter Boundary):** direct external AI SDK / HTTP / DB calls are restricted to designated adapter directories (`ADAPTER_DIRS`), never UI or pure domain modules.
 
-> Для исторического легаси используй `LEGACY_ALLOWLIST` со ссылкой на `LEDGER.md`, чтобы новые и изменённые файлы проверялись на 100% строго.
+> For pre-existing legacy debt, record items in `LEGACY_ALLOWLIST` linked to `docs/LEDGER.md` so all new and modified files are enforced at 100%.
 
 ---
 
-## Вариант 1: TypeScript / Node (Vitest, 0 Dependencies)
+## Option 1: TypeScript / Node (Vitest, 0 Dependencies)
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -22,7 +22,7 @@ const SRC_ROOT = path.resolve("src");
 const MAX_FILE_LINES = 350;
 const DRY_WINDOW = 8;
 const LEGACY_ALLOWLIST = new Set<string>([]);
-// Настраивается по итогам repo-audit: директории адаптеров, где разрешены прямые внешние AI/HTTP вызовы
+// Configured during repo-audit: adapter directories allowed to make direct external AI/HTTP calls
 const ADAPTER_DIRS = ["adapters", "infra", "transport", "server"];
 const EXTERNAL_AI_PATTERN = /fetch\(|openai|anthropic|@elevenlabs|deepgram/i;
 
@@ -126,7 +126,7 @@ describe("universal engineering ATL (SRP / Cycles / DRY / AI Isolation)", () => 
 
 ---
 
-## Вариант 2: Python (pytest + stdlib `ast`, 0 Dependencies)
+## Option 2: Python (pytest + stdlib `ast`, 0 Dependencies)
 
 ```python
 import ast

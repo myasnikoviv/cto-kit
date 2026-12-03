@@ -1,8 +1,8 @@
 # ATL Recipe: Dart / Flutter (`dart test` + `dart:io`, 0 Dependencies)
 
-Механизм генерации архитектурного теста из правил, извлечённых на этапе `repo-audit` в `docs/LEDGER.md`.
+Generates an automated architecture boundary test from rules extracted during `repo-audit` into `docs/LEDGER.md`.
 
-## Генераторный шаблон `test/architecture_test.dart`
+## Generator Template `test/architecture_test.dart`
 
 ```dart
 import 'dart:io';
@@ -12,7 +12,7 @@ final _importRe = RegExp(r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''', multiL
 
 void main() {
   test('enforces module boundaries derived from repo docs (ATL)', () {
-    // Заполняется детерминированно из Rule Enforcement Matrix (docs/LEDGER.md):
+    // Populated deterministically from Rule Enforcement Matrix (docs/LEDGER.md):
     final rules = <({String dir, RegExp forbid, String reason})>[
       // (dir: '<source_layer_dir>', forbid: RegExp(r'<forbidden_pattern>'), reason: '<rule_from_doc>'),
     ];
@@ -37,5 +37,5 @@ void main() {
 }
 ```
 
-## Интеграция в CI
-- Проверить наличие в CI: `dart analyze --fatal-infos` и `dart test` (или `flutter test`).
+## CI Wiring
+- Ensure CI runs `dart analyze --fatal-infos` and `dart test` (or `flutter test`).

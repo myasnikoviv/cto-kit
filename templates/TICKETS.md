@@ -2,15 +2,15 @@
 
 ## Now (In Scope)
 
-### T-01: `<Название тикета>`
+### T-01: `<Ticket Title>`
 - **Stream:** `Stream A` (can run in parallel with: `T-02`)
-- **Owned Files:** `<точный список директорий/файлов>`
-- **Contract / Inputs:** `<ссылка на интерфейс в ARCHITECTURE.md>`
+- **Owned Files:** `<exact list of directories/files>`
+- **Contract / Inputs:** `<reference to interface in ARCHITECTURE.md or LEDGER.md>`
 - **Acceptance Criteria:**
-  - [ ] `<критерий 1>`
-  - [ ] Тест падает при откате изменения
+  - [ ] `<criterion 1>`
+  - [ ] Test fails when the change is reverted
 - **Verification Commands:**
-  - `<например: npm test -- path/to/test && npm run build>`
+  - `<e.g., npm test -- path/to/test && npm run build>`
 - **Status:** `TODO` | `IN_PROGRESS` | `DONE`
 
 ---
@@ -19,4 +19,4 @@
 
 | Ticket | Source | Summary | Trigger to Start |
 |---|---|---|---|
-| N-01 | L-02 | `<описание>` | `<когда брать в работу>` |
+| N-01 | L-02 | `<summary>` | `<when to promote to Now>` |

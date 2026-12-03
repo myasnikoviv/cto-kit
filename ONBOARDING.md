@@ -1,57 +1,58 @@
 # cto-kit Onboarding & Orchestration Guide
 
-> **Инструкция для агента-оркестратора.**
-> Этот файл — единая точка входа для подключения `cto-kit` к любому целевому репозиторию. Не копируй весь `cto-kit` в целевой проект; читай нужные скиллы по пути и создавай в целевом проекте только рабочие артефакты (`docs/LEDGER.md`, `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `docs/TICKETS.md` и ATL-тест).
+> **Orchestrator Instructions.**
+> This file is the single entry point for applying `cto-kit` to any target repository. Do not copy `cto-kit` into the target repo; read the required skills by path and create only working artifacts in the target repo (`docs/LEDGER.md`, `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `docs/TICKETS.md`, and ATL tests).
 
 ---
 
-## 1. Стандартный конвейер работы (Workflow)
+## 1. Standard Execution Pipeline
 
-Выполняй этапы последовательно, если пользователь не указал конкретный скилл напрямую:
+Run stages sequentially unless the user explicitly invokes a specific skill:
 
-| Этап | Скилл | Вход | Выход в целевом репо |
+| Stage | Skill | Input | Output in Target Repo |
 |---|---|---|---|
-| **0. Audit (15 min)** | `skills/repo-audit/SKILL.md` → `ticket-flow` | Текущий репозиторий | Матрица аудита + `docs/LEDGER.md` + ATL-тест + **архитектурные тикеты** |
-| **1. Discovery** | `skills/spec-intake/SKILL.md` | Бизнес-задача / вводная | `docs/SPEC.md` (после ответов на опросник) |
+| **0. Audit (15 min)** | `skills/repo-audit/SKILL.md` → `ticket-flow` | Target repository | Audit Matrix + `docs/LEDGER.md` + ATL tests + **Architectural Tickets** |
+| **1. Discovery** | `skills/spec-intake/SKILL.md` | Product brief / prompt | `docs/SPEC.md` (after intake answers) |
 | **2. Architecture** | `skills/ai-pipeline-architect/SKILL.md` | `SPEC.md` + `LEDGER.md` | `docs/ARCHITECTURE.md` (POC + Target Prod) |
-| **3. Planning & Build** | `skills/ticket-flow/SKILL.md` | `SPEC.md` + `ARCHITECTURE.md` + `LEDGER.md` | `docs/TICKETS.md` + код + тесты (TDD) |
-| **4. Review** | `skills/independent-review/SKILL.md` | `git diff` + `SPEC.md` + `REVIEW_GATE.md` | Отчёт ревью (Blocker/Major/Minor) + фиксы |
+| **3. Planning & Build** | `skills/ticket-flow/SKILL.md` | `SPEC.md` + `ARCHITECTURE.md` + `LEDGER.md` | `docs/TICKETS.md` + code + tests (TDD) |
+| **4. Review** | `skills/independent-review/SKILL.md` | `git diff` + `SPEC.md` + `REVIEW_GATE.md` | Review report (`Blocker/Major/Minor`) + fixes |
 
 ---
 
-## 2. Детект стека и подключение стандартов (Best Practices & ATL)
+## 2. Stack Detection & Mandatory Standards
 
-Перед запуском Этапа 0 определи стек целевого репозитория и **обязательно подключи** единые инженерные стандарты (`references/engineering/solid-oop-dry.md`, `references/security/privacy-compliance.md`, `recipes/atl/universal-solid-dry-checks.md`, `recipes/atl/code-quality-checks.md`), а также профильный гайд и ATL-рецепт:
+Before running Stage 0, detect the target repository stack and **load** the universal engineering standards (`references/engineering/solid-oop-dry.md`, `references/security/privacy-compliance.md`, `recipes/atl/universal-solid-dry-checks.md`, `recipes/atl/code-quality-checks.md`), plus the matching stack guide and ATL recipe:
 - `package.json` + `tsconfig.json` / `vitest` → `references/stacks/typescript-node-react.md` + `recipes/atl/ts-vitest-boundaries.md`
 - `pyproject.toml` / `pytest.ini` → `references/stacks/python.md` + `recipes/atl/python-pytest-boundaries.md`
 - `pubspec.yaml` → `references/stacks/dart-flutter.md` + `recipes/atl/dart-boundaries.md`
 
-Всегда уважай существующие правила целевого репозитория (`CLAUDE.md`, `AGENTS.md`, `docs/conventions.md`, CI-пайплайны). Если правило `cto-kit` конфликтует с правилом целевого репо — **приоритет у целевого репо**, а расхождение фиксируется в `docs/LEDGER.md`.
+Always respect the target repository's existing conventions (`CLAUDE.md`, `AGENTS.md`, `docs/conventions.md`, CI workflows). If a `cto-kit` guideline conflicts with a target repo rule, **the target repo wins** — log the conflict in `docs/LEDGER.md`.
 
 ---
 
-## 3. Мультимодельная маршрутизация и параллельные агенты
+## 3. Multi-Model Routing & Parallel Agents
 
-Используй разные классы моделей под разные типы задач (конкретную модель выбирай из доступных в текущей среде — Antigravity / Codex):
+Route tasks to model classes based on cognitive load (pick concrete models available in your current environment):
 
-| Роль | Класс модели | Примеры | Задача |
-|---|---|---|---|
-| **Orchestrator / Architect** | Top Reasoning | Gemini 4 Neon / Pro, Claude Opus, GPT-Reasoning | Аудит, `SPEC.md`, `ARCHITECTURE.md`, приоритизация `TICKETS.md`, финальная сборка |
-| **Scout / Researcher** | Fast / Light | Gemini Flash, Mini | Быстрое сканирование репы, поиск импортов, генерация фикстур |
-| **Builders (Parallel)** | Fast Coding | Gemini 4 Hydrogen, Claude Sonnet, Codex/GPT | Параллельная реализация изолированных тикетов + TDD-тесты |
-| **Independent Reviewer** | **Другая модельная семья** (Clean Context) | Любая сильная модель, **не** писавшая код | Независимое ревью `git diff` по `REVIEW_GATE.md` |
+| Role | Model Class | Purpose |
+|---|---|---|
+| **Orchestrator / Architect** | Top Reasoning | Audit, `SPEC.md`, `ARCHITECTURE.md`, `TICKETS.md` prioritization, final integration |
+| **Scout / Researcher** | Fast / Light | Codebase scanning, import discovery, fixture generation |
+| **Builders (Parallel)** | Fast Coding | Parallel implementation of isolated tickets + TDD tests |
+| **Independent Reviewer** | **Different Model Family** (Clean Context) | Unbiased `git diff` audit against `REVIEW_GATE.md` |
 
-### Правила параллельного исполнения
-1. **Сначала контракты, потом параллель:** не запускай параллельных воркеров, пока в `ARCHITECTURE.md` не зафиксированы общие типы/интерфейсы и в `TICKETS.md` не разведены границы владения файлами.
-2. **Непересекающиеся файлы:** каждый параллельный воркер владеет строго своим списком файлов (например: Поток A — `server/`, Поток B — `src/lib/ai/`, Поток C — `src/ui/`). Общие файлы (`route.ts`, `App.tsx`) интегрирует оркестратор на точке синхронизации.
-3. **Sync Checkpoint:** после каждого параллельного батча оркестратор прогоняет полный тестовый набор + type-check/build и делает один чистый коммит.
+### Parallel Execution Rules
+1. **Contracts First, Then Fan-Out:** never launch parallel builders until shared types/interfaces are frozen in `ARCHITECTURE.md` and file ownership is disjoint in `TICKETS.md`.
+2. **Disjoint File Ownership:** each builder owns strictly its assigned files/directories. Shared entry points are wired by the orchestrator at sync checkpoints.
+3. **Sync Checkpoint:** after each parallel batch, the orchestrator integrates entry points, runs the full test suite + type-check/build, and creates a clean commit.
 
 ---
 
-## 4. Команды быстрого вызова (шпаргалка для пользователя)
+## 4. Quick User Prompts
 
-- *«Подключи `cto-kit` и прогони `repo-audit`»* → Этап 0 (`LEDGER.md` + ATL-тест).
-- *«Запусти `spec-intake` на эту задачу: ...»* → Этап 1 (опросник → `SPEC.md`).
-- *«Собери `ARCHITECTURE.md` через `ai-pipeline-architect` и нарежь `TICKETS.md` через `ticket-flow`»* → Этап 2.
-- *«Запусти параллельных билдеров по тикетам `Now`»* → Этап 3.
-- *«Прогони `independent-review` на другой модели по `git diff`»* → Этап 4.
+- *"Attach `cto-kit` and run `repo-audit`"* → Stage 0 (Audit Matrix + `LEDGER.md` + ATL tests).
+- *"Convert `LEDGER.md` into architectural tickets via `ticket-flow`"* → Architectural backlog in `TICKETS.md`.
+- *"Run `spec-intake` for this task: ..."* → Stage 1 (questionnaire → `SPEC.md`).
+- *"Design `ARCHITECTURE.md` via `ai-pipeline-architect` and slice `TICKETS.md` via `ticket-flow`"* → Stage 2.
+- *"Launch parallel builders for `Now` tickets"* → Stage 3.
+- *"Run `independent-review` on another model against `git diff`"* → Stage 4.

@@ -1,21 +1,22 @@
 # cto-kit
 
-Универсальный стек-агностичный набор инженерных скиллов, архитектурных рецептов и шаблонов для быстрого входа в любой репозиторий, декомпозиции продуктовых задач, проектирования AI-пайплайнов и мультиагентной разработки.
+Universal, stack-agnostic engineering skills, architecture recipes, and templates for rapid repository onboarding, product-to-spec decomposition, AI pipeline design, and multi-agent execution.
 
-## Быстрый старт (единая точка входа)
+## Quick Start (Single Entry Point)
 
-В любой рабочей сессии просто скажи агенту-оркестратору:
+In any working session, tell the orchestrator agent:
 
-> «Прочитай `/Users/myasnikoviv/development/cto-kit/ONBOARDING.md` и подключи нужный workflow к текущему репозиторию.»
+> "Read `/Users/myasnikoviv/development/cto-kit/ONBOARDING.md` and attach the workflow to the current repository."
 
-## Структура
+## Structure
 
-- [`ONBOARDING.md`](./ONBOARDING.md) — **единая точка входа**: пошаговый walkthrough подключения, выбор стека, схема мультимодельной и мультиагентной оркестрации.
-- `skills/` — короткие детерминированные скиллы (40–80 строк каждый, чтобы не раздувать контекст):
-  - [`repo-audit`](./skills/repo-audit/SKILL.md) — аудит репозитория, Production Readiness, первичный `LEDGER.md` и ATL-тесты границ.
-  - [`spec-intake`](./skills/spec-intake/SKILL.md) — опросник для перевода бизнес-задачи в `SPEC.md` (FR/NFR/Security/Acceptance Criteria).
-  - [`ai-pipeline-architect`](./skills/ai-pipeline-architect/SKILL.md) — разделение бизнес-логики и оркестрации, матрица выбора оркестратора, порты `PromptBuilder`, `GuardrailEngine`, `TelemetrySink` (`references/`).
-  - [`ticket-flow`](./skills/ticket-flow/SKILL.md) — PM-приоритизация (`Now / Next / Later`), нарезка `TICKETS.md` и параллельное исполнение воркерами.
-  - [`independent-review`](./skills/independent-review/SKILL.md) — кросс-модельное ревью diff'а в чистом контексте по `REVIEW_GATE.md`.
-- `recipes/atl/` — zero-dependency рецепты архитектурных фитнес-тестов для TypeScript/Vitest, Python/pytest и Dart.
-- `templates/` — шаблоны `LEDGER.md`, `SPEC.md`, `TICKETS.md`, `REVIEW_GATE.md`.
+- [`ONBOARDING.md`](./ONBOARDING.md) — **single entry point**: walkthrough, stack detection, multi-model routing, and parallel execution rules.
+- `skills/` — concise, deterministic skills (40–80 lines each to keep context lean):
+  - [`repo-audit`](./skills/repo-audit/SKILL.md) — repository audit, Docs-vs-CI matrix, Production Readiness, `LEDGER.md`, and ATL boundary tests.
+  - [`spec-intake`](./skills/spec-intake/SKILL.md) — structured intake questionnaire (FR/NFR/Security/Acceptance Criteria) → `SPEC.md`.
+  - [`ai-pipeline-architect`](./skills/ai-pipeline-architect/SKILL.md) — domain vs. orchestration separation, ports, and `references/` (orchestration matrix, guardrails, observability).
+  - [`ticket-flow`](./skills/ticket-flow/SKILL.md) — PM prioritization (`Now / Next / Later`), `TICKETS.md`, parallel builders, and TDD sync checkpoints.
+  - [`independent-review`](./skills/independent-review/SKILL.md) — cross-model diff review in a clean context against `REVIEW_GATE.md`.
+- `recipes/atl/` — zero-dependency Architecture Test Layer (ATL) recipes for TypeScript, Python, and Dart.
+- `references/` — engineering standards (OOP/SOLID/DRY), stack guides (TS, Python, Dart), and privacy/compliance (GDPR, CCPA, COPPA).
+- `templates/` — `LEDGER.md`, `SPEC.md`, `TICKETS.md`, `REVIEW_GATE.md`.

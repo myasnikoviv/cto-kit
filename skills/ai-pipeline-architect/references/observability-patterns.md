@@ -1,45 +1,18 @@
 # AI Observability, Cost Accounting & Evals
 
-Нельзя управлять AI-системой в продакшене, если не измерять задержку, стоимость и качество решений.
+You cannot operate an AI system in production without measuring latency, token cost, and decision quality.
 
-## 1. Порт `TelemetrySink`
+## 1. Telemetry Port
+All AI calls emit structured metrics through one interface (`traceId`, `operation`, `model`, `latencyMs`, `promptTokens`, `completionTokens`, `estimatedCostUsd`, `outcome`, `guardrailAction`):
+- **POC (0 dependencies):** structured JSON logger (never logging raw secrets or unmasked PII) + in-memory/DB counters (calls, p95 latency, tokens, guardrail hit rate).
+- **Production:** **LangFuse** / **Arize Phoenix** (prompt versions, cost per model, eval datasets) + **OpenTelemetry** (end-to-end `traceId` from client → API → worker/Temporal → LLM).
 
-Вся телеметрия AI-вызовов проходит через единый интерфейс — бизнес-код не знает про конкретный бэкенд мониторинга:
+## 2. Token & Budget Controls
+1. **Hard Input Caps:** max body size, bounded conversation window (last N turns or rolling summary), `max_tokens` per call.
+2. **Atomic Budget Guard:** reserve worst-case cost before the upstream call and settle actual `usage` afterwards.
+3. **Model Tiering:** fast/cheap models (`flash` / `mini`) for classification and extraction; reasoning models only where needed.
 
-```ts
-export interface LlmCallMetric {
-  traceId: string;
-  operation: string; // e.g. "guardrail.classify", "summary.generate"
-  model: string;
-  latencyMs: number;
-  promptTokens?: number;
-  completionTokens?: number;
-  estimatedCostUsd?: number;
-  outcome: "ok" | "timeout" | "error" | "parse_error";
-  guardrailAction?: "allow" | "flag" | "block";
-}
-
-export interface TelemetrySink {
-  recordLlmCall(metric: LlmCallMetric): void;
-}
-```
-
-### POC vs Production адаптеры
-- **POC (0 зависимостей):** `StructuredLogTelemetrySink` — пишет компактные JSON-строки (никогда не логирует сырые секреты или PII!) + агрегирует счётчики в памяти/БД (общее число вызовов, p95 latency, потраченные токены, % срабатываний guardrails).
-- **Production:**
-  - **LangFuse** / **Arize Phoenix** — трассировка промптов, версий `PROMPT_VERSION`, стоимости по моделям и датасетов для evals.
-  - **OpenTelemetry (OTel)** — сквозной `traceId` от клиента (голос/UI) → API → Worker/Temporal → LLM-провайдер → Prometheus/Grafana/Datadog.
-
----
-
-## 2. Контроль бюджета и токенов
-1. **Hard caps на входе:** лимит размера тела запроса, лимит истории контекста (окно последних N реплик или rolling summary), `max_tokens` на каждый вызов.
-2. **Atomic Budget Guard:** на уровне прокси/бэкенда — резервирование бюджета перед вызовом и перерасчёт по фактическому `usage` после ответа.
-3. **Model Tiering:** дешёвые быстрые модели (`flash` / `mini`) для классификации и экстракции, тяжёлые — только там, где реально нужен reasoning.
-
----
-
-## 3. Eval-тесты (качество AI как часть CI)
-- Держи небольшой золотой набор фикстур (`eval-cases.json`): позитивные, негативные, пограничные (edge cases) и попытки prompt injection.
-- В unit CI: прогоняй `PromptBuilder` и Tier-1 детерминированные правила на всём наборе (0 мс, 0 денег) + тестируй парсер/валидатор ответов LLM на моках (включая битый JSON и таймаут).
-- В live/eval прогоне (по флагу окружения): прогоняй реальную модель по золотому датасету и считай precision/recall.
+## 3. Eval Tests as CI
+- Maintain a golden fixture set (`eval-cases.json`): positive, negative, edge cases, and prompt injection attempts.
+- **Unit CI (0 ms, $0):** run prompt assembly and Tier-1 rules across all cases + test JSON parser/error handling with mocked LLM responses (malformed JSON, timeouts).
+- **Live Eval (env-gated):** run the real model against the golden set and track precision/recall.

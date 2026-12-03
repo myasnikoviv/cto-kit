@@ -1,29 +1,14 @@
 # Orchestration Selection Matrix
 
-Главный принцип CTO: **бизнес-логика (доменные правила, промпты, классификаторы) никогда не зависит от оркестратора**. Оркестратор вызывается через тонкий порт (`WorkflowOrchestrator`), который легко подменить при росте нагрузки.
+Core CTO principle: **domain logic (rules, prompts, classifiers) never depends on the orchestrator**. Orchestration sits behind a thin port so it can be swapped as scale and SLA evolve.
 
-## Как выбрать инструмент оркестрации
-
-| Сценарий / Требования | Рекомендованный инструмент | Почему | Когда переходить на следующий уровень |
+| Workload / Requirements | Recommended Tool | Why | Trigger to Upgrade |
 |---|---|---|---|
-| **POC / 2h live-coding / < 10 RPS**, короткие шаги (< 10s), без распределённых транзакций | **In-process Runner + Idempotent Store** (SQLite/Postgres + retry/timeout) | 0 лишней инфры, мгновенный локальный запуск, 100% детерминированные unit-тесты | Когда процессы должны переживать рестарты, нужны длинные паузы или горизонтальное масштабирование воркеров |
-| **Фоновая обработка / буферизация пиков** (анализ реплик, вебхуки, алерты, без сложного графа) | **Message Queue** (BullMQ / Redis, SQS, Cloudflare Queues) | Декаплинг от hot path (не тормозит голос/UI), DLQ, простые ретраи | Когда появляются многошаговые саги, compensation logic, human-in-the-loop ожидания на часы/дни |
-| **Сложные stateful AI-графы** (циклы, ветвления, tool-calling агенты, human-in-the-loop) | **LangGraph** (или явный State Machine + Durable storage) | Явный контроль графа состояний и чекпоинтов без «магии» цепочек | Когда критична жёсткая durability на уровне распределённой системы, SLA на миллионы воркфлоу и строгий replay |
-| **Mission-critical durable workflows** (биллинг, multi-step AI pipelines, SLA, долгие ожидания, саги) | **Temporal** (или Cloudflare/Vercel Workflows для serverless) | Crash-proof execution, детерминированный replay, версионирование воркфлоу, встроенные таймауты/ретраи/таймеры | — (production-стандарт для high-reliability orchestration) |
+| **POC / 2h live-coding / < 10 RPS**, short steps (< 10s), no distributed sagas | **In-process Runner + Idempotent Store** (SQLite/Postgres + retry/timeout) | Zero extra infra, instant local run, 100% deterministic unit tests | Processes must survive restarts, long pauses, or horizontal worker scaling |
+| **Background jobs / traffic buffering** (async analysis, webhooks, alerts) | **Message Queue** (BullMQ/Redis, SQS, Cloudflare Queues) | Decouples hot path from voice/UI latency, DLQ, simple retries | Multi-step sagas, compensations, or multi-hour human-in-the-loop waits |
+| **Complex stateful AI graphs** (cycles, branching, tool-calling, HITL) | **LangGraph** (or explicit State Machine + Durable storage) | Explicit state graph and checkpointing without opaque chain magic | Mission-critical durability, strict replay, millions of concurrent workflows |
+| **Mission-critical durable workflows** (billing, multi-step AI pipelines, SLAs) | **Temporal** (or Cloudflare/Vercel Workflows for serverless) | Crash-proof execution, deterministic replay, workflow versioning, built-in timers/retries | — (production standard for high-reliability orchestration) |
 
-## Контракт порта (пример на TypeScript)
-
-```ts
-export interface WorkflowJob<TPayload> {
-  idempotencyKey: string;
-  type: string;
-  payload: TPayload;
-}
-
-export interface WorkflowOrchestrator {
-  enqueue<TPayload>(job: WorkflowJob<TPayload>): Promise<void>;
-}
-```
-
-- В POC: `InProcessOrchestrator` выполняет задачу асинхронно с таймаутом, retry и проверкой `idempotencyKey` в БД.
-- В Prod: `TemporalOrchestrator` вызывает `client.workflow.start(...)` с тем же `workflowId = idempotencyKey`. Бизнес-код не меняется ни на строку.
+## Port Pattern
+- **POC:** in-process async runner with `AbortSignal.timeout`, bounded retries, and `idempotencyKey` checked in DB.
+- **Prod:** Temporal adapter starting a workflow with `workflowId = idempotencyKey` — zero changes to domain code.

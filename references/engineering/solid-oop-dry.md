@@ -1,21 +1,21 @@
 # Engineering Standards: OOP, SOLID & DRY
 
-Эти правила обязательны для всего нового и изменённого кода и проверяются как на этапе проектирования (`ai-pipeline-architect`), так и на финальном гейте (`independent-review` + `code-quality-checks`).
+Mandatory for all new and modified code. Enforced at design time (`ai-pipeline-architect`) and at the final review gate (`independent-review` + `code-quality-checks`).
 
-## 1. OOP & Инкапсуляция
-- **Hide internals, expose behavior:** внутреннее состояние (БД, сокеты, кеш, буферы, таймеры) инкапсулируется в классах/модулях с узким публичным API. Никакой прямой мутации внутренних структур снаружи.
-- **Tell, Don't Ask:** логика принятия решений по состоянию объекта живёт внутри самого объекта/сервиса, а не вытаскивается через цепочки геттеров в вызывающий код.
-- **Explicit Lifecycle:** ресурсы с состоянием (соединения, потоки, подписки) имеют явные `start()` / `stop()` / `dispose()` и гарантированно очищаются.
+## 1. OOP & Encapsulation
+- **Hide internals, expose behavior:** encapsulate internal state (DB handles, sockets, caches, buffers, timers) behind a narrow public API. Never mutate internal structures from outside.
+- **Tell, Don't Ask:** state-based decisions belong inside the owning object/service rather than pulling getters into callers.
+- **Explicit Lifecycle:** stateful resources (connections, streams, subscriptions) expose explicit `start()` / `stop()` / `dispose()` methods and clean up deterministically.
 
-## 2. SOLID на практике
-- **S (Single Responsibility):** один модуль/класс — одна причина для изменения. Разделяй: *Transport/HTTP* ≠ *Orchestration* ≠ *Domain Logic* ≠ *Persistence* ≠ *UI Presentation*.
-  - Ориентир: функция ≤ 40–50 строк, файл ≤ 250–300 строк, вложенность ≤ 3 уровней (ранний `return`).
-- **O (Open/Closed):** новые провайдеры, каналы, правила guardrails или стратегии добавляются через реализацию общего интерфейса/таблицы обработчиков, без переписывания `if/else` по всему проекту.
-- **L (Liskov Substitution):** любая реализация порта (`VoiceSession`, `GuardrailEngine`, `TelemetrySink`, `Repository`) соблюдает один и тот же контракт ошибок, таймаутов и граничных значений (`null` vs исключение).
-- **I (Interface Segregation):** узкие ролевые интерфейсы вместо одного «жирного» `GodService`. Клиенту передаётся только тот порт, который ему нужен.
-- **D (Dependency Inversion):** домен и бизнес-сервисы зависят от абстракций (портов), а не от конкретных SDK (`fetch`, `sqlite`, `OpenAI`, `Temporal`). Зависимости передаются через конструктор/параметры (DI).
+## 2. SOLID in Practice
+- **S (Single Responsibility):** one module/class = one reason to change. Separate *Transport/HTTP* ≠ *Orchestration* ≠ *Domain Logic* ≠ *Persistence* ≠ *UI Presentation*.
+  - Target ceiling: function ≤ 40–50 lines, file ≤ 250–300 lines, nesting ≤ 3 levels (use early returns).
+- **O (Open/Closed):** add new providers, channels, guardrail rules, or strategies by implementing a shared interface or handler table rather than editing `if/else` chains everywhere.
+- **L (Liskov Substitution):** every implementation of a port honors the exact same error, timeout, and boundary-value contract (`null` vs throwing).
+- **I (Interface Segregation):** prefer narrow role-specific interfaces over one fat `GodService`. Inject only what the consumer needs.
+- **D (Dependency Inversion):** domain and business services depend on abstractions (ports), never directly on concrete SDKs (`fetch`, `sqlite`, `OpenAI`, `Temporal`). Inject dependencies via constructor/parameters.
 
 ## 3. DRY (Don't Repeat Yourself)
-- **Rule of Three (или 2+ для бизнес-правил):** одинаковая логика валидации, маппинга, ретраев или форматирования выносится в один shared helper / базовый класс / параметризованную таблицу.
-- **Single Source of Truth для контрактов:** схемы, типы и константы (например, допустимые темы, статусы, лимиты) задаются в одном месте и переиспользуются на сервере, клиенте и в тестах.
-- **Но не ложный DRY:** две похожие штуки из *разных* доменов с разными причинами изменения не склеиваются в одну абстракцию раньше времени.
+- **Rule of Three (or 2+ for business rules):** extract repeated validation, mapping, retry, or formatting logic into one shared helper, base class, or parameterized table.
+- **Single Source of Truth:** schemas, types, and domain constants live in one place and are shared across server, client, and tests.
+- **Avoid False DRY:** do not prematurely merge two superficially similar pieces from *different* domains with different reasons to change.

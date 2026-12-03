@@ -1,35 +1,34 @@
 ---
 name: independent-review
-description: Кросс-модельное независимое ревью git diff в чистом контексте по REVIEW_GATE.md, SPEC.md и правилам репозитория.
+description: Cross-model independent diff review in a clean context against REVIEW_GATE.md, SPEC.md, SOLID/DRY, and repo conventions.
 ---
 
 # Independent Review Skill
 
-## Цель
-Поймать дефекты, слепые пятна, нарушения границ и слабые тесты до финализации PR за счёт **независимого ревьюера на другой модельной семье в чистом контексте**.
+## Goal
+Catch defects, blind spots, boundary violations, and weak tests before finalizing a PR using an **independent reviewer from a different model family in a clean context**.
 
-## Вход
-- `git diff` (относительно базовой ветки `main`)
-- `docs/SPEC.md`
-- `docs/ARCHITECTURE.md`
-- Правила целевого репозитория (`CLAUDE.md` / `docs/conventions.md`)
-- Чеклист `templates/REVIEW_GATE.md`
+## Input
+- `git diff` (against base branch `main`)
+- `docs/SPEC.md` & `docs/ARCHITECTURE.md`
+- Target repository conventions (`CLAUDE.md` / `docs/conventions.md`)
+- `templates/REVIEW_GATE.md`
 
-## Пошаговый протокол
-1. **Запусти ревью в чистом контексте** (субагент или отдельная сессия на **другой** модели, не участвовавшей в написании кода).
-2. **Прогони детерминированные проверки качества** из `recipes/atl/code-quality-checks.md` (strict type-check/analyzer, размер файлов на предмет SRP, ATL-тесты).
-3. **Проверь по 5 осям `REVIEW_GATE.md` и `references/engineering/solid-oop-dry.md`:**
-   - Соответствие `FR` и `AC` в `docs/SPEC.md` (нет ли пропущенных требований или лишнего кода).
-   - **OOP / SOLID / DRY** и профильные правила стека (`references/stacks/`): инкапсуляция, SRP, DIP, отсутствие дублирования.
-   - Соблюдение правил целевого репо (границы модулей, runtime-зависимости, performance-инварианты).
-   - Качество тестов: тестируют ли они поведение, а не моки; упадут ли они при откате ключевой логики.
-   - Безопасность и AI-надёжность: нет ли утечек секретов/PII, валидация входов, защита от prompt injection, таймауты и fail-mode LLM-вызовов.
-4. **Выдай структурированный отчёт (только реальные дефекты):**
-   - `Blocker` — обязательно исправить до PR (баги, падения, дыры безопасности, нарушение инвариантов).
-   - `Major` — серьёзные пробелы в тестах/контрактах/edge-cases.
-   - `Minor` — мелкие улучшения (можно исправить или занести в `docs/LEDGER.md` как `Next`).
+## Step-by-Step Protocol
+1. **Run review in a clean context** (subagent or separate session on a **different** model that did not write the code).
+2. **Run deterministic quality checks** from `recipes/atl/code-quality-checks.md` (strict type-check/analyzer, file-size SRP check, ATL boundary tests).
+3. **Audit against the 5 axes of `REVIEW_GATE.md` and `references/engineering/solid-oop-dry.md`:**
+   - Coverage of `FR` and `AC` in `docs/SPEC.md`.
+   - **OOP / SOLID / DRY** and stack guides (`references/stacks/`): encapsulation, SRP, DIP, zero duplicated blocks.
+   - Target repo conventions (module boundaries, runtime dependencies, performance invariants).
+   - Test quality: behavioral assertions, revert-failure check.
+   - Security, privacy & AI safety (`references/security/privacy-compliance.md`): no secret/PII leaks, input validation, prompt injection isolation, timeouts, fail-mode, data deletion.
+4. **Report only real defects:**
+   - `Blocker` — must fix before PR (bugs, crashes, security/privacy holes, broken invariants).
+   - `Major` — significant gaps in tests, contracts, or edge cases.
+   - `Minor` — small improvements (fix or log in `docs/LEDGER.md` as `Next`).
 
 ## Definition of Done
-- Все `Blocker` и `Major` замечания исправлены и перепроверены.
-- Оставшиеся `Minor` осознанно зафиксированы в `docs/LEDGER.md`.
-- Финальный прогон всех тестов и build зелёный.
+- All `Blocker` and `Major` issues fixed and re-verified.
+- Remaining `Minor` items logged in `docs/LEDGER.md`.
+- Final full test suite and build pass.
