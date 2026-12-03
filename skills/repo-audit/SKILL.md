@@ -35,8 +35,18 @@ Target repository root directory.
    - Include the universal checks from `recipes/atl/universal-solid-dry-checks.md` across **all code roots** (no God-files, no circular dependencies, DRY without early `break;` so counts are exact, external AI/HTTP isolation, using `LEGACY_ALLOWLIST` for pre-existing tech debt).
    - Ensure the ATL test runs in the main test suite (`npm test` / `pytest` / `dart test`) and add/update a CI step if missing.
    - Verify the test **fails** when a rule is violated and **passes** on clean code.
-6. **Output the Audit Matrix & Ticket Handoff:**
-   - Present a concise summary matrix: `ID | Area | Location (file:line) | Occurrences | Enforced in CI? | Risk | Horizon (Now/Next/Later)`.
+6. **Output the Visual Compliance Scorecard, Audit Matrix & Ticket Handoff:**
+   - **Architecture & Engineering Scorecard** (status `✅ PASS` / `⚠️ PARTIAL` / `❌ GAP` for every pillar):
+     - **OOP / SOLID / DRY:** SRP file-size ceiling, acyclic imports, zero duplicated blocks, port/adapter DIP.
+     - **Repo Boundaries & CI:** documented rules enforced in CI, strict compiler flags, linter, dependency audit (`npm audit` / `pip-audit`).
+     - **AI Pipeline Architecture** *(if AI/LLM exists or is planned)*:
+       1. Domain logic separated from orchestration (`WorkflowOrchestrator` port)
+       2. Abstract Model Router (no hardcoded single model/provider in domain)
+       3. Contract-driven `PromptBuilder` (policy vs untrusted data isolation)
+       4. Multi-tier `Guardrails` (deterministic pre-check + structured LLM judge + fail-mode)
+       5. `TelemetrySink` + token/cost accounting
+     - **Security & Privacy:** secrets hygiene, auth/role isolation, GDPR/CCPA/COPPA readiness.
+   - **Findings Matrix:** `ID | Area | Location (file:line) | Occurrences | Enforced in CI? | Risk | Horizon (Now/Next/Later)`.
    - Immediately propose the next step:
      > "Audit complete and logged in `docs/LEDGER.md`. Convert these findings and gaps into Story-Point-sized architectural tickets (`docs/TICKETS.md`) via `ticket-flow`?"
 
