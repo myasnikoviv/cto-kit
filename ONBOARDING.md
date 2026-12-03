@@ -19,12 +19,12 @@
 
 ---
 
-## 2. Детект стека и выбор ATL-рецепта
+## 2. Детект стека и подключение стандартов (Best Practices & ATL)
 
-Перед запуском Этапа 0 определи стек целевого репозитория:
-- `package.json` + `vitest` / `tsconfig.json` → `recipes/atl/ts-vitest-boundaries.md`
-- `pyproject.toml` / `pytest.ini` → `recipes/atl/python-pytest-boundaries.md`
-- `pubspec.yaml` → `recipes/atl/dart-boundaries.md`
+Перед запуском Этапа 0 определи стек целевого репозитория и **обязательно подключи** единые инженерные стандарты (`references/engineering/solid-oop-dry.md` + `recipes/atl/code-quality-checks.md`), а также профильный гайд и ATL-рецепт:
+- `package.json` + `tsconfig.json` / `vitest` → `references/stacks/typescript-node-react.md` + `recipes/atl/ts-vitest-boundaries.md`
+- `pyproject.toml` / `pytest.ini` → `references/stacks/python.md` + `recipes/atl/python-pytest-boundaries.md`
+- `pubspec.yaml` → `references/stacks/dart-flutter.md` + `recipes/atl/dart-boundaries.md`
 
 Всегда уважай существующие правила целевого репозитория (`CLAUDE.md`, `AGENTS.md`, `docs/conventions.md`, CI-пайплайны). Если правило `cto-kit` конфликтует с правилом целевого репо — **приоритет у целевого репо**, а расхождение фиксируется в `docs/LEDGER.md`.
 
