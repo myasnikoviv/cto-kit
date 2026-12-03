@@ -23,7 +23,8 @@ Assess how well the target repository's documentation equips both engineers and 
 2. **Score each of the 5 dimensions** (`PASS` / `PARTIAL` / `GAP`) with concrete missing modules, undocumented routes, or stale claims (`docs` vs `code` drift).
 3. **Log gaps into `docs/ledger.json`:**
    - Add each documentation/context gap to `findings` (`area: "Documentation & Context"`).
-   - Spawn a child ticket (`parentId: T-001`, typically `1–2 pts`) if missing context blocks safe parallel execution.
+   - Explicitly flag if an existing **AI pipeline is undocumented or documented without domain-vs-orchestration separation, guardrails, routing, and telemetry**.
+   - Spawn child tickets (`parentId: T-001`, typically `1–2 pts`) for: (a) fixing/rewriting architecture documentation when missing or misleading, and (b) adding a review/refactor ticket when code violates documented architecture.
 4. **Optional Fast Remediation (if `Now`):** generate a lean, cross-linked `docs/context-map.md` (never bloated prose) covering only the missing modules/entities/routes and link it from `CLAUDE.md` / `README.md`.
 5. **Emit Context Coverage Summary** in the Stage 0 Audit Report.
 

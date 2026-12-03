@@ -21,7 +21,7 @@ All stages follow the **single Ticket & Ledger Lifecycle** defined in `contracts
 
 ## 2. Stack Detection & Mandatory Standards
 
-Before running Stage 0, detect the target repository stack and **load** the universal engineering standards (`references/engineering/solid-oop-dry.md`, `references/security/privacy-compliance.md`, `recipes/atl/universal-solid-dry-checks.md`, `recipes/atl/code-quality-checks.md`), plus the matching stack guide and ATL recipe:
+Before running Stage 0, detect the target repository stack and **load** the universal engineering standards (`references/engineering/solid-oop-dry.md`, `references/security/privacy-compliance.md`, `recipes/atl/universal-solid-dry-checks.md`, `recipes/atl/security-and-ai-checks.md`, `recipes/atl/ci-hygiene-checklist.md`, `recipes/atl/code-quality-checks.md`), plus the matching stack guide and ATL recipe:
 - `package.json` + `tsconfig.json` / `vitest` → `references/stacks/typescript-node-react.md` + `recipes/atl/ts-vitest-boundaries.md`
 - `pyproject.toml` / `pytest.ini` → `references/stacks/python.md` + `recipes/atl/python-pytest-boundaries.md`
 - `pubspec.yaml` → `references/stacks/dart-flutter.md` + `recipes/atl/dart-boundaries.md`

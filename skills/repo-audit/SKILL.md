@@ -32,13 +32,12 @@ Target repository root directory.
    - **Module Boundaries & CI Enforcement** (gaps from Step 3 + missing linter/audit/type-check coverage on secondary roots like `worker/` or `scripts/`).
    - **Scalability & State** (where state lives, SPOF, multi-tenancy).
    - **Security & Privacy (PII / Compliance)** (auth/authz, secrets, validation, deletion, risks per `references/security/privacy-compliance.md` — EU GDPR, US CCPA, COPPA/GDPR-K for children's data).
-   - **AI Pipeline Separation & Resilience** *(when any LLM / voice / AI SDK exists)*: check whether the AI pipeline is **cleanly separated or coupled/mixed** into session, transport, or business logic — specifically: orchestration port, model router, contract-driven `PromptBuilder`, multi-tier `Guardrails`, and `TelemetrySink` + token/cost accounting.
-   - **Observability & Cost** (logs, metrics, tracing, token/cost accounting).
-   - **CI/CD & Testing** (behavioral test quality, revert-failure checks).
-   - **Documentation & Context Coverage:** run `skills/doc-audit/SKILL.md` to score the 5 context dimensions (Architecture, Modules, Entities/Contracts, Features/Routes, Agentic Readiness) and detect docs-vs-code drift.
+   - **AI Pipeline Separation & Resilience** *(when any LLM / voice / AI SDK exists)*: check whether the AI pipeline is **cleanly separated or coupled/mixed** into session, transport, or business logic (orchestration port, model router, contract-driven `PromptBuilder`, multi-tier `Guardrails`, `TelemetrySink` + token/cost accounting), **AND** whether this proper AI architecture is accurately documented in architecture docs.
+   - **CI/CD, Supply-Chain & Hygiene:** verify against `recipes/atl/ci-hygiene-checklist.md` (all roots type-checked, linter, `npm audit`/`pip-audit`, least-privilege CI).
+   - **Documentation & Context Coverage:** run `skills/doc-audit/SKILL.md` to score the 5 context dimensions and detect docs-vs-code drift (including missing/wrong AI pipeline architecture docs).
 5. **Synthesize ATL tests across ALL code roots:**
    - For every unenforced architectural rule in Step 3, generate an automated ATL test using the stack-appropriate recipe from `recipes/atl/`.
-   - Include the universal checks from `recipes/atl/universal-solid-dry-checks.md` across **all code roots** (no God-files, no circular dependencies, DRY without early `break;` so counts are exact, external AI/HTTP isolation, using `LEGACY_ALLOWLIST` for pre-existing tech debt).
+   - Include the universal checks from `recipes/atl/universal-solid-dry-checks.md` and `recipes/atl/security-and-ai-checks.md` across **all code roots** (no God-files, no circular dependencies, DRY without early `break;`, no hardcoded secrets/raw PII logs, domain-vs-orchestration AI separation, using `LEGACY_ALLOWLIST` for pre-existing tech debt).
    - Ensure the ATL test runs in the main test suite (`npm test` / `pytest` / `dart test`) and add/update a CI step if missing.
    - Verify the test **fails** when a rule is violated and **passes** on clean code.
 6. **Finalize Audit Ticket, Output Scorecard & Spawn Child Tickets:**
