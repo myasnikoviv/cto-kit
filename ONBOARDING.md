@@ -5,17 +5,17 @@
 
 ---
 
-## 1. Standard Execution Pipeline
+## 1. Canonical Lifecycle & Standard Pipeline
 
-Run stages sequentially unless the user explicitly invokes a specific skill:
+All stages follow the **single Ticket & Ledger Lifecycle** defined in `contracts/ledger-contract.md` (do not duplicate lifecycle rules per skill). At Stage 0, if `docs/ledger.json` does not exist, initialize it with `templates/ledger-viewer.html` copied to `docs/ledger-viewer.html`, and open an `IN_PROGRESS` Audit Ticket immediately.
 
 | Stage | Skill | Input | Output in Target Repo |
 |---|---|---|---|
-| **0. Audit (15 min)** | `skills/repo-audit/SKILL.md` → `ticket-flow` | Target repository | Audit Matrix + `docs/LEDGER.md` + ATL tests + **Architectural Tickets** |
+| **0. Audit (15 min)** | `skills/repo-audit/SKILL.md` | Target repository | `docs/ledger.json` (`Audit` ticket + Matrix) + `docs/ledger-viewer.html` + ATL tests |
 | **1. Discovery** | `skills/spec-intake/SKILL.md` | Product brief / prompt | `docs/SPEC.md` (after intake answers) |
-| **2. Architecture** | `skills/ai-pipeline-architect/SKILL.md` | `SPEC.md` + `LEDGER.md` | `docs/ARCHITECTURE.md` (POC + Target Prod) |
-| **3. Planning & Build** | `skills/ticket-flow/SKILL.md` | `SPEC.md` + `ARCHITECTURE.md` + `LEDGER.md` | `docs/TICKETS.md` + code + tests (TDD) |
-| **4. Review** | `skills/independent-review/SKILL.md` | `git diff` + `SPEC.md` + `REVIEW_GATE.md` | Review report (`Blocker/Major/Minor`) + fixes |
+| **2. Architecture** | `skills/ai-pipeline-architect/SKILL.md` | `SPEC.md` + `docs/ledger.json` | `docs/ARCHITECTURE.md` (POC + Target Prod) |
+| **3. Planning & Build** | `skills/ticket-flow/SKILL.md` | `SPEC.md` + `ARCHITECTURE.md` + `docs/ledger.json` | Hierarchical tickets (`Sprint`/`Epic`/`Parent`/`Child`) + code + tests (TDD) |
+| **4. Review** | `skills/independent-review/SKILL.md` | `git diff` + `SPEC.md` + `REVIEW_GATE.md` | Review artifact + child tickets in `docs/ledger.json` + fixes |
 
 ---
 

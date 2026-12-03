@@ -1,0 +1,85 @@
+# Ledger & Ticket Lifecycle Contract
+
+This contract is the **single source of truth** for task tracking, audit findings, and handoffs across all `cto-kit` skills. Skills reference this contract rather than duplicating workflow rules.
+
+## 1. Storage Format (`docs/ledger.json`)
+
+Every target repository maintains `docs/ledger.json` (machine-readable, consumed by `ledger-viewer.html`) alongside `docs/LEDGER.md` (optional human summary).
+
+```json
+{
+  "version": "1.0",
+  "project": "<repo-name>",
+  "updatedAt": "2026-12-03T20:00:00Z",
+  "sprints": [
+    { "id": "S-1", "name": "Interview / Audit & MVP", "goal": "...", "status": "ACTIVE" }
+  ],
+  "epics": [
+    { "id": "E-1", "title": "Engineering Audit & Guardrails", "sprintId": "S-1", "status": "IN_PROGRESS" }
+  ],
+  "tickets": [
+    {
+      "id": "T-001",
+      "title": "Repository Audit & ATL Baseline",
+      "type": "audit",
+      "status": "IN_PROGRESS",
+      "points": 1,
+      "epicId": "E-1",
+      "sprintId": "S-1",
+      "parentId": null,
+      "stream": "Orchestrator",
+      "description": "...",
+      "scope": ["..."],
+      "outOfScope": ["..."],
+      "acceptanceCriteria": ["..."],
+      "verificationCommands": ["npm test", "npm run build"],
+      "artifacts": ["docs/LEDGER.md", "src/architecture.test.ts"],
+      "handoff": "Orchestrator -> ticket-flow",
+      "findingIds": ["L-01", "L-02"]
+    }
+  ],
+  "rulesMatrix": [
+    {
+      "id": "R-01",
+      "rule": "src/scene/* never imports src/lib/pipeline/*",
+      "source": "CLAUDE.md:52",
+      "enforcedInCi": true,
+      "occurrences": 0,
+      "status": "PASS",
+      "ticketId": "T-001"
+    }
+  ],
+  "findings": [
+    {
+      "id": "L-01",
+      "area": "AI Pipeline",
+      "finding": "AI pipeline exists but is coupled/unstructured inside session logic",
+      "location": "src/lib/pipeline/agentSession.ts",
+      "occurrences": "2 sessions + 1 static prompt",
+      "impact": "High",
+      "horizon": "Next",
+      "status": "GAP",
+      "ticketId": "T-003"
+    }
+  ]
+}
+```
+
+## 2. Ticket Hierarchy & Types
+- **Hierarchy:** `Sprint` → `Epic` (`E-*`) → `Parent Ticket` (`T-*`, `parentId: null`) → `Child Tickets` (`T-*`, `parentId: "T-001"`).
+- **Allowed `type`:** `"audit" | "epic" | "story" | "task" | "bug" | "review"`.
+- **Allowed `status`:** `"BACKLOG" | "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE"`.
+- **Allowed `points`:** `1 | 2 | 3 | 5 | 8` (Fibonacci; `8` must be split into child tickets).
+
+## 3. Canonical Workflow & Handoffs (Enforced for Every Stage)
+1. **Onboarding / Start (`repo-audit`):**
+   - If `docs/ledger.json` does not exist, initialize it immediately.
+   - Create an **Audit Ticket** (`type: "audit"`, `status: "IN_PROGRESS"`) before running checks.
+   - Record all `rulesMatrix` and `findings`, link artifacts, move Audit Ticket to `IN_REVIEW` → `DONE`, and spawn **child remediation tickets** (`parentId: <auditTicketId>`) for gaps.
+2. **Execution (`ticket-flow`):**
+   - Move active ticket `TODO` → `IN_PROGRESS`.
+   - When implementation + behavioral tests pass, attach `artifacts` and `handoff` note, then move to `IN_REVIEW`.
+3. **Review (`independent-review`):**
+   - Attach the review artifact to the reviewed ticket.
+   - Any `Blocker` / `Major` / `Minor` review finding **must** become a **child ticket** (`parentId: <reviewedTicketId>`) in `docs/ledger.json`: `Blocker`/`Major` → `TODO` in current Sprint (`Now`); `Minor` → `BACKLOG` (`Next/Later`).
+   - Move parent ticket to `DONE` only after all `Now` child tickets are `DONE` and verification commands pass.

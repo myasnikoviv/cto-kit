@@ -23,10 +23,12 @@ Catch defects, blind spots, boundary violations, and weak tests before finalizin
    - Target repo conventions (module boundaries, runtime dependencies, performance invariants).
    - Test quality: behavioral assertions, revert-failure check.
    - Security, privacy & AI safety (`references/security/privacy-compliance.md`): no secret/PII leaks, input validation, prompt injection isolation, timeouts, fail-mode, data deletion.
-4. **Report only real defects:**
-   - `Blocker` — must fix before PR (bugs, crashes, security/privacy holes, broken invariants).
-   - `Major` — significant gaps in tests, contracts, or edge cases.
-   - `Minor` — small improvements (fix or log in `docs/LEDGER.md` as `Next`).
+4. **Record Review Artifact & Spawn Child Tickets (`contracts/ledger-contract.md`):**
+   - Attach the review summary as an artifact on the reviewed ticket in `docs/ledger.json`.
+   - Convert every real finding into a **child ticket** (`parentId: <reviewedTicketId>`) in `docs/ledger.json`:
+     - `Blocker` / `Major` → `status: "TODO"` in current Sprint (`Now`).
+     - `Minor` → `status: "BACKLOG"` (`Next / Later`).
+   - Report only real defects (`[Blocker | Major | Minor] <file:line> — <issue> — <fix>`).
 
 ## Definition of Done
 - All `Blocker` and `Major` issues fixed and re-verified.
