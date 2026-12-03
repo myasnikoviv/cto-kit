@@ -11,7 +11,7 @@ All stages follow the **single Ticket & Ledger Lifecycle** defined in `contracts
 
 | Stage | Skill | Input | Output in Target Repo |
 |---|---|---|---|
-| **0. Audit (15 min)** | `skills/repo-audit/SKILL.md` | Target repository | `docs/ledger.json` (`Audit` ticket + Matrix) + `docs/ledger-viewer.html` + ATL tests |
+| **0. Audit (15 min)** | `skills/repo-audit/SKILL.md` + `skills/doc-audit/SKILL.md` | Target repository | `docs/ledger.json` (`Audit` ticket + Matrix + Context Coverage) + `docs/ledger-viewer.html` + ATL tests |
 | **1. Discovery** | `skills/spec-intake/SKILL.md` | Product brief / prompt | `docs/SPEC.md` (after intake answers) |
 | **2. Architecture** | `skills/ai-pipeline-architect/SKILL.md` | `SPEC.md` + `docs/ledger.json` | `docs/ARCHITECTURE.md` (POC + Target Prod) |
 | **3. Planning & Build** | `skills/ticket-flow/SKILL.md` | `SPEC.md` + `ARCHITECTURE.md` + `docs/ledger.json` | Hierarchical tickets (`Sprint`/`Epic`/`Parent`/`Child`) + code + tests (TDD) |

@@ -35,6 +35,7 @@ Target repository root directory.
    - **AI Pipeline Separation & Resilience** *(when any LLM / voice / AI SDK exists)*: check whether the AI pipeline is **cleanly separated or coupled/mixed** into session, transport, or business logic — specifically: orchestration port, model router, contract-driven `PromptBuilder`, multi-tier `Guardrails`, and `TelemetrySink` + token/cost accounting.
    - **Observability & Cost** (logs, metrics, tracing, token/cost accounting).
    - **CI/CD & Testing** (behavioral test quality, revert-failure checks).
+   - **Documentation & Context Coverage:** run `skills/doc-audit/SKILL.md` to score the 5 context dimensions (Architecture, Modules, Entities/Contracts, Features/Routes, Agentic Readiness) and detect docs-vs-code drift.
 5. **Synthesize ATL tests across ALL code roots:**
    - For every unenforced architectural rule in Step 3, generate an automated ATL test using the stack-appropriate recipe from `recipes/atl/`.
    - Include the universal checks from `recipes/atl/universal-solid-dry-checks.md` across **all code roots** (no God-files, no circular dependencies, DRY without early `break;` so counts are exact, external AI/HTTP isolation, using `LEGACY_ALLOWLIST` for pre-existing tech debt).
@@ -42,7 +43,7 @@ Target repository root directory.
    - Verify the test **fails** when a rule is violated and **passes** on clean code.
 6. **Finalize Audit Ticket, Output Scorecard & Spawn Child Tickets:**
    - Link `docs/ledger.json`, `docs/ledger-viewer.html`, and generated ATL tests as `artifacts` on `T-001`; move `T-001` to `IN_REVIEW` → `DONE`.
-   - Output the **Architecture & Engineering Scorecard** (`✅ PASS` / `⚠️ PARTIAL` / `❌ GAP`) covering OOP/SOLID/DRY, Repo Boundaries & CI, AI Pipeline Separation (coupled vs separated: orchestration, model router, `PromptBuilder`, `Guardrails`, `TelemetrySink`), and Security/Privacy.
+   - Output the **Architecture & Engineering Scorecard** (`✅ PASS` / `⚠️ PARTIAL` / `❌ GAP`) covering OOP/SOLID/DRY, Repo Boundaries & CI, AI Pipeline Separation (coupled vs separated: orchestration, model router, `PromptBuilder`, `Guardrails`, `TelemetrySink`), **Documentation & Context Coverage (5 dimensions)**, and Security/Privacy.
    - Output the **Findings Matrix** (`ID | Area | Location | Occurrences | Enforced in CI? | Risk | Horizon`).
    - Propose the handoff: *"Audit complete (`T-001` DONE). Convert findings into child tickets (`parentId: T-001`) in `docs/ledger.json` via `ticket-flow`?"*
 

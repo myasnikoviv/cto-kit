@@ -13,6 +13,7 @@ In any working session, tell the orchestrator agent:
 - [`ONBOARDING.md`](./ONBOARDING.md) — **single entry point**: walkthrough, stack detection, multi-model routing, and parallel execution rules.
 - `skills/` — concise, deterministic skills (40–80 lines each to keep context lean):
   - [`repo-audit`](./skills/repo-audit/SKILL.md) — repository audit, Docs-vs-CI matrix, Production Readiness, `LEDGER.md`, and ATL boundary tests.
+  - [`doc-audit`](./skills/doc-audit/SKILL.md) — documentation & AI-agent context coverage audit across 5 dimensions.
   - [`spec-intake`](./skills/spec-intake/SKILL.md) — structured intake questionnaire (FR/NFR/Security/Acceptance Criteria) → `SPEC.md`.
   - [`ai-pipeline-architect`](./skills/ai-pipeline-architect/SKILL.md) — domain vs. orchestration separation, ports, and `references/` (orchestration matrix, guardrails, observability).
   - [`ticket-flow`](./skills/ticket-flow/SKILL.md) — PM prioritization (`Now / Next / Later`), `TICKETS.md`, parallel builders, and TDD sync checkpoints.

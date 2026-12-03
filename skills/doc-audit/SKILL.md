@@ -1,0 +1,32 @@
+---
+name: doc-audit
+description: Evaluate repository documentation and AI-agent context coverage across 5 dimensions, log gaps in docs/ledger.json, and optionally generate a lean context map.
+---
+
+# Documentation & Context Audit Skill
+
+## Goal
+Assess how well the target repository's documentation equips both engineers and AI agents to work safely without guessing, log context gaps in `docs/ledger.json` (per `contracts/ledger-contract.md`), and include a **Context Coverage** block in the final Stage 0 report.
+
+## Evaluation Dimensions (5 Axes)
+
+| Dimension | What Must Be Documented | Status Criteria |
+|---|---|---|
+| **1. System Architecture** | High-level components, data/event flow, external dependencies, POC vs prod constraints | `PASS` / `PARTIAL` / `GAP` |
+| **2. Modules & Code Roots** | Every code root (`src/`, `worker/`, `server/`, `scripts/`) mapped to its role and ownership | `PASS` / `PARTIAL` / `GAP` |
+| **3. Domain Entities & Contracts** | Core types, event schemas, API/DB contracts, state lifecycles | `PASS` / `PARTIAL` / `GAP` |
+| **4. Features, Routes & Flows** | User-facing pages, query routes/flags, dev/bench/admin modes | `PASS` / `PARTIAL` / `GAP` |
+| **5. Agentic Readiness** | `CLAUDE.md` / `AGENTS.md`, exact test/build commands, non-negotiable invariants, gotchas | `PASS` / `PARTIAL` / `GAP` |
+
+## Step-by-Step Protocol
+1. **Inventory existing docs:** scan `README.md`, `CLAUDE.md`, `AGENTS.md`, `docs/*`, and module-level `README.md` files; compare against actual code roots and entry points.
+2. **Score each of the 5 dimensions** (`PASS` / `PARTIAL` / `GAP`) with concrete missing modules, undocumented routes, or stale claims (`docs` vs `code` drift).
+3. **Log gaps into `docs/ledger.json`:**
+   - Add each documentation/context gap to `findings` (`area: "Documentation & Context"`).
+   - Spawn a child ticket (`parentId: T-001`, typically `1–2 pts`) if missing context blocks safe parallel execution.
+4. **Optional Fast Remediation (if `Now`):** generate a lean, cross-linked `docs/context-map.md` (never bloated prose) covering only the missing modules/entities/routes and link it from `CLAUDE.md` / `README.md`.
+5. **Emit Context Coverage Summary** in the Stage 0 Audit Report.
+
+## Definition of Done
+- All 5 documentation dimensions scored with concrete file/module evidence.
+- Gaps recorded in `docs/ledger.json` and included in the Stage 0 report.
