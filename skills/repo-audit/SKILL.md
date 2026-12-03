@@ -25,12 +25,13 @@ description: Детерминированный CTO-аудит: извлечен
 4. **Оцени Production Readiness по 6 осям:**
    - **Module Boundaries & CI Enforcement** (что из п.3 не прикрыто автоматикой).
    - **Scalability & State** (где состояние, SPOF, multi-tenancy).
-   - **Security & Privacy (PII)** (auth, секреты, валидация, удаление данных).
+   - **Security & Privacy (PII / Compliance):** auth/authz, секреты, валидация, удаление данных, риски по `references/security/privacy-compliance.md` (EU GDPR, US CCPA, COPPA/GDPR-K для данных детей).
    - **AI / External Resilience** (таймауты, retry, rate limits, fallback, prompt injection).
    - **Observability & Cost** (логи, метрики, трассировка, бюджет токенов).
    - **CI/CD & Testing** (качество тестов, проверка отката).
 5. **Синтезируй ATL-тесты из найденных пробелов:**
    - Для каждого незащищённого архитектурного правила из таблицы (шаг 3) сгенерируй автоматический ATL-тест по механизму из `recipes/atl/` под стек репо.
+   - Обязательно включи универсальные проверки из `recipes/atl/universal-solid-dry-checks.md` (no God-files, no circular dependencies, DRY, с `LEGACY_ALLOWLIST` для старого легаси).
    - Убедись, что ATL-тест запускается в основном тестовом прогоне (`npm test` / `pytest` / `dart test`) и при необходимости добавь/обнови шаг в CI.
    - Проверь, что тест **падает** при нарушении правила и **проходит** на чистом коде.
 

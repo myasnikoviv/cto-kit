@@ -21,7 +21,7 @@
 
 ## 2. Детект стека и подключение стандартов (Best Practices & ATL)
 
-Перед запуском Этапа 0 определи стек целевого репозитория и **обязательно подключи** единые инженерные стандарты (`references/engineering/solid-oop-dry.md` + `recipes/atl/code-quality-checks.md`), а также профильный гайд и ATL-рецепт:
+Перед запуском Этапа 0 определи стек целевого репозитория и **обязательно подключи** единые инженерные стандарты (`references/engineering/solid-oop-dry.md`, `references/security/privacy-compliance.md`, `recipes/atl/universal-solid-dry-checks.md`, `recipes/atl/code-quality-checks.md`), а также профильный гайд и ATL-рецепт:
 - `package.json` + `tsconfig.json` / `vitest` → `references/stacks/typescript-node-react.md` + `recipes/atl/ts-vitest-boundaries.md`
 - `pyproject.toml` / `pytest.ini` → `references/stacks/python.md` + `recipes/atl/python-pytest-boundaries.md`
 - `pubspec.yaml` → `references/stacks/dart-flutter.md` + `recipes/atl/dart-boundaries.md`
