@@ -11,7 +11,7 @@
 
 | Этап | Скилл | Вход | Выход в целевом репо |
 |---|---|---|---|
-| **0. Audit** | `skills/repo-audit/SKILL.md` | Текущий репозиторий | `docs/LEDGER.md` + ATL-тест из `recipes/atl/` |
+| **0. Audit (15 min)** | `skills/repo-audit/SKILL.md` → `ticket-flow` | Текущий репозиторий | Матрица аудита + `docs/LEDGER.md` + ATL-тест + **архитектурные тикеты** |
 | **1. Discovery** | `skills/spec-intake/SKILL.md` | Бизнес-задача / вводная | `docs/SPEC.md` (после ответов на опросник) |
 | **2. Architecture** | `skills/ai-pipeline-architect/SKILL.md` | `SPEC.md` + `LEDGER.md` | `docs/ARCHITECTURE.md` (POC + Target Prod) |
 | **3. Planning & Build** | `skills/ticket-flow/SKILL.md` | `SPEC.md` + `ARCHITECTURE.md` + `LEDGER.md` | `docs/TICKETS.md` + код + тесты (TDD) |

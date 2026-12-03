@@ -6,12 +6,15 @@ description: PM-приоритизация (Now/Next/Later), нарезка docs
 # Ticket Flow & Parallel Execution Skill
 
 ## Цель
-Превратить `docs/SPEC.md`, `docs/ARCHITECTURE.md` и `docs/LEDGER.md` в чёткий список тикетов и выполнить `Now`-тикеты максимально быстро за счёт параллельных воркеров с жёсткими критериями приёмки.
+Превратить находки аудита (`docs/LEDGER.md`) и/или продуктовую спеку (`docs/SPEC.md` + `docs/ARCHITECTURE.md`) в чёткий список архитектурных и продуктовых тикетов и выполнить `Now`-тикеты максимально быстро за счёт параллельных воркеров с жёсткими критериями приёмки.
 
 ## Пошаговый протокол
 
 ### 1. PM-приоритизация (`Now / Next / Later`)
-- **Now (Main Goal):** только тикеты, необходимые для закрытия всех `AC` в `docs/SPEC.md` и ATL-границ в текущем timebox.
+- **Источники тикетов:**
+  - Если вызван сразу после `repo-audit` (до продуктовой задачи) → преобразует каждую находку из `docs/LEDGER.md` в **Architectural / Remediation Tickets** (`Now` — быстрые ATL/CI-гейты, `Next / Later` — масштабирование, auth, observability).
+  - Если вызван после `spec-intake` и `ai-pipeline-architect` → объединяет продуктовые `AC` из `docs/SPEC.md` и релевантные находки из `docs/LEDGER.md` в единый план.
+- **Now (Main Goal):** только тикеты, необходимые для закрытия `AC` и критичных ATL/CI-границ в текущем timebox.
 - **Next / Later (Lateral Goals):** все остальные находки из `docs/LEDGER.md` — фиксируются в таблице бэклога с явным триггером (*Trigger to Start*).
 
 ### 2. Нарезка `docs/TICKETS.md` (по шаблону `templates/TICKETS.md`)
