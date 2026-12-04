@@ -27,6 +27,7 @@ Every target repository maintains `docs/ledger.json` (machine-readable, consumed
       "epicId": "E-1",
       "sprintId": "S-1",
       "parentId": null,
+      "modelTier": "fast-coding (Hydrogen / Luna)",
       "stream": "Orchestrator",
       "description": "...",
       "scope": ["..."],

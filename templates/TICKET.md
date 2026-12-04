@@ -5,6 +5,7 @@
 - **Type:** `audit | story | task | bug | review`
 - **Status:** `BACKLOG | TODO | IN_PROGRESS | IN_REVIEW | DONE`
 - **Hierarchy:** `Sprint: <S-X>` · `Epic: <E-X>` · `Parent: <T-YYY | null>`
+- **Model Tier & Reasoning:** `fast-coding (Hydrogen / Luna)` | `top-reasoning (Neon / Sol)` | `light-fast (Flash)` | `cross-model-review`
 - **Stream & Parallelism:** `<Stream A>` (parallel with: `<T-ZZZ | none>`)
 - **Blast Radius:** `<occurrences / file count>`
 - **Owned Files:** `<disjoint list of files/dirs>`

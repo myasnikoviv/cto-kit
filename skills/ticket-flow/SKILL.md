@@ -30,6 +30,7 @@ Assign deterministic **Scrum Story Points (Fibonacci: `1, 2, 3, 5, 8`)** to ever
 
 Every ticket must specify:
 - **Points & Blast Radius:** deterministic Story Points + occurrence/file count.
+- **Model Tier (`modelTier`):** `fast-coding (Hydrogen / Luna)` for atomic `1–2 pt` implementation tickets; `top-reasoning (Neon / Sol)` for architecture/design; `cross-model-review` for review.
 - **Stream & Parallelism:** execution stream and which tickets can run concurrently.
 - **Owned Files:** strictly disjoint set of files/directories.
 - **Scope & Out of Scope:** explicit inclusion/exclusion boundaries.

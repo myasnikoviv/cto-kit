@@ -107,7 +107,7 @@
           <button onclick="document.getElementById('ticket-modal').close()">Close</button>
         </div>
         <h3 style="margin:0 0 8px;">${esc(t.title)}</h3>
-        <p style="color:var(--muted);font-size:13px;">Sprint: ${esc(t.sprintId || "-")} · Epic: ${esc(t.epicId || "-")} · Parent: ${esc(t.parentId || "none")} · Stream: ${esc(t.stream || "-")}</p>
+        <p style="color:var(--muted);font-size:13px;">Sprint: ${esc(t.sprintId || "-")} · Epic: ${esc(t.epicId || "-")} · Parent: ${esc(t.parentId || "none")} · Stream: ${esc(t.stream || "-")} · Model: ${esc(t.modelTier || "-")}</p>
         <p style="font-size:13px;">${esc(t.description || "")}</p>
         ${(t.scope?.length) ? `<h4>Scope</h4><ul style="font-size:13px;">${t.scope.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
         ${(t.outOfScope?.length) ? `<h4>Out of Scope</h4><ul style="font-size:13px;">${t.outOfScope.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
@@ -142,6 +142,7 @@
             <div class="card-title">${esc(t.title)}</div>
             <div class="tags">
               <span class="tag pts">${t.points ?? "?"} pt</span>
+              ${t.modelTier ? `<span class="tag">${esc(t.modelTier)}</span>` : ""}
               ${t.parentId ? `<span class="tag child">↳ ${esc(t.parentId)}</span>` : ""}
               ${t.stream ? `<span class="tag">${esc(t.stream)}</span>` : ""}
             </div>

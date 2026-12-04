@@ -16,7 +16,9 @@ Before executing any task in the target repository, the Orchestrator runs two ma
    - **Track A — Deterministic / Explicit Engineering Task** (e.g., *"run repo-audit"*, *"fix a single lint/bug"*):
      Log/move the ticket to `IN_PROGRESS` in `docs/ledger.json` and run the matching skill (`repo-audit` + `doc-audit`). After presenting the Audit Report, **STOP and ask** whether to convert findings into child tickets, then **STOP** and wait for the next instruction.
    - **Track B — Business / Product / Ambiguous Task** (e.g., *"build feature X"*):
-     Create an **Epic** (`E-*`) in `docs/ledger.json`, **route to `skills/spec-intake/SKILL.md`** (questionnaire → approaches & trade-offs → `docs/SPEC.md`), then run `ai-pipeline-architect` → `ticket-flow` (PM Sprint Planning) → **STOP** for Sprint approval before parallel execution.
+     1. **Product Manager** (`agents/product-manager.md`) creates an **Epic** (`E-*`), runs `skills/spec-intake/SKILL.md`, balances feature scope vs. overlapping tech debt, and **STOPS (HITL #3)** for Epic & `SPEC.md` approval.
+     2. **Architect** (`agents/architect.md`) produces `docs/ARCHITECTURE.md` (POC ports + Target Prod).
+     3. **Project Manager** (`agents/project-manager.md`) slices atomic `1–2 pt` tickets with `modelTier` & parallel DAG, and **STOPS (HITL #4)** until the user says *"Project Manager, start the sprint"*.
 
 ---
 
@@ -47,15 +49,16 @@ Always respect the target repository's existing conventions (`CLAUDE.md`, `AGENT
 
 ## 3. Agent Roles, Multi-Model Routing & Parallelism
 
-Each role is defined in `agents/` (`orchestrator.md`, `product-manager.md`, `architect.md`, `builder.md`, `verifier.md`, `reviewer.md`). Route tasks to model classes based on cognitive load:
+Each role is defined in `agents/` (`orchestrator.md`, `product-manager.md`, `project-manager.md`, `architect.md`, `builder.md`, `verifier.md`, `reviewer.md`). Route tasks to model classes based on cognitive load:
 
 | Role | Profile | Model Class | Purpose |
 |---|---|---|---|
-| **Orchestrator** | `agents/orchestrator.md` | Top Reasoning | Triage, HITL gates, contract freezing, sync checkpoints |
-| **Product Manager** | `agents/product-manager.md` | Top Reasoning | Product goals vs. stakeholder request vs. tech debt & timebox prioritization |
-| **Architect** | `agents/architect.md` | Top Reasoning | POC ports + Target Production Architecture (`ARCHITECTURE.md`) |
-| **Builders (Parallel)** | `agents/builder.md` | Fast Coding | Atomic `1–2 pt` TDD tickets strictly inside disjoint `Owned Files` |
-| **Verifier (QA)** | `agents/verifier.md` | Fast / Light | Verification commands, ATL, Revert-Failure & Expected Artifacts gate |
+| **Orchestrator** | `agents/orchestrator.md` | Top Reasoning (`Neon / Sol`) | Initial Triage, HITL #1–#2 gates, audit coordination |
+| **Product Manager** | `agents/product-manager.md` | Top Reasoning (`Neon / Sol`) | What & Why: `SPEC.md`, Epic scope, tech debt trade-offs (**HITL #3**) |
+| **Architect** | `agents/architect.md` | Top Reasoning (`Neon / Sol`) | POC ports + Target Production Architecture (`ARCHITECTURE.md`) |
+| **Project Manager** | `agents/project-manager.md` | Top Reasoning (`Neon / Sol`) | **Sprint Orchestrator:** atomic `1–2 pt` slicing, `modelTier`, parallel DAG (**HITL #4**), Sprint execution |
+| **Builders (Parallel)** | `agents/builder.md` | Fast Coding (`Hydrogen / Luna`) | Atomic `1–2 pt` TDD tickets strictly inside disjoint `Owned Files` |
+| **Verifier (QA)** | `agents/verifier.md` | Fast / Light (`Flash`) | Verification commands, ATL, Revert-Failure & Expected Artifacts gate |
 | **Independent Reviewer** | `agents/reviewer.md` | **Different Model Family** (Clean Context) | Unbiased `git diff` audit against `REVIEW_GATE.md` |
 
 ### Parallel Execution Rules
