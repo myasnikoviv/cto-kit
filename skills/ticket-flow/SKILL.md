@@ -10,12 +10,12 @@ Convert audit findings (`docs/LEDGER.md`) and/or product specs (`docs/SPEC.md` +
 
 ## Step-by-Step Protocol
 
-### 1. PM Prioritization (`Now / Next / Later`)
-- **Ticket Sources:**
-  - If invoked right after `repo-audit` (before a product brief) → convert `docs/LEDGER.md` findings into **Architectural / Remediation Tickets** (`Now` = fast ATL/CI gates, `Next / Later` = scaling, auth, observability).
-  - If invoked after `spec-intake` and `ai-pipeline-architect` → merge product `AC` from `docs/SPEC.md` and relevant `LEDGER.md` items into one plan.
-- **Now (Main Goal):** only tickets required to satisfy `AC` and critical ATL/CI boundaries within the current timebox.
-- **Next / Later (Lateral Goals):** remaining `LEDGER.md` items logged in the backlog table with an explicit `Trigger to Start`.
+### 1. PM Sprint Planning & Merging (`Now / Next / Later`)
+- **Inputs:** existing audit tickets in `docs/ledger.json` + product `docs/SPEC.md` & `docs/ARCHITECTURE.md` + repo constraints (e.g., dependency limits) + **session goal & timebox** (e.g., 2-hour CTO interview).
+- **Epic vs. Sprint:** group product features into an **Epic** (`E-*`), and assemble the timeboxed execution batch into a **Sprint** (`S-*`).
+- **Cross-Reference & Merge:** identify overlaps between existing Audit tickets (e.g., AI pipeline decoupling, prompt isolation, guardrails, telemetry) and the new Product Epic — merge/link them instead of creating duplicate work.
+- **CTO Abstraction Trade-Off:** when timebox or repo dependency rules forbid heavy runtime infra, satisfy the architecture via **clean abstract ports/contracts + lean POC implementation**, deferring heavy adapters to `BACKLOG` (`Next / Later`).
+- **Timebox & Capacity:** assign Story Points (`1/2/3/5/8`), account for AI-assisted parallel speed, define the ordered **Sprint execution sequence** (parallel streams + dependencies), and **STOP for user approval** before launching builders.
 
 ### 2. Slice `docs/TICKETS.md` with Deterministic Story Points (using `templates/TICKETS.md`)
 Assign deterministic **Scrum Story Points (Fibonacci: `1, 2, 3, 5, 8`)** to every ticket based on **Occurrences + Layer Count + Contract/Schema Risk** (never estimate in hours):

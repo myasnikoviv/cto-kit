@@ -5,18 +5,18 @@
 
 ---
 
-## 0. Top-Level Orchestrator Triage (Runs on Every Incoming Request)
+## 0. Top-Level Orchestrator Triage & HITL Gates (Runs on Every Request)
 
-Before executing any task in the target repository, the Orchestrator runs two mandatory gates:
+Before executing any task in the target repository, the Orchestrator runs two mandatory gates and **never skips human-in-the-loop (HITL) confirmation**:
 
-1. **Ledger Presence Gate:**
+1. **Ledger Presence Gate (HITL Stop #1):**
    - Check if `docs/ledger.json` exists in the target repo.
-   - **If missing:** immediately inform the user (*"No `docs/ledger.json` found — initializing the Engineering Ledger + `docs/ledger-viewer.html` and logging this request as the first ticket (`T-001`)?"*) and create it per `contracts/ledger-contract.md` before starting work.
-2. **Task Complexity Triage (Simple vs. Spec-Intake):**
-   - **Track A — Deterministic / Explicit Engineering Task** (e.g., *"run repo-audit"*, *"fix a single lint/bug"*, *"add ATL rule"*):
-     Log/move the ticket to `IN_PROGRESS` in `docs/ledger.json` and execute directly via the matching skill (`repo-audit`, `doc-audit`, `ticket-flow`) **without** running `spec-intake`.
-   - **Track B — Business / Product / Ambiguous Task** (e.g., *"build feature X"*, *"add moderation / history / new flow"*):
-     Log the ticket in `docs/ledger.json`, **route to `skills/spec-intake/SKILL.md` first** (questionnaire → approaches & trade-offs → `docs/SPEC.md` with Given/When/Then), then proceed through `ai-pipeline-architect` → `ticket-flow` → `independent-review`.
+   - **If missing:** **STOP and ask the user** (*"No `docs/ledger.json` found. Should I initialize `docs/ledger.json` + `docs/ledger-viewer.html` and create the first Audit ticket (`T-001`)?"*). Only proceed after confirmation.
+2. **Task Complexity Triage:**
+   - **Track A — Deterministic / Explicit Engineering Task** (e.g., *"run repo-audit"*, *"fix a single lint/bug"*):
+     Log/move the ticket to `IN_PROGRESS` in `docs/ledger.json` and run the matching skill (`repo-audit` + `doc-audit`). After presenting the Audit Report, **STOP and ask** whether to convert findings into child tickets, then **STOP** and wait for the next instruction.
+   - **Track B — Business / Product / Ambiguous Task** (e.g., *"build feature X"*):
+     Create an **Epic** (`E-*`) in `docs/ledger.json`, **route to `skills/spec-intake/SKILL.md`** (questionnaire → approaches & trade-offs → `docs/SPEC.md`), then run `ai-pipeline-architect` → `ticket-flow` (PM Sprint Planning) → **STOP** for Sprint approval before parallel execution.
 
 ---
 

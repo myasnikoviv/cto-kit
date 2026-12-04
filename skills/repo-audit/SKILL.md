@@ -15,9 +15,8 @@ Target repository root directory.
 
 > Follow the canonical lifecycle in `contracts/ledger-contract.md`.
 
-0. **Initialize Ledger & Audit Ticket:**
-   - If `docs/ledger.json` does not exist, create it and copy `templates/ledger-viewer.html` to `docs/ledger-viewer.html`.
-   - Create `T-001` (`type: "audit"`, `status: "IN_PROGRESS"`) inside Sprint `S-1` / Epic `E-1`.
+0. **Initialize Ledger & Audit Ticket (HITL Gate):**
+   - Check if `docs/ledger.json` exists. If missing, **ask the user** to confirm initializing `docs/ledger.json` + `docs/ledger-viewer.html` and opening `T-001` (`type: "audit"`, `status: "IN_PROGRESS"`).
 1. **Collect repo contracts, code roots, and CI gates:**
    - Docs: `README.md`, `CLAUDE.md` / `AGENTS.md`, `docs/*`.
    - **All code roots** (never scan `src/` alone): detect `src/`, `worker/`, `server/`, `api/`, `scripts/`, `app/`, `lib/`, etc.
@@ -40,11 +39,11 @@ Target repository root directory.
    - Include the universal checks from `recipes/atl/universal-solid-dry-checks.md` and `recipes/atl/security-and-ai-checks.md` across **all code roots** (no God-files, no circular dependencies, DRY without early `break;`, no hardcoded secrets/raw PII logs, domain-vs-orchestration AI separation, using `LEGACY_ALLOWLIST` for pre-existing tech debt).
    - Ensure the ATL test runs in the main test suite (`npm test` / `pytest` / `dart test`) and add/update a CI step if missing.
    - Verify the test **fails** when a rule is violated and **passes** on clean code.
-6. **Finalize Audit Ticket, Output Scorecard & Spawn Child Tickets:**
+6. **Finalize Audit Ticket, Output Scorecard & Ask to Create Tickets (HITL Gate):**
    - Link `docs/ledger.json`, `docs/ledger-viewer.html`, and generated ATL tests as `artifacts` on `T-001`; move `T-001` to `IN_REVIEW` → `DONE`.
    - Output the **Architecture & Engineering Scorecard** (`✅ PASS` / `⚠️ PARTIAL` / `❌ GAP`) covering OOP/SOLID/DRY, Repo Boundaries & CI, AI Pipeline Separation (coupled vs separated: orchestration, model router, `PromptBuilder`, `Guardrails`, `TelemetrySink`), **Documentation & Context Coverage (5 dimensions)**, and Security/Privacy.
    - Output the **Findings Matrix** (`ID | Area | Location | Occurrences | Enforced in CI? | Risk | Horizon`).
-   - Propose the handoff: *"Audit complete (`T-001` DONE). Convert findings into child tickets (`parentId: T-001`) in `docs/ledger.json` via `ticket-flow`?"*
+   - **STOP and ask:** *"Audit complete (`T-001` DONE). Should I convert these findings into child tickets (`parentId: T-001`) in `docs/ledger.json`?"* Wait for user confirmation, create the tickets if approved, and **STOP** for the next task.
 
 ## Definition of Done
 - Baseline tests and build verified.
