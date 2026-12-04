@@ -1,27 +1,23 @@
 ---
 name: cto-summary
-description: Generate a visual, low-text CTO Executive Summary HTML dashboard (animated 6-axis SVG Radar Chart, interactive Before/After/Target Mermaid architecture diagrams, KPI strip).
+description: Generate a visual, zero-wall-of-text CTO Executive HTML dashboard (CTO Methodology strip, animated 6-axis SVG Radar, interactive Mermaid architecture tabs, visual Port-Swap flow, Horizon swimlanes).
 ---
 
 # CTO Executive Summary Skill
 
 ## Goal
-After `final-verify` (`G-4 PASSED`), generate a **visual, presentation-ready** HTML dashboard (`docs/cto-summary.html` + `docs/cto-summary-data.js`) tailored for a 5-minute **CTO / Architect** demo.
+After `final-verify` (`G-4 PASSED`), generate a **visual, infographic-first** HTML dashboard (`docs/cto-summary.html` + `docs/cto-summary-data.js`) tailored for a 5-minute **CTO / Architect** executive presentation.
 
-## Visualization Stack & Anti-Wall-of-Text Rules
-- **Inline Animated SVG 6-Axis Radar Chart:** plots Baseline vs. Post-Sprint scores across the 6 pillars in `references/engineering/cto-framework.md` (zero CDN dependency, guaranteed `file://` rendering).
-- **Interactive Mermaid.js Architecture Switcher (`mermaid@11` ESM CDN):** 3 visual tabs — **Before (Baseline)**, **After (Delivered POC Ports)**, and **Target (Cloud / High-Load)** — showing exactly how decoupling unlocks scale.
-- **Anti-Wall-of-Text Rule:** every card bullet must be **≤ 12–15 words** (headline + short metric/evidence chip). No prose paragraphs.
-
-## Required Data (`docs/cto-summary-data.js`)
-Populate `window.__CTO_SUMMARY__` strictly from verified outputs and `docs/ledger.json`:
-1. `kpis[]` — 6 quantitative cards (`Tests`, `Runtime Deps`, `ATL Gates`, `Review Defects`, `Story Points`, `Model Tiering`).
-2. `maturity[]` — exact 6 pillars from `references/engineering/cto-framework.md` (`before`, `after`, short `delta` tag).
-3. `diagrams` — `{ before, after, target }` valid Mermaid `flowchart LR` definitions + 3 short visual takeaway chips per tab.
-4. `delivered[]` & `aboveAndBeyond[]` — crisp visual chips (icon + title + 1-line impact).
-5. `roadmap[]` — Port-Swap table (`Layer | POC | Cloud Target | Swap Cost`).
-6. `gates[]` & `retrospective[]` — `G-1..G-4` pipeline strip + Self-Healing learnings.
+## Visualization Stack & Strict Anti-Text Rules
+1. **CTO Methodology Header Strip (Top):** immediately establishes executive evaluation lenses (*Architecture Governance / ATL*, *AI Governance & Safety*, *Shift-Left Quality Gates*, *AI-Native SDLC / DevEx*, *Cloud-Native Hexagonal*, *FinOps & OTel*).
+2. **Inline Animated SVG 6-Axis Radar Chart:** plots Baseline vs. Post-Sprint maturity across `references/engineering/cto-framework.md` (100% offline/file:// safe).
+3. **Interactive Mermaid 11 Architecture Switcher (`Before` | `After (POC)` | `Target (Cohesive Cloud Stack)`):** must use **one cohesive target stack** from `ports-catalog.md` (AWS-Native OR Cloud-Agnostic OR Edge/Serverless — never mix without an explicit ADR).
+4. **Infographic Lower Half (ZERO Prose Paragraphs):**
+   - **Port-Swap Visual Flow:** `POC Adapter ──▶ Cloud Target` connector cards (no dense tables).
+   - **Scope & Value-Add Metric Tiles:** icon + 3–6 word title + short metric pill (**max 8 words per tile**).
+   - **Connected Gate Pipeline:** `G-1 ──▶ G-2 ──▶ G-3 ──▶ G-4` horizontal stepper.
+   - **Horizon Swimlanes:** 3 visual columns (`NOW ✓` | `NEXT ◐` | `LATER ○`) showing delivered vs. deliberately deferred items with 3–6 word labels.
 
 ## Execution
 1. Copy `templates/cto-summary.html` to `docs/cto-summary.html`.
-2. Write `docs/cto-summary-data.js` (`window.__CTO_SUMMARY__ = { ... };`).
+2. Write `docs/cto-summary-data.js` (`window.__CTO_SUMMARY__ = { ... };`) populated strictly from verified repo outputs and `docs/ledger.json`.

@@ -1,6 +1,16 @@
-# AI Pipeline Ports Catalog (Temporal & Bedrock Inspired)
+# AI Pipeline Ports Catalog (Cohesive Stack Presets)
 
-Design domain logic around these provider-agnostic ports so a lean POC swaps cleanly to **Temporal**, **Amazon Bedrock**, or **LangFuse** without rewriting business rules.
+Design domain logic around provider-agnostic ports so a lean POC swaps cleanly to **one cohesive production stack** without mixing incompatible cloud ecosystems arbitrarily.
+
+## 0. Choose ONE Cohesive Production Stack (Never Mix Without Rationale)
+
+| Production Stack Preset | Orchestration | Guardrails | Model Routing | Observability | When to Pick |
+|---|---|---|---|---|---|
+| **A. AWS-Native** | AWS Step Functions / Bedrock Flows | Amazon Bedrock Guardrails (`ApplyGuardrail`) | Bedrock `Converse` + Cross-Region | CloudWatch + LangFuse / OTel | Team is already on AWS / needs single-vendor IAM & compliance |
+| **B. Cloud-Agnostic / Multi-Cloud** | **Temporal** Workflows & Activities | NeMo Guardrails / Llama Guard / Policy Engine | OpenRouter / LiteLLM | LangFuse + OpenTelemetry | Multi-provider LLM strategy, complex durable sagas, zero cloud lock-in |
+| **C. Edge / Serverless** | Cloudflare Workflows / Vercel Workflows | Lightweight Edge Policy + LLM JSON Judge | AI Gateway / OpenRouter | OTel + Workers Logs / LangFuse | Existing Cloudflare/Vercel edge stack, low-latency web/voice apps |
+
+*(Only combine across presets — e.g., Temporal + Bedrock `ApplyGuardrail` — if an explicit ADR justifies why both are needed.)*
 
 ---
 
