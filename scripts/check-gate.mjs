@@ -222,6 +222,7 @@ function tsConfigCoversFile(cfg, filePath) {
 function extractAllowlistEntries(text) {
   let inList = false;
   let inBlockComment = false;
+  let inMultiQuote = null;
   let depth = 0;
   let sawAnyBracket = false;
   const entries = new Set();
@@ -236,6 +237,15 @@ function extractAllowlistEntries(text) {
         if (ch === "*" && next === "/") { inBlockComment = false; i++; }
         continue;
       }
+      if (inMultiQuote) {
+        if (inMultiQuote.length === 3 && line.slice(i, i + 3) === inMultiQuote) {
+          inMultiQuote = null;
+          i += 2;
+        } else if (inMultiQuote === "`" && ch === "`" && line[i - 1] !== "\\") {
+          inMultiQuote = null;
+        }
+        continue;
+      }
       if (inQ) {
         codeOnly += ch;
         if (esc) { esc = false; continue; }
@@ -243,9 +253,15 @@ function extractAllowlistEntries(text) {
         if (ch === inQ) inQ = null;
         continue;
       }
+      if (!inList && (line.slice(i, i + 3) === '"""' || line.slice(i, i + 3) === "'''")) {
+        inMultiQuote = line.slice(i, i + 3);
+        i += 2;
+        continue;
+      }
       if (ch === "/" && next === "*") { inBlockComment = true; i++; continue; }
       if (ch === "/" && next === "/") break;
-      if (ch === "#") break;
+      // Ignore '#' comment only when not part of Rust raw string literal (r#"..."#)
+      if (ch === "#" && line[i - 1] !== "r" && line[i + 1] !== '"') break;
       if (ch === '"' || ch === "'" || ch === "`") inQ = ch;
       codeOnly += ch;
     }
@@ -499,11 +515,130 @@ if (gateId === "G-1") {
   check("Shared project-context.md exists", artifactExistsNonEmpty(".cto-memory/shared/project-context.md"), ".cto-memory/shared/project-context.md");
 }
 
+function runAntiCheatAndHygieneChecks() {
+  const atlFiles = findAtlFiles();
+  if (track === "B") {
+    check("ATL fitness test present (not deleted/cleared)", atlFiles.length > 0, atlFiles.length ? atlFiles.join(", ") : "ATL test file missing or profile.atlPaths cleared");
+  }
+  if (atlFiles.length > 0) {
+    const g1Gate = gatesArr.find((g) => g.id === "G-1");
+    const g1Passed = g1Gate?.status === "PASSED";
+    const g1BaselineSha = verifyGitRef(g1Gate?.baselineSha) ? g1Gate.baselineSha : null;
+    if (!baseBranch && !g1BaselineSha) {
+      check("Anti-Cheat: base branch resolvable for ATL diff", false, "Set valid projectProfile.baseBranch, gates[G-1].baselineSha, or pass --base <branch>");
+    } else {
+      const baselineEntries = new Set();
+      const currentEntries = new Set();
+      const uncheckedNewAtl = [];
+      for (const f of atlFiles) {
+        let baselineContent = null;
+        if (g1BaselineSha) {
+          const g1Blob = runGit(["show", `${g1BaselineSha}:${f}`]);
+          if (g1Blob.ok) baselineContent = g1Blob.out;
+        }
+        if (baselineContent === null && baseBranch) {
+          const baseBlob = runGit(["show", `${baseBranch}:${f}`]);
+          if (baseBlob.ok) {
+            baselineContent = baseBlob.out;
+          } else if (!g1Passed) {
+            const firstCommit = runGit(["log", "--reverse", "--format=%H", `${baseBranch}..HEAD`, "--", f]);
+            const sha = firstCommit.ok ? firstCommit.out.split("\n")[0] : "";
+            if (sha) {
+              const firstBlob = runGit(["show", `${sha}:${f}`]);
+              if (firstBlob.ok) baselineContent = firstBlob.out;
+            }
+          }
+        }
+        if (baselineContent === null) {
+          // Post-G-1 newly added ATL files must have 0 new allowlist entries (baseline = empty set)
+          if (!g1Passed) uncheckedNewAtl.push(f);
+        } else {
+          for (const item of extractAllowlistEntries(baselineContent)) baselineEntries.add(item);
+        }
+        for (const item of extractAllowlistEntries(readText(f))) currentEntries.add(item);
+      }
+      let addedEntries = 0;
+      for (const item of currentEntries) {
+        if (!baselineEntries.has(item)) addedEntries++;
+      }
+      check(
+        "Anti-Cheat: G-1 ATL baseline committed & zero new LEGACY_*_ALLOWLIST entries",
+        uncheckedNewAtl.length === 0 && addedEntries === 0,
+        uncheckedNewAtl.length ? `Commit G-1 ATL baseline first: ${uncheckedNewAtl.join(", ")}` : `${addedEntries} newly added allowlist entry(ies)`,
+      );
+    }
+  }
+
+  // Per-project tsconfig coverage: recursively load references for root & workspace tsconfigs
+  if (exists("tsconfig.json")) {
+    const nonAppRoots = new Set([...DEFAULT_NON_APP_TS_ROOTS, ...(Array.isArray(profile.ignoreTsRoots) ? profile.ignoreTsRoots : [])]);
+    const rootCfg = loadTsConfig("tsconfig.json");
+    if (!rootCfg.ok) {
+      check("tsconfig.json valid JSONC", false, rootCfg.error);
+    } else {
+      const configs = [];
+      const visitedPaths = new Set();
+      let refErr = null;
+      const collectConfig = (relPath) => {
+        const norm = relPath.replace(/\\/g, "/").replace(/^\.\//, "");
+        if (visitedPaths.has(norm) || !exists(norm)) return;
+        visitedPaths.add(norm);
+        const cfg = loadTsConfig(norm);
+        if (!cfg.ok) { refErr = cfg.error; return; }
+        configs.push(cfg);
+        for (const ref of cfg.references) {
+          const p = ref?.path;
+          if (!p) continue;
+          const baseDir = path.posix.dirname(norm);
+          const joined = path.posix.join(baseDir, p);
+          const target = joined.endsWith(".json") ? joined : `${joined.replace(/\/$/, "")}/tsconfig.json`;
+          collectConfig(target);
+        }
+      };
+      collectConfig("tsconfig.json");
+      // Also collect workspace package tsconfigs (Turborepo/pnpm/Nx)
+      const wsTsConfigs = repoFiles.filter((f) => f !== "tsconfig.json" && f.endsWith("/tsconfig.json"));
+      for (const wsCfg of wsTsConfigs) collectConfig(wsCfg);
+      // Drop root base config if it has files:[] or if workspace configs exist and root has no explicit include
+      const effectiveConfigs = configs.filter((c, idx) => {
+        if (idx !== 0) return true;
+        if (Array.isArray(c.files) && c.files.length === 0 && c.include.length === 0) return false;
+        if (wsTsConfigs.length > 0 && c.include.length === 0 && c.references.length === 0) return false;
+        return true;
+      });
+      if (refErr) {
+        check("tsconfig.json references valid JSONC", false, refErr);
+      } else {
+        const uncovered = new Set();
+        for (const f of repoFiles) {
+          if (!/\.(?:ts|tsx)$/.test(f) || !f.includes("/")) continue;
+          if (/\.(?:test|spec|stories)\.(?:ts|tsx)$|\.d\.ts$|\/__tests__\//i.test(f)) continue;
+          const top = f.split("/")[0];
+          if (nonAppRoots.has(top)) continue;
+          const coveredByAny = effectiveConfigs.some((cfg) => tsConfigCoversFile(cfg, f));
+          if (!coveredByAny) uncovered.add(top);
+        }
+        check("tsconfig.json covers all app TS roots (per-project include/exclude)", uncovered.size === 0, uncovered.size ? `Uncovered/excluded: ${[...uncovered].join(", ")}` : "Covered");
+      }
+    }
+  }
+
+  const allowedDbFiles = new Set(Array.isArray(profile.allowedDbFiles) ? profile.allowedDbFiles : []);
+  const trackedDbFiles = runGit(["ls-files"]).out
+    .split("\n")
+    .filter((f) => f && !allowedDbFiles.has(f) && /\.(?:db|sqlite|sqlite3|db-wal|db-shm)$/i.test(f) && !/fixture|mock|test/i.test(f));
+  check("No production SQLite database files tracked in git", trackedDbFiles.length === 0, trackedDbFiles.length ? `Tracked DB files: ${trackedDbFiles.join(", ")}` : "Clean");
+}
+
 if (gateId === "G-2") {
   const specText = readText("docs/SPEC.md");
-  const archCandidate = exists("docs/ARCHITECTURE.md")
-    ? "docs/ARCHITECTURE.md"
-    : repoFiles.find((f) => /^docs\/ARCHITECTURE\.[^/]+\.md$/i.test(f)) || "docs/ARCHITECTURE.md";
+  const g2ExpectedArch = gateTickets
+    .flatMap((t) => (Array.isArray(t.expectedArtifacts) ? t.expectedArtifacts : []))
+    .map((a) => String(typeof a === "string" ? a : a?.path || "").replace(/\\/g, "/").replace(/^\.\//, ""))
+    .find((p) => /^docs\/ARCHITECTURE(?:\.[^/]+)?\.md$/i.test(p));
+  const archCandidate = g2ExpectedArch
+    || repoFiles.find((f) => /^docs\/ARCHITECTURE\.[^/]+\.md$/i.test(f))
+    || "docs/ARCHITECTURE.md";
   const archText = readText(archCandidate);
   const specLines = specText ? specText.split("\n").length : 0;
   const archLines = archText ? archText.split("\n").length : 0;
@@ -550,108 +685,12 @@ if (gateId === "G-3") {
     }
   }
   check("Parallel batch ownedFiles disjoint", overlaps.length === 0, overlaps.length ? `Overlap: ${overlaps.join("; ")}` : "Disjoint");
-
-  const atlFiles = findAtlFiles();
-  if (track === "B") {
-    check("ATL fitness test present in G-3 (not deleted/cleared)", atlFiles.length > 0, atlFiles.length ? atlFiles.join(", ") : "ATL test file missing or profile.atlPaths cleared");
-  }
-  if (atlFiles.length > 0) {
-    const g1Gate = gatesArr.find((g) => g.id === "G-1");
-    const g1BaselineSha = verifyGitRef(g1Gate?.baselineSha) ? g1Gate.baselineSha : null;
-    if (!baseBranch && !g1BaselineSha) {
-      check("Anti-Cheat: base branch resolvable for ATL diff", false, "Set valid projectProfile.baseBranch, gates[G-1].baselineSha, or pass --base <branch>");
-    } else {
-      const baselineEntries = new Set();
-      const currentEntries = new Set();
-      const uncheckedNewAtl = [];
-      for (const f of atlFiles) {
-        let baselineContent = null;
-        if (g1BaselineSha) {
-          const g1Blob = runGit(["show", `${g1BaselineSha}:${f}`]);
-          if (g1Blob.ok) baselineContent = g1Blob.out;
-        }
-        if (baselineContent === null && baseBranch) {
-          const baseBlob = runGit(["show", `${baseBranch}:${f}`]);
-          if (baseBlob.ok) {
-            baselineContent = baseBlob.out;
-          } else {
-            const firstCommit = runGit(["log", "--reverse", "--format=%H", `${baseBranch}..HEAD`, "--", f]);
-            const sha = firstCommit.ok ? firstCommit.out.split("\n")[0] : "";
-            if (sha) {
-              const firstBlob = runGit(["show", `${sha}:${f}`]);
-              if (firstBlob.ok) baselineContent = firstBlob.out;
-            }
-          }
-        }
-        if (baselineContent === null) {
-          uncheckedNewAtl.push(f);
-        } else {
-          for (const item of extractAllowlistEntries(baselineContent)) baselineEntries.add(item);
-        }
-        for (const item of extractAllowlistEntries(readText(f))) currentEntries.add(item);
-      }
-      let addedEntries = 0;
-      for (const item of currentEntries) {
-        if (!baselineEntries.has(item)) addedEntries++;
-      }
-      check(
-        "Anti-Cheat: G-1 ATL baseline committed & zero new LEGACY_*_ALLOWLIST entries",
-        uncheckedNewAtl.length === 0 && addedEntries === 0,
-        uncheckedNewAtl.length ? `Commit G-1 ATL baseline first: ${uncheckedNewAtl.join(", ")}` : `${addedEntries} newly added allowlist entry(ies)`,
-      );
-    }
-  }
-
-  // Per-project tsconfig coverage: evaluate root + references + workspace tsconfigs independently (no cross-project exclude bleed)
-  if (exists("tsconfig.json")) {
-    const nonAppRoots = new Set([...DEFAULT_NON_APP_TS_ROOTS, ...(Array.isArray(profile.ignoreTsRoots) ? profile.ignoreTsRoots : [])]);
-    const rootCfg = loadTsConfig("tsconfig.json");
-    if (!rootCfg.ok) {
-      check("tsconfig.json valid JSONC", false, rootCfg.error);
-    } else {
-      const configs = [rootCfg];
-      let refErr = null;
-      for (const ref of rootCfg.references) {
-        const p = ref?.path;
-        if (!p) continue;
-        const target = p.endsWith(".json") ? p : `${p.replace(/\/$/, "")}/tsconfig.json`;
-        const sub = loadTsConfig(target);
-        if (!sub.ok) { refErr = sub.error; break; }
-        configs.push(sub);
-      }
-      // In Turborepo/pnpm/Nx monorepos where root has files:[] and no references, also load workspace package tsconfig.json files
-      if (!refErr && rootCfg.references.length === 0 && Array.isArray(rootCfg.files) && rootCfg.files.length === 0) {
-        for (const subPath of repoFiles.filter((f) => f !== "tsconfig.json" && f.endsWith("/tsconfig.json"))) {
-          const sub = loadTsConfig(subPath);
-          if (sub.ok) configs.push(sub);
-        }
-      }
-      if (refErr) {
-        check("tsconfig.json references valid JSONC", false, refErr);
-      } else {
-        const uncovered = new Set();
-        for (const f of repoFiles) {
-          if (!/\.(?:ts|tsx)$/.test(f) || !f.includes("/")) continue;
-          if (/\.(?:test|spec|stories)\.(?:ts|tsx)$|\.d\.ts$|\/__tests__\//i.test(f)) continue;
-          const top = f.split("/")[0];
-          if (nonAppRoots.has(top)) continue;
-          const coveredByAny = configs.some((cfg) => tsConfigCoversFile(cfg, f));
-          if (!coveredByAny) uncovered.add(top);
-        }
-        check("tsconfig.json covers all app TS roots (per-project include/exclude)", uncovered.size === 0, uncovered.size ? `Uncovered/excluded: ${[...uncovered].join(", ")}` : "Covered");
-      }
-    }
-  }
-
-  const allowedDbFiles = new Set(Array.isArray(profile.allowedDbFiles) ? profile.allowedDbFiles : []);
-  const trackedDbFiles = runGit(["ls-files"]).out
-    .split("\n")
-    .filter((f) => f && !allowedDbFiles.has(f) && /\.(?:db|sqlite|sqlite3|db-wal|db-shm)$/i.test(f) && !/fixture|mock|test/i.test(f));
-  check("No production SQLite database files tracked in git", trackedDbFiles.length === 0, trackedDbFiles.length ? `Tracked DB files: ${trackedDbFiles.join(", ")}` : "Clean");
+  runAntiCheatAndHygieneChecks();
 }
 
 if (gateId === "G-4") {
   checkFeatureBranch(baseBranch);
+  runAntiCheatAndHygieneChecks();
   const openSelfHealing = tickets.filter((t) => t.type === "self-healing" && t.status !== "DONE").map((t) => `${t.id}(${t.status})`);
   check("Zero open self-healing tickets (including BACKLOG)", openSelfHealing.length === 0, openSelfHealing.length ? `Open: ${openSelfHealing.join(", ")}` : "All resolved");
 
@@ -708,6 +747,9 @@ if (gateId === "G-4") {
 
 if (gateId === "G-5") {
   checkFeatureBranch(baseBranch);
+  runAntiCheatAndHygieneChecks();
+  const openSelfHealing = tickets.filter((t) => t.type === "self-healing" && t.status !== "DONE").map((t) => `${t.id}(${t.status})`);
+  check("Zero open self-healing tickets (including BACKLOG)", openSelfHealing.length === 0, openSelfHealing.length ? `Open: ${openSelfHealing.join(", ")}` : "All resolved");
   const brTicket = gateTickets.filter((t) => t.type === "bar-raiser").slice(-1)[0];
   const verdict = String(brTicket?.verdict || "");
   const validCounts = typeof brTicket?.blockers === "number" && typeof brTicket?.majors === "number";
@@ -719,9 +761,10 @@ if (gateId === "G-5") {
   );
   const reportText = readText(".cto-memory/reports/bar-raiser-report.md");
   const escapedVerdict = verdict.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const verdictRe = verdict ? new RegExp(`(?<!NO[-\\s])\\b${escapedVerdict}\\b`, "i") : null;
-  const reportFresh = reportText.length >= 50 && (!brTicket || (verdictRe && verdictRe.test(reportText)) || reportText.includes(brTicket.id));
-  check("Bar-Raiser report saved & matches latest verdict", reportFresh, reportFresh ? ".cto-memory/reports/bar-raiser-report.md" : "Missing, empty, or stale .cto-memory/reports/bar-raiser-report.md");
+  const verdictLineRe = verdict ? new RegExp(`(?:verdict|status|decision)[^\\n]{0,40}(?<!NO[-\\s]|NOT\\s)\\b${escapedVerdict}\\b`, "i") : null;
+  const negativeVerdictRe = /(?:verdict|status|decision)[^\n]{0,30}\b(?:REJECT|BLOCK|NO[- ]GO|NO[- ]HIRE|CONDITIONAL)\b/i;
+  const reportFresh = reportText.length >= 50 && (!brTicket || (Boolean(verdictLineRe && verdictLineRe.test(reportText)) && !negativeVerdictRe.test(reportText)));
+  check("Bar-Raiser report saved & matches latest verdict", reportFresh, reportFresh ? ".cto-memory/reports/bar-raiser-report.md" : "Missing, empty, or conflicting .cto-memory/reports/bar-raiser-report.md");
   checkCleanGitAndDocs();
 }
 

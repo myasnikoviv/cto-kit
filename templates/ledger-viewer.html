@@ -145,7 +145,7 @@
               ${t.gateId ? `<span class="tag sprint">${esc(t.gateId)}</span>` : ""}
               <span class="tag type-${esc(t.type)}">${esc(t.type?.toUpperCase())}</span>
               <span class="tag pts">${t.points ?? "?"} pts</span>
-              ${t.verdict ? `<span class="status-pill ${/PASS|APPROVE|GO|Hire/i.test(t.verdict) ? "PASS" : "GAP"}">${esc(t.verdict)}${typeof t.blockers === "number" ? ` (B:${t.blockers} M:${t.majors ?? 0})` : ""}</span>` : ""}
+              ${t.verdict ? `<span class="status-pill ${/^(?:PASS|PASSED|APPROVE|APPROVED|GO|Hire|Strong Hire)$/i.test(String(t.verdict).trim()) ? "PASS" : "GAP"}">${esc(t.verdict)}${typeof t.blockers === "number" ? ` (B:${t.blockers} M:${t.majors ?? 0})` : ""}</span>` : ""}
               ${t.modelTier ? `<span class="tag">${esc(t.modelTier)}</span>` : ""}
               ${t.stream ? `<span class="tag">${esc(t.stream)}</span>` : ""}
             </div>
@@ -260,7 +260,7 @@
       };
       const gates = state.data?.gates || [];
       return `
-        ${gates.length ? `<h3>Stage Gates (G-1 → G-5)</h3><div class="tags" style="margin-bottom:14px;">${gates.map((g) => `<span class="status-pill ${g.status === "PASSED" ? "PASS" : g.status === "SKIPPED" ? "SKIPPED" : "GAP"}">${esc(g.id)}: ${esc(g.name)} (${esc(g.status)})</span>`).join("")}</div>` : ""}
+        ${gates.length ? `<h3>Stage Gates (G-1 → G-5)</h3><div class="tags" style="margin-bottom:14px;">${gates.map((g) => `<span class="status-pill ${g.status === "PASSED" ? "PASS" : g.status === "FAILED" ? "GAP" : "SKIPPED"}">${esc(g.id)}: ${esc(g.name)} (${esc(g.status)})</span>`).join("")}</div>` : ""}
         <h3>Sprints</h3>
         <div class="grid-2">${sprints.length ? sprints.map((s) => progressCard(s.name, s.id, s.status, s.goal, allTickets.filter((t) => t.sprintId === s.id))).join("") : `<div class="empty">No sprints defined yet.</div>`}</div>
         <h3>Epics</h3>

@@ -192,20 +192,26 @@ test("check-gate.mjs G-3 enforces typed multiline LEGACY_ALLOWLIST anti-cheat an
   }
 });
 
-test("check-gate.mjs G-5 rejects NO-GO false match for verdict GO and enforces feature branch", () => {
+test("check-gate.mjs G-5 rejects NO-GO and REJECT even if ticket ID appears, and enforces feature branch", () => {
   const repo = createTempGitRepo("feat/g5-test");
   try {
     fs.appendFileSync(path.join(repo, ".git/info/exclude"), "\n/.cto-memory/\n");
+    fs.mkdirSync(path.join(repo, "src"), { recursive: true });
+    fs.writeFileSync(path.join(repo, "src/architecture.test.ts"), "export const LEGACY_ALLOWLIST = [];\n");
+    run("git", ["add", "src/architecture.test.ts"], repo);
+    run("git", ["commit", "-m", "atl baseline"], repo);
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+
     fs.mkdirSync(path.join(repo, ".cto-memory/reports"), { recursive: true });
     fs.writeFileSync(
       path.join(repo, ".cto-memory/reports/bar-raiser-report.md"),
-      "Independent audit result: Verdict is NO-GO due to missing tests and broken build across modules.\n",
+      "Independent audit for T-99: Verdict: REJECT (NO-GO) due to 2 blockers.\n",
     );
     writeLedger(repo, {
       project: "demo",
-      projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false },
+      projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
       gates: [
-        { id: "G-1", status: "PASSED" },
+        { id: "G-1", status: "PASSED", baselineSha },
         { id: "G-2", status: "PASSED" },
         { id: "G-3", status: "PASSED" },
         { id: "G-4", status: "PASSED" },
@@ -226,7 +232,7 @@ test("check-gate.mjs G-5 rejects NO-GO false match for verdict GO and enforces f
     });
     assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
 
-    // Must FAIL because report says NO-GO (not GO)
+    // Must FAIL because report says REJECT / NO-GO even though T-99 appears
     const noGoRes = run("node", [CHECK_GATE, "G-5", "--repo", repo], repo);
     assert.equal(noGoRes.code, 1, noGoRes.out);
     assert.match(noGoRes.out, /\[FAIL\] Bar-Raiser report saved & matches latest verdict/);
@@ -234,7 +240,7 @@ test("check-gate.mjs G-5 rejects NO-GO false match for verdict GO and enforces f
     // Update report to actual GO -> must PASS
     fs.writeFileSync(
       path.join(repo, ".cto-memory/reports/bar-raiser-report.md"),
-      "Independent audit result for T-99: Verdict is GO with 0 blockers and 0 majors across all checks.\n",
+      "Independent audit result for T-99: Verdict: GO with 0 blockers and 0 majors across all checks.\n",
     );
     const goRes = run("node", [CHECK_GATE, "G-5", "--repo", repo], repo);
     assert.equal(goRes.code, 0, goRes.out);
