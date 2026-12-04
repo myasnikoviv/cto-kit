@@ -5,8 +5,9 @@ Generates an automated architecture boundary test from rules extracted during `r
 ## Generator Template `test/architecture_test.dart`
 
 ```dart
+// Use `package:flutter_test/flutter_test.dart` in Flutter projects, or `package:test/test.dart` in pure Dart packages.
 import 'dart:io';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart'; // or 'package:test/test.dart' for pure Dart
 
 final _importRe = RegExp(r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''', multiLine: true);
 

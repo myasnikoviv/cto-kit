@@ -6,7 +6,7 @@ description: Cross-model independent diff review in a clean context against REVI
 # Independent Review Skill
 
 ## Goal
-Catch defects, blind spots, boundary violations, and weak tests before finalizing a PR using an **independent reviewer from a different model family in a clean context**.
+Catch defects, blind spots, boundary violations, and weak tests before finalizing a PR using an **independent reviewer in a strictly clean context** (different model family when supported, otherwise `Model: "pro"` with zero builder conversation history).
 
 ## Input
 - `git diff` (against the repository's base branch — `main`/`master`/default)

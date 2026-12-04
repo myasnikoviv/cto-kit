@@ -89,7 +89,9 @@ from pathlib import Path
 CODE_ROOTS = [Path("src"), Path("server"), Path("scripts")]
 DOMAIN_DIRS = ("domain", "core", "prompt", "guardrails")
 SECRET_RE = re.compile(r"(?:sk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{25,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)")
-UNSAFE_LOG_RE = re.compile(r"(?:print|logging\.(?:info|warning|error|debug)|logger\.(?:info|warning|error|debug))\([^;\n)]*(?:token|secret|password|api_key|transcript)", re.I)
+# Matches variable/interpolated logging of sensitive values (avoids flagging static messages like "Invalid password format")
+UNSAFE_LOG_RE = re.compile(r"(?:print|logging\.(?:info|warning|error|debug)|logger\.(?:info|warning|error|debug))\([^;\n)]*(?:f['\"][^'\"]*\{[^}]*|\(|,\s*|%\s*)(?:token|secret|password|api_key|transcript)\b", re.I)
+FORBIDDEN_DOMAIN_IMPORTS = {"fastapi", "starlette", "requests", "httpx", "openai", "anthropic", "langchain", "langgraph", "temporalio", "celery", "redis"}
 ORCH_OR_INFRA_RE = re.compile(
     r"\b(?:temporalio|celery|langgraph|langchain|llama_index|fastapi|httpx|requests|aiohttp|openai|anthropic|google\.genai|boto3|cohere|mistralai|groq|elevenlabs|deepgram|livekit)\b"
 )

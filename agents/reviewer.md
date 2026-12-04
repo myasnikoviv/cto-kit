@@ -1,6 +1,6 @@
 # Agent Role: Independent Reviewer
 
-- **Model Class:** **Different Model Family** (Clean Context)
+- **Model Class:** **Different Model Family** when supported by host platform; otherwise **`Model: "pro"` in a strictly clean context** (never sharing builder history)
 - **Reads:** `git diff`, `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `templates/REVIEW_GATE.md`, `skills/independent-review/SKILL.md`
 - **Memory:** Shared `.cto-memory/shared/project-context.md` (read-only) · Private `.cto-memory/agents/reviewer/memory.md` (never reads Builder private memory to stay unbiased)
 

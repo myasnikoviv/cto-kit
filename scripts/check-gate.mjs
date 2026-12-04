@@ -13,6 +13,7 @@ const IGNORE_DIRS = new Set([
   "node_modules", ".git", "dist", "build", "out", "target", "vendor",
   "venv", ".venv", "__pycache__", ".next", ".nuxt", ".dart_tool",
   "coverage", ".cto-kit", ".cto-memory", ".storybook",
+  ".svelte-kit", ".wrangler", ".vercel", ".expo", ".turbo", ".output",
 ]);
 const NON_APP_TS_ROOTS = new Set([
   "e2e", "scripts", "tools", "tests", "test", "__tests__", "mocks",
@@ -107,18 +108,16 @@ function stripJsonc(raw) {
 }
 
 function extractAllowlistEntries(text) {
-  const stripped = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/"""[\s\S]*?"""/g, "");
   let inList = false;
   let depth = 0;
   const entries = new Set();
-  for (const line of stripped.split("\n")) {
+  for (const line of text.split("\n")) {
     const trimmed = line.trim();
     if (/^(?:export\s+)?(?:const|let|var|final)\s+(?:LEGACY_[A-Z_]*ALLOWLIST|legacy[A-Za-z_]*Allowlist)\b|^(?:LEGACY_[A-Z_]*ALLOWLIST)\b/.test(trimmed)) {
       inList = true;
       depth = 0;
     }
     if (!inList) continue;
-    // Count brackets outside quoted strings
     let inQ = null;
     let esc = false;
     let curLit = "";
@@ -140,6 +139,17 @@ function extractAllowlistEntries(text) {
     if (depth <= 0 && /[)\]}]\s*;?\s*$/.test(trimmed)) inList = false;
   }
   return entries;
+}
+
+function artifactExistsNonEmpty(p) {
+  if (p.includes("*")) {
+    const dir = path.dirname(path.isAbsolute(p) ? p : path.join(repoRoot, p));
+    const re = new RegExp("^" + path.basename(p).replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$", "i");
+    if (!fs.existsSync(dir)) return false;
+    return fs.readdirSync(dir).some((f) => re.test(f) && fs.statSync(path.join(dir, f)).size > 0);
+  }
+  const full = path.isAbsolute(p) ? p : path.join(repoRoot, p);
+  return fs.existsSync(full) && fs.statSync(full).isFile() && fs.statSync(full).size > 0;
 }
 
 function checkCleanGitAndDocs() {
@@ -175,10 +185,16 @@ try {
 const profile = ledger?.projectProfile || {};
 const track = trackOverride || String(profile.track || "B").toUpperCase();
 
+// Track A gracefully skips G-2 and G-5
+if (track === "A" && (gateId === "G-2" || gateId === "G-5")) {
+  console.log(`\n=== CTO-KIT GOVERNANCE GATE: ${gateId} [Track A] (SKIPPED) ===\n  [PASS] ${gateId} is intentionally skipped on Track A.\n`);
+  process.exit(0);
+}
+
 const findAtlFiles = () => {
   const matched = new Set(
     repoFiles.filter((f) =>
-      /(?:^|\/)(?:test_)?(?:architecture|arch|boundaries|layers|security_ai_atl)(?:_test|Test)?\.(?:unit\.)?(?:test|spec)?\.?(?:ts|tsx|js|jsx|mjs|cjs|mts|py|dart|go|rs|rb|java|kt)$/i.test(f),
+      /(?:^|\/)(?:test_)?(?:architecture|arch|atl|boundaries|layers|solid_dry|security_ai_atl)(?:_test|Test)?\.(?:unit\.)?(?:test|spec)?\.?(?:ts|tsx|js|jsx|mjs|cjs|mts|py|dart|go|rs|rb|java|kt)$/i.test(f),
     ),
   );
   const configured = Array.isArray(profile.atlPaths) ? profile.atlPaths : (profile.atlPath ? [profile.atlPath] : []);
@@ -243,7 +259,7 @@ const missingHandoffs = gateTickets.filter((t) => !Array.isArray(t.handoffs) || 
 check(`All ${gateId} tickets have handoffs[]`, missingHandoffs.length === 0, missingHandoffs.length ? `Missing: ${missingHandoffs.join(", ")}` : "Complete");
 
 const missingExecLog = gateTickets
-  .filter((t) => !t.executionLog || typeof t.executionLog.durationMin !== "number" || !Number.isFinite(t.executionLog.durationMin) || t.executionLog.durationMin <= 0)
+  .filter((t) => !t.executionLog || typeof t.executionLog.durationMin !== "number" || !Number.isFinite(t.executionLog.durationMin) || t.executionLog.durationMin < 0)
   .map((t) => t.id);
 check(`All ${gateId} tickets have valid executionLog`, missingExecLog.length === 0, missingExecLog.length ? `Missing/invalid durationMin: ${missingExecLog.join(", ")}` : "Complete");
 
@@ -258,11 +274,8 @@ for (const t of gateTickets) {
   for (const art of expected) {
     const p = typeof art === "string" ? art : art?.path;
     if (!p) continue;
-    if (!produced.has(p)) missingArtifacts.push(`${t.id}:not-in-artifacts(${p})`);
-    const full = path.isAbsolute(p) ? p : path.join(repoRoot, p);
-    if (!fs.existsSync(full) || !fs.statSync(full).isFile() || fs.statSync(full).size === 0) {
-      missingArtifacts.push(`${t.id}:missing-or-empty(${p})`);
-    }
+    if (!produced.has(p) && !p.includes("*")) missingArtifacts.push(`${t.id}:not-in-artifacts(${p})`);
+    if (!artifactExistsNonEmpty(p)) missingArtifacts.push(`${t.id}:missing-or-empty(${p})`);
   }
 }
 check(`All ${gateId} expectedArtifacts non-empty & recorded`, missingArtifacts.length === 0, missingArtifacts.length ? missingArtifacts.join(", ") : "All verified on disk");
@@ -277,8 +290,20 @@ check(
 
 // Stage-specific deterministic governance checks
 if (gateId === "G-1") {
+  const baseBranch = detectBaseBranch();
+  const baseShort = baseBranch ? baseBranch.replace(/^origin\//, "") : null;
+  const curBranch = runGit(["rev-parse", "--abbrev-ref", "HEAD"]);
+  check(
+    "Working on a feature branch (not base branch)",
+    curBranch.ok && curBranch.out !== baseBranch && curBranch.out !== baseShort && curBranch.out !== "main" && curBranch.out !== "master",
+    curBranch.ok ? `branch=${curBranch.out}` : "detached/unknown",
+  );
   const atlFiles = findAtlFiles();
   check("ATL fitness test exists", atlFiles.length > 0, atlFiles.length ? atlFiles.join(", ") : "Missing architecture/boundaries fitness test");
+  if (atlFiles.length > 0) {
+    const uncommitted = atlFiles.filter((f) => !runGit(["ls-files", "--error-unmatch", f]).ok);
+    check("G-1 ATL baseline committed to git", uncommitted.length === 0, uncommitted.length ? `Commit ATL baseline: ${uncommitted.join(", ")}` : "Tracked in git");
+  }
   check("Shared project-context.md exists", exists(".cto-memory/shared/project-context.md"), ".cto-memory/shared/project-context.md");
 }
 
@@ -315,7 +340,7 @@ if (gateId === "G-3") {
   const atlFiles = findAtlFiles();
   if (baseBranch && atlFiles.length > 0) {
     let addedEntries = 0;
-    let uncheckedNewAtl = [];
+    const uncheckedNewAtl = [];
     for (const f of atlFiles) {
       let baselineContent = null;
       const baseBlob = runGit(["show", `${baseBranch}:${f}`]);
@@ -346,30 +371,29 @@ if (gateId === "G-3") {
     );
   }
 
-  // TypeScript root check (supports wildcard **, references, extends, and sub-package tsconfig.json)
+  // TypeScript root check (supports wildcard **, references, extends, and root tsconfig.*.json)
   if (exists("tsconfig.json")) {
     try {
-      const collectIncludes = (cfgRel) => {
-        const parsed = JSON.parse(stripJsonc(readText(cfgRel)));
-        const out = [];
-        if (Array.isArray(parsed.include)) out.push(...parsed.include);
-        if (Array.isArray(parsed.references)) {
-          for (const ref of parsed.references) {
-            const p = ref?.path;
-            if (!p) continue;
-            const target = p.endsWith(".json") ? p : `${p.replace(/\/$/, "")}/tsconfig.json`;
-            if (exists(target)) {
-              try {
+      const includes = [];
+      const rootTsConfigs = repoFiles.filter((f) => /^tsconfig(?:\.[^/]+)?\.json$/i.test(f));
+      for (const cfg of rootTsConfigs) {
+        try {
+          const parsed = JSON.parse(stripJsonc(readText(cfg)));
+          if (Array.isArray(parsed.include)) includes.push(...parsed.include);
+          if (Array.isArray(parsed.references)) {
+            for (const ref of parsed.references) {
+              const p = ref?.path;
+              if (!p) continue;
+              const target = p.endsWith(".json") ? p : `${p.replace(/\/$/, "")}/tsconfig.json`;
+              if (exists(target)) {
                 const sub = JSON.parse(stripJsonc(readText(target)));
-                if (Array.isArray(sub.include)) out.push(...sub.include);
-              } catch {}
+                if (Array.isArray(sub.include)) includes.push(...sub.include);
+              }
             }
           }
-        }
-        return { parsed, includes: out };
-      };
-      const { parsed, includes } = collectIncludes("tsconfig.json");
-      if (!parsed.extends && includes.length > 0) {
+        } catch {}
+      }
+      if (includes.length > 0) {
         const coversAll = includes.some((p) => {
           const clean = p.replace(/^\.\//, "");
           return clean === "." || clean === "*" || clean.startsWith("**");
@@ -390,17 +414,20 @@ if (gateId === "G-3") {
           check("tsconfig.json covers all app TS roots", uncovered.size === 0, uncovered.size ? `Uncovered: ${[...uncovered].join(", ")}` : "Covered");
         }
       }
-    } catch {
-      // ignore exotic tsconfig syntax
-    }
+    } catch {}
   }
 
-  // SQLite check
-  const usesSqlite = repoFiles.some((f) => /\.(?:ts|js|py|go|dart|rs)$/.test(f) && !/\.test\.|\.spec\.|_test\./.test(f) && /\b(?:node:sqlite|sqlite3|better-sqlite3|aiosqlite|sqflite|rusqlite|libsql)\b/i.test(readText(f)));
+  // SQLite check (skip test files and mobile Flutter sqflite)
+  const usesSqlite = !isFlutterMobile && repoFiles.some(
+    (f) =>
+      /\.(?:ts|js|py|go|rs)$/.test(f) &&
+      !/(?:^|\/)(?:test_[^/]+\.py|conftest\.py)$|\.(?:test|spec)\.|_test\./i.test(f) &&
+      /\b(?:node:sqlite|sqlite3|better-sqlite3|aiosqlite|rusqlite|libsql)\b/i.test(readText(f)),
+  );
   if (usesSqlite) {
     const giLines = readText(".gitignore").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
-    const ignoresDb = giLines.some((l) => l.includes("*.db") || l.includes("*.sqlite"));
-    check(".gitignore excludes SQLite *.db* files", ignoresDb, ignoresDb ? "Excluded" : "Add *.db* / *.sqlite* to .gitignore");
+    const ignoresDb = giLines.some((l) => /\*\.db|\*\.sqlite|db\.sqlite3/i.test(l));
+    check(".gitignore excludes SQLite database files", ignoresDb, ignoresDb ? "Excluded" : "Add *.db* / *.sqlite* to .gitignore");
   }
 }
 

@@ -11,6 +11,7 @@ Pull every rule marked `Enforced in CI? = No` from `.cto-memory/reports/ledger.j
 ## Generator Template `architecture.test.ts`
 
 ```ts
+// Works with Vitest (`import { describe, expect, it } from "vitest"`), Jest (globals), or Node built-in `node:test` + `node:assert/strict`.
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";

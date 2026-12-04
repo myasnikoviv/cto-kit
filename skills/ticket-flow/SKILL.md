@@ -42,7 +42,7 @@ Every ticket must specify:
 Follow `contracts/agent-self-healing.md` strictly for every ticket:
 1. **Freeze Contracts First:** orchestrator defines shared types/interfaces first.
 2. **Fan-Out (Parallel Builders):** launch parallel subagents (**Fast Coding** model class) on disjoint streams of atomic `1–2 pt` tickets.
-3. **Role Pipeline (Timebox-Optimized):** `Orchestrator → Builder (TDD + Mandatory Quality Gates) → Verifier (Verification Commands + ATL + Expected Artifacts)` per ticket; **Independent Reviewer (`Pro`)** runs at the **Batch Sync Checkpoint / Gate `G-4`** (not per `1 pt` ticket).
+3. **Role Pipeline (Timebox-Optimized):** `Orchestrator/PM → Parallel Builders` (disjoint `ownedFiles`, running **only targeted unit tests** for their own files) → **Sequential Sync Checkpoint Verifier** (full test suite + ATL + `build`/`type-check` once per batch, not a separate Verifier subagent per `1 pt` ticket). **Independent Reviewer (`Pro`)** runs at `G-4`.
 4. **Bounded Self-Healing (Max 3 Attempts):** on any test, ATL, SOLID/DRY, or review failure, fix root cause without weakening gates or adding new `LEGACY_ALLOWLIST` entries; escalate to HITL after 3 failed attempts.
 5. **Single-Writer Sync Checkpoint:** after each parallel batch, the Orchestrator/PM collects builder `executionLog` + `artifacts`, wires shared entry points, runs the **full** test suite + ATL + build/type-check, updates `.cto-memory/reports/ledger.json`, runs `node .cto-kit/scripts/sync-ledger.mjs`, verifies `node .cto-kit/scripts/check-gate.mjs G-3`, and commits cleanly.
 

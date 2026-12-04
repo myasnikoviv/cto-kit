@@ -29,14 +29,15 @@ const ADAPTER_DIRS = ["adapters", "infra", "transport", "clients"];
 const EXTERNAL_AI_PATTERN =
   /(?:from|require\s*\()\s*['"](?:openai|anthropic|@anthropic-ai|@google\/genai|@google\/generative-ai|@aws-sdk\/client-bedrock|@azure\/openai|@ai-sdk|langchain|@langchain|langgraph|llamaindex|cohere|mistralai|groq-sdk|replicate|@huggingface|@elevenlabs|deepgram|assemblyai|cartesia|livekit|temporalio|bullmq)(?:\/|['"])/i;
 
+const IGNORE_DIRS = new Set(["node_modules", "dist", "build", ".next", ".svelte-kit", ".wrangler", "coverage"]);
 function listSourceFiles(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
   const out: string[] = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, e.name);
-    if (e.isDirectory() && e.name !== "node_modules" && e.name !== "dist") {
+    if (e.isDirectory() && !IGNORE_DIRS.has(e.name)) {
       out.push(...listSourceFiles(full));
-    } else if (/\.(ts|tsx|js|jsx)$/.test(e.name) && !/\.test\.|\.spec\.|\.d\.ts$/.test(e.name)) {
+    } else if (/\.(ts|tsx|js|jsx|mjs|mts|cjs)$/.test(e.name) && !/\.test\.|\.spec\.|\.d\.ts$/.test(e.name)) {
       out.push(full);
     }
   }

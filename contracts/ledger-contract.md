@@ -17,7 +17,7 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
     "track": "B",
     "hasWebUi": true,
     "hasAiPipeline": true,
-    "atlPath": "src/architecture.test.ts"
+    "atlPaths": ["src/architecture.test.ts"]
   },
   "updatedAt": "2026-12-03T20:00:00Z",
   "sprints": [
