@@ -14,16 +14,15 @@ Prevent confirmation bias, "AI theater", broken out-of-the-box DX, and subtle ru
 
 ## Execution Protocol
 1. **Launch Zero-Context Subagent:**
-   - Call `invoke_subagent` with `Model: "pro"`, `TypeName: "self"`, `Role: "Independent CTO Bar-Raiser"`.
+   - Spawn a brand-new, clean-context `bar-raiser` session on **`Model: "pro"`** (e.g., `invoke_subagent` with `Model: "pro"`, `Role: "Independent CTO Bar-Raiser"`).
    - Pass **ONLY**:
-     - The repository path and branch vs. `main`.
-     - The verbatim original task/interview brief.
-     - Explicit instruction: follow `agents/bar-raiser.md`, stay strictly read-only, DO NOT read `.cto-memory/*`, and be ruthlessly objective.
+     - The repository path and target branch vs. base branch (detected dynamically — `main`/`master`/default).
+     - The verbatim original task/stakeholder brief.
+     - Explicit instruction: follow `agents/bar-raiser.md`, stay strictly read-only, DO NOT read `.cto-memory/*`, and report explicit integer `blockers` and `majors` counts.
 2. **Do NOT Prime or Defend:**
    - Never explain "why we took shortcuts" or summarize our own work in the prompt. Let the Bar-Raiser discover the truth directly from `git diff`, source files, `README.md`, `docs/`, tests, and build outputs.
-3. **Process the Verdict (Bounded Self-Healing Loop):**
-   - Log the Bar-Raiser verdict and findings in `.cto-memory/reports/ledger.json` (as a `bar-raiser` gate / ticket with `handoffs[]`).
-   - If `Blocker > 0` or `Major > 0` (or verdict < `Hire`):
-     - Create targeted fix tickets (`type: "self-healing"`), execute them, re-run `npm test` + `npm run build` + Live E2E / Security checks, and invoke a **brand-new** zero-context `bar-raiser` session (up to `maxRounds = 3`).
-   - If `Blocker === 0` and `Major === 0` and verdict is `Hire` or `Strong Hire`:
-     - Mark Gate `G-5 (Bar-Raiser)` as `PASSED` and present the clean result + Bar-Raiser scorecard to the user.
+3. **Record Report & Run Bounded Self-Healing Loop:**
+   - The **Orchestrator** saves the Bar-Raiser's verbatim report to `.cto-memory/reports/bar-raiser-report.md` and updates the `G-5` ticket (`type: "bar-raiser"`, `verdict`, `blockers`, `majors`, `expectedArtifacts: [".cto-memory/reports/bar-raiser-report.md"]`, `artifacts: [".cto-memory/reports/bar-raiser-report.md"]`) in `.cto-memory/reports/ledger.json`, then runs `node .cto-kit/scripts/sync-ledger.mjs`.
+   - If `blockers > 0` or `majors > 0` (or verdict is not `Hire` / `Strong Hire`):
+     - Create targeted `type: "self-healing"` tickets, execute them, re-run verification, and spawn a **brand-new** zero-context `bar-raiser` session (up to `maxRounds = 3`).
+   - Run `node .cto-kit/scripts/check-gate.mjs G-5` — exit code `0` marks Gate `G-5` as `PASSED`.

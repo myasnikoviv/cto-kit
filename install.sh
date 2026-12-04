@@ -3,18 +3,21 @@
 set -eu
 
 KIT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-TARGET_DIR="$(pwd)"
 
-if ! git -C "$TARGET_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+if ! TARGET_DIR="$(git rev-parse --show-toplevel 2>/dev/null)"; then
   echo "Error: run install.sh from inside a git repository." >&2
   exit 1
 fi
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "Warning: Node.js (>=20) not found on PATH; scripts/check-gate.mjs requires Node 20+." >&2
+  echo "Warning: Node.js (>=20) not found on PATH; scripts/check-gate.mjs & sync-ledger.mjs require Node 20+." >&2
 fi
 
-# 1. Mount cto-kit locally at .cto-kit
+# 1. Mount cto-kit locally at .cto-kit (guard against non-symlink directory)
+if [ -d "$TARGET_DIR/.cto-kit" ] && [ ! -L "$TARGET_DIR/.cto-kit" ]; then
+  echo "Error: $TARGET_DIR/.cto-kit exists as a real directory; remove or rename it first." >&2
+  exit 1
+fi
 ln -sfn "$KIT_DIR" "$TARGET_DIR/.cto-kit"
 
 # 2. Register all skills natively in .agents/skills/ (and .claude/skills/ if .claude exists)
@@ -29,8 +32,8 @@ for skill_dir in "$KIT_DIR"/skills/*; do
   fi
 done
 
-# 3. Initialize shared, private agent memory bus, and local reports dir (.cto-memory/)
-mkdir -p "$TARGET_DIR/.cto-memory/reports" \
+# 3. Initialize shared, private agent memory bus, and local reports/screenshots dirs (.cto-memory/)
+mkdir -p "$TARGET_DIR/.cto-memory/reports/screenshots" \
   "$TARGET_DIR/.cto-memory/shared" \
   "$TARGET_DIR/.cto-memory/agents/orchestrator" \
   "$TARGET_DIR/.cto-memory/agents/product-manager" \
@@ -40,6 +43,11 @@ mkdir -p "$TARGET_DIR/.cto-memory/reports" \
   "$TARGET_DIR/.cto-memory/agents/security-tester" \
   "$TARGET_DIR/.cto-memory/agents/reviewer"
 
+# Copy interactive ledger viewer into .cto-memory/reports/
+if [ -f "$KIT_DIR/templates/ledger-viewer.html" ]; then
+  cp "$KIT_DIR/templates/ledger-viewer.html" "$TARGET_DIR/.cto-memory/reports/ledger-viewer.html"
+fi
+
 # 4. Exclude mounted tooling via local git info/exclude (supports standard repos & worktrees; never dirties .gitignore)
 EXCLUDE_PATH="$(git -C "$TARGET_DIR" rev-parse --git-path info/exclude)"
 case "$EXCLUDE_PATH" in
@@ -48,14 +56,25 @@ case "$EXCLUDE_PATH" in
 esac
 mkdir -p "$(dirname "$EXCLUDE_FILE")"
 touch "$EXCLUDE_FILE"
-for entry in ".cto-kit" ".cto-memory/" ".agents/skills/" ".claude/skills/"; do
+for entry in ".cto-kit" ".cto-memory/"; do
   grep -qxF "$entry" "$EXCLUDE_FILE" || printf "%s\n" "$entry" >> "$EXCLUDE_FILE"
+done
+# Only exclude individual symlinked skills so project-owned skills in .agents/skills/ remain trackable
+for skill_dir in "$KIT_DIR"/skills/*; do
+  [ -d "$skill_dir" ] || continue
+  skill_name="$(basename "$skill_dir")"
+  entry=".agents/skills/$skill_name"
+  grep -qxF "$entry" "$EXCLUDE_FILE" || printf "%s\n" "$entry" >> "$EXCLUDE_FILE"
+  if [ -d "$TARGET_DIR/.claude/skills" ]; then
+    c_entry=".claude/skills/$skill_name"
+    grep -qxF "$c_entry" "$EXCLUDE_FILE" || printf "%s\n" "$c_entry" >> "$EXCLUDE_FILE"
+  fi
 done
 
 echo "cto-kit attached to $TARGET_DIR"
 echo "  - Mounted: .cto-kit -> $KIT_DIR"
-echo "  - Skills registered in .agents/skills/: $(ls "$TARGET_DIR/.agents/skills" | tr '\n' ' ')"
-echo "  - Memory bus & local reports ready: .cto-memory/reports/"
+echo "  - Skills registered: $(ls "$KIT_DIR/skills" | tr '\n' ' ')"
+echo "  - Local reports & viewer ready: .cto-memory/reports/ledger-viewer.html"
 echo "  - Local git exclude updated ($EXCLUDE_FILE) — working tree stays clean."
 echo ""
 echo "Next prompt for your agent:"

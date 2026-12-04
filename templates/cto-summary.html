@@ -284,7 +284,7 @@
               const id = registerInfo(m.info);
               return `<div class="pillar-row ${id >= 0 ? "clickable" : ""}" ${id >= 0 ? `data-info="${id}"` : ""}>
                 <span class="pillar-name">${esc(m.axis)}${id >= 0 ? `<span class="info-dot">i</span>` : ""}</span>
-                <span class="pillar-score">${m.before}% → ${m.after}% (+${m.after - m.before}%)</span>
+                <span class="pillar-score">${m.before}% → ${m.after}% (${m.after >= m.before ? "+" : ""}${m.after - m.before}%)</span>
                 <div class="bar-track"><div class="bar-after" style="width:${m.after}%"></div><div class="bar-before" style="width:${m.before}%"></div></div>
                 <span class="pillar-chip">${esc(m.summary || "")}</span>
               </div>`;

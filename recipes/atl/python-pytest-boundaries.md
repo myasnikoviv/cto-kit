@@ -21,8 +21,12 @@ def iter_imports(py_file: Path) -> list[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             found.extend(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            found.append(node.module)
+        elif isinstance(node, ast.ImportFrom):
+            prefix = "." * node.level
+            if node.module:
+                found.append(f"{prefix}{node.module}")
+            else:
+                found.extend(f"{prefix}{alias.name}" for alias in node.names)
     return found
 
 

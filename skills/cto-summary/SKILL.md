@@ -25,7 +25,7 @@ description: Compose a visual, interactive CTO Executive Dashboard using the det
      - *Target (Production):* **Detected Stack Gravity** (existing repo infra) + **Why** each target component was selected (per `ai-pipeline-architect`).
 5. **Optional Bilingual Output (`EN` + Secondary Language):**
    - Always generate `.cto-memory/reports/cto-summary-data.js` (`window.__CTO_SUMMARY__ = { ... };`) in English.
-   - When the user prefers a second language (e.g. Russian), also generate `.cto-memory/reports/cto-summary-data.ru.js` (`window.__CTO_SUMMARY_RU__ = { ... };`). Keep standard technical terms (`Architecture Governance`, `Guardrails`, `CORS`, `CI/CD`) in English while translating all descriptions, commentary, bullets, and `ⓘ` modal explanations. The bootstrap automatically displays an `EN | RU` toggle when both files exist.
+   - When the user prefers a second language (e.g., Russian), populate `window.__CTO_SUMMARY_I18N__ = { en: window.__CTO_SUMMARY__, ru: { ... } };` **inside the same `cto-summary-data.js` file** (zero extra network requests, zero 404 console errors, 100% `file://` safe). Keep standard technical terms (`Architecture Governance`, `Guardrails`, `CORS`, `CI/CD`) in English while translating descriptions, commentary, and `ⓘ` modal explanations. The bootstrap automatically displays an `EN | RU` toggle when 2+ languages exist in `__CTO_SUMMARY_I18N__`.
 
 ## Available Composable Primitives (`sections[]`)
 - `kpi-strip`: `{ type: "kpi-strip", items: [{ label, value, delta, info }] }`

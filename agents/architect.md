@@ -11,14 +11,14 @@ Design clean, minimal-dependency, **first-pass-correct** POC architectures behin
 1. **Zero Dead Abstractions (Active Role Rule):**
    - Every port, adapter, orchestrator, or telemetry sink created MUST perform a **real, reachable runtime role** (even if minimal, e.g., 15–30 lines).
    - Never ship unused retry loops, dead dedup keys, unbounded in-memory arrays with no writer/reader, or no-op `"block"` actions. If a capability is only a future swap point, keep it as a thin interface + minimal working adapter.
-2. **Upstream Protocol & Event-Lifecycle Verification:**
-   - Trace the repository's actual event bus / session lifecycle from source + docs (including mid-stream TTFB vs. end-of-turn, `stop()`, `onDisconnect()`, and error paths) and document exact event triggers in `.cto-memory/shared/contracts.md`.
-   - Verify external AI API contracts before freezing schemas (e.g., OpenAI `strict: true` JSON Schema forbids `minLength`/`minItems`; OpenRouter requires `provider/model` IDs; outer timeout budget MUST exceed sum of inner fallback attempts).
+2. **Upstream Protocol & Lifecycle Verification:**
+   - Trace the repository's actual event/request/session lifecycle from source + docs (including streaming, teardown, disconnect, and error paths) and document exact triggers in `.cto-memory/shared/contracts.md`.
+   - Verify external API schema & timeout constraints before freezing contracts (outer timeout budget MUST exceed sum of inner fallback attempts).
 3. **Day-1 Out-of-the-Box DX & Deployment Matrix:**
-   - Check existing dev ports (`wrangler.toml`, `vite.config`, Docker) so new local services never collide.
-   - Ensure the single command in `README.md` (`npm run dev`) boots all required local services cleanly (with proxy if needed).
-   - Include every newly created code root (`server/`, `worker/`) in `tsconfig.json` / type-checking from Day 1, and add `*.db*` / `*.sqlite*` to `.gitignore` from Day 1.
-   - If the repo deploys to static previews (`docs/deploy.md`), design a transparent browser fallback or explicit degraded state — never silent failure or unsafe default fallback.
+   - Check existing dev ports and configs so new local services never collide.
+   - Ensure the documented local startup command boots all required services cleanly.
+   - Include every newly created code root in the repo's type-checker from Day 1, and exclude local database files (`*.db*`, `*.sqlite*`) in `.gitignore` when applicable.
+   - Ensure documented preview/deployment modes degrade gracefully — never silent failure or unsafe fallback.
 4. **Single Trust-Boundary Sanitizer & Fail-Safe Defaults:**
    - Define **ONE** shared `normalizeUntrustedText` (`<>` + control chars + whitespace) and **ONE** `scrubPii` helper, and enforce `normalize → safety/crisis check → scrubPii` at **every** trust boundary (prompts, lists, Tier-1 guardrails, persistence, telemetry).
    - On storage/config failure, fall back to a **fail-safe default policy**, never an unrestricted prompt.

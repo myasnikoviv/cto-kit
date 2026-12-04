@@ -44,9 +44,9 @@ Every agent — whether freshly spawned as a clean-context subagent or invoked s
    - Read Shared Memory (`.cto-memory/shared/project-context.md`, `contracts.md`, `handoff.md`) + `.cto-memory/reports/ledger.json`.
    - Read own Private Memory (`.cto-memory/agents/<role>/memory.md`) if it exists.
 2. **Execute Assigned Ticket / Stage.**
-3. **On Exit (Persist State):**
-   - Update own Private Memory (`.cto-memory/agents/<role>/memory.md`) with concise bullets (decisions made, pitfalls hit, max 50 lines).
-   - Update `.cto-memory/shared/handoff.md` and `.cto-memory/reports/ledger.json` + `.cto-memory/reports/ledger-data.js` for the next role.
+3. **On Exit (Persist State — Single-Writer Ledger Rule):**
+   - Update own Private Memory (`.cto-memory/agents/<role>/memory.md`) with concise bullets (decisions made, pitfalls hit, `executionLog` metrics, max 50 lines).
+   - **NEVER write `.cto-memory/reports/ledger.json` from parallel Builder subagents** (prevents lost-update races). Parallel Builders return their `executionLog`, verified `artifacts`, and handoff summary to the **Orchestrator / Project Manager**, who is the **single writer** of `.cto-memory/reports/ledger.json` and runs `node .cto-kit/scripts/sync-ledger.mjs` after every update.
 
 ---
 

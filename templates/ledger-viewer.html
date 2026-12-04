@@ -102,9 +102,12 @@
     const isFileLike = (s) => /[\/.]/.test(s) && !/\s{2,}/.test(s);
     const renderItemChips = (items, emptyText = "None") => {
       if (!items?.length) return `<span style="color:var(--muted);font-size:12px;">${emptyText}</span>`;
-      return `<div class="chip-list">${items.map((x) => isFileLike(x)
-        ? `<span class="file-chip">📄 ${esc(x)}</span>`
-        : `<span class="text-chip">${esc(x)}</span>`).join("")}</div>`;
+      return `<div class="chip-list">${items.map((item) => {
+        const x = typeof item === "string" ? item : (item?.path || item?.title || JSON.stringify(item));
+        return isFileLike(x)
+          ? `<span class="file-chip">📄 ${esc(x)}</span>`
+          : `<span class="text-chip">${esc(x)}</span>`;
+      }).join("")}</div>`;
     };
 
     function loadJson(data) {
