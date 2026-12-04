@@ -34,10 +34,14 @@ Whenever Verifier or Independent Reviewer detects a failure (failing test, ATL b
    - *SOLID / DRY / ATL violation* → refactor/extract helper or respect layer boundary.
    - *Contract / Spec ambiguity* → pause and escalate to Orchestrator / User (HITL).
 2. **Anti-Cheat Rule (Non-Negotiable):**
-   - **NEVER** silence a failing check by adding new files to `LEGACY_ALLOWLIST`, disabling tests, loosening compiler flags, or weakening assertions.
+   - **NEVER** silence a failing check by adding newly written files or new DTO duplication to `LEGACY_ALLOWLIST` (or `LEGACY_DRY_ALLOWLIST`), obfuscating vendor strings (`"open" + "ai"`), disabling tests, loosening compiler flags, or weakening assertions.
+   - **NEVER** leave newly created backend/worker directories excluded from `tsconfig.json` / type-checking.
 3. **Bounded Repair (Circuit Breaker = max 2–3 attempts):**
    - Apply minimal targeted fix → re-run **all** `verificationCommands` + ATL suite.
    - If still failing after **3 attempts**, **STOP immediately**: record the failure reason as a `Blocker` in `docs/ledger.json` and escalate to the user (HITL) to avoid wasting timebox/context.
 4. **Milestone Self-Healing Ticket (Gate-Level Retrospective):**
-   - Every completed ticket records its `executionLog` (`durationMin`, `attempts`, `issuesHit`, `resolutions`, `systemicFix`).
-   - At each **Milestone Gate** (`gates[]` in `docs/ledger.json`, e.g., end of Batch / Sprint / Epic), the Orchestrator/Project Manager creates a dedicated **`retrospective` ticket** (`type: "retrospective"`, linked via `gate.selfHealingTicketId`) that aggregates all `executionLog` entries across completed tickets and applies systemic improvements to agent instructions, ATL checks, or repo docs so recurring issues are eliminated permanently.
+   - Every completed ticket MUST record its `executionLog` (`durationMin`, `attempts`, `issuesHit`, `resolutions`, `systemicFix`) and structured `handoffs[]` before transitioning to `DONE`.
+   - At each **Milestone Gate** (`gates[]` in `docs/ledger.json`), the Orchestrator/Project Manager creates a dedicated **`retrospective` ticket** (`type: "retrospective"`, linked via `gate.selfHealingTicketId`) that aggregates all `executionLog` entries across completed tickets and applies systemic improvements.
+5. **Zero-Context Bar-Raiser Loop (`G-5`, Bounded max 3 rounds):**
+   - After `G-4` passes (including Live E2E screenshots, Security Red-Team, and Cross-Model Review), invoke `bar-raiser` (`Model: "pro"`, strictly zero context — no `.cto-memory/`).
+   - If the Bar-Raiser reports any `Blocker`, `Major`, or verdict below `Hire`, run a targeted Self-Healing pass, re-verify, and spawn a **brand-new** zero-context `bar-raiser` session (max 3 rounds).

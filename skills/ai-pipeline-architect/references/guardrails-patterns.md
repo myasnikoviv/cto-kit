@@ -22,9 +22,12 @@ Design moderation behind a single port (`evaluate(input) -> { action: "allow" | 
    - Fast, cheap model with `response_format: { type: "json_schema" }` (or strict JSON parser).
    - Enforce `temperature: 0`, small `max_tokens`, and `AbortSignal.timeout(...)`.
    - Judge only the latest utterance (+ minimal context) so old turns are not re-flagged.
-3. **Tier 3 — Managed Production Guardrails (Target Architecture):**
-   - Swap or layer **Amazon Bedrock Guardrails**, **NVIDIA NeMo Guardrails**, or **Llama Guard** behind the same port for enterprise compliance.
+3. **Tier 3 — Managed / Edge Production Guardrails (Target Architecture):**
+   - Swap or layer a dedicated safety classifier aligned with the repository's target platform (e.g., edge-hosted safety model, cloud-native guardrails, or self-hosted policy engine) behind the same port.
 
-### Explicit Fail-Mode (Locked in `SPEC.md`)
-- **Async monitoring / alerts:** `fail-open` for the conversation, but log error/timeout to telemetry with `tier: "fallback"`.
-- **Sync safety blocker (e.g., child safety):** `fail-closed` on critical categories or return a safe canned response.
+### Explicit Fail-Mode & Safety Invariants (Non-Negotiable)
+- **Infra Failure ≠ Safety Red Flag:** when the LLM judge times out, returns `503`, hits HTTP `402` (budget exhausted), or returns malformed JSON, emit a **`system_degraded` telemetry/status event** — **NEVER** create a user-facing Safety Red Flag alert from an infrastructure error.
+- **Scrub PII BEFORE Persistence & Prompting:** scrub PII (`scrubPii(text)`) **before** writing user/child turns to any database or log, and never re-inject raw past user utterances containing PII or untrusted input verbatim into subsequent system prompts.
+- **No Short-Circuit Masking:** a low/medium Tier-1 match (e.g., PII detection) must not silently skip Tier-2 evaluation if the same utterance could contain a higher-severity safety or policy violation.
+- **Honest Action Semantics:** if the contract defines `action: "block"`, wire a **real runtime intervention** (stop session, inject safe fallback message, or block UI delivery). Never ship a no-op `"block"` that behaves identically to `"flag"`.
+- **Chronological Ordering:** assign turn sequence / persist the turn record (with scrubbed text) *before* awaiting async LLM moderation, then attach any resulting alert asynchronously so slow LLM calls never invert conversation order.

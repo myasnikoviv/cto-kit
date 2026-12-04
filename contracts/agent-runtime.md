@@ -21,8 +21,11 @@ At Stage 0, the Orchestrator creates `.cto-memory/` and adds `.cto-memory/` to `
     ├── project-manager/memory.md
     ├── builder-<stream>/memory.md
     ├── verifier/memory.md
+    ├── security-tester/memory.md
     └── reviewer/memory.md
 ```
+
+> **Zero-Context Exception (`bar-raiser`):** The `bar-raiser` agent MUST NEVER read `.cto-memory/*` and MUST NEVER persist memory there. It evaluates strictly from the repository, `git diff`, and the original brief.
 
 ---
 
@@ -47,10 +50,10 @@ The Orchestrator / Project Manager automatically maps each ticket's `modelTier` 
 
 | Ticket `modelTier` | Native Subagent Platform (Antigravity `invoke_subagent` / Claude Code) | Single-Session Platform (OpenAI / Codex CLI) |
 |---|---|---|
-| `top-reasoning` | `Model: "pro"` (or `"inherit"` if parent is already Neon/Pro) | Run in primary reasoning session with role-switch header |
-| `fast-coding` | `Model: "inherit"` when parent is Hydrogen/fast-coding, otherwise `"flash"` (parallel `builder-<stream>` on disjoint `Owned Files`) | Execute atomic `1–2 pt` tickets sequentially in strict role-isolated turns |
-| `light-fast` | `Model: "flash"` or `"flash_lite"` (`verifier` / scout) | Run verification commands & artifact gate directly |
-| `cross-model-review` | `Model: "pro"` in clean context (different model tier/family from `fast-coding` Builders) | Run clean-context review pass reading only `git diff` + `REVIEW_GATE.md` |
+| `top-reasoning` *(Stage 0 Audit synthesis, Spec/Architecture Freeze G-1/G-2, Inter-Ticket Gates, Security Red-Team)* | `Model: "pro"` (strongest reasoning model — **mandatory** for early architecture decisions, security auditing, and milestone gates) | Run in primary reasoning session with role-switch header |
+| `fast-coding` *(Bounded `1–2 pt` implementation tickets after contracts are frozen)* | `Model: "inherit"` when parent is fast-coding, otherwise `"flash"` (parallel `builder-<stream>` on disjoint `Owned Files`) | Execute atomic `1–2 pt` tickets sequentially in strict role-isolated turns |
+| `light-fast` *(Quick scouts / unit-test runners)* | `Model: "flash"` (or `"flash_lite"` for trivial file lookups) | Run verification commands & artifact gate directly |
+| `cross-model-review` *(Independent Review & Zero-Context Bar-Raiser)* | `Model: "pro"` in **strict clean / zero context** (never share builder conversation history; `bar-raiser` never reads `.cto-memory/`) | Run clean-context review pass reading only `git diff` + brief |
 
 ### Subagent Spawn Prompt Template (Deterministic)
 > "You are `<role>`. Read `/Users/myasnikoviv/development/cto-kit/agents/<role>.md` and `contracts/agent-runtime.md`. Load `.cto-memory/shared/*`, `.cto-memory/agents/<role>/memory.md`, and ticket `<T-XXX>` from `docs/ledger.json`. Execute strictly within `Owned Files`, persist your memory and handoff on exit, and return your verification output."

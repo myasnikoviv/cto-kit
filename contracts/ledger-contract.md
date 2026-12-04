@@ -48,7 +48,12 @@ Every target repository maintains `docs/ledger.json` (machine-readable, consumed
         "resolutions": [],
         "systemicFix": null
       },
-      "handoff": "Orchestrator -> Builder -> Verifier -> Independent Reviewer -> Orchestrator",
+      "handoffs": [
+        { "from": "orchestrator", "to": "builder", "at": "2026-12-03T20:01:00Z", "status": "ASSIGNED", "evidence": "Owned Files frozen" },
+        { "from": "builder", "to": "verifier", "at": "2026-12-03T20:05:00Z", "status": "READY", "evidence": "npm test green" },
+        { "from": "verifier", "to": "reviewer", "at": "2026-12-03T20:07:00Z", "status": "VERIFIED", "evidence": "Live E2E + screenshot" },
+        { "from": "reviewer", "to": "orchestrator", "at": "2026-12-03T20:09:00Z", "status": "APPROVED", "evidence": "0 Blockers/Majors" }
+      ],
       "findingIds": ["L-01", "L-02"]
     }
   ],
@@ -93,7 +98,7 @@ Every target repository maintains `docs/ledger.json` (machine-readable, consumed
 
 ## 2. Ticket Hierarchy & Types
 - **Hierarchy:** `Sprint` → `Epic` (`E-*`) → `Parent Ticket` (`T-*`, `parentId: null`) → `Child Tickets` (`T-*`, `parentId: "T-001"`).
-- **Allowed `type`:** `"audit" | "epic" | "story" | "task" | "bug" | "review"`.
+- **Allowed `type`:** `"audit" | "epic" | "story" | "task" | "bug" | "review" | "security" | "e2e" | "retrospective" | "bar-raiser"`.
 - **Allowed `status`:** `"BACKLOG" | "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE"`.
 - **Allowed `points`:** `1 | 2 | 3 | 5 | 8` (Fibonacci; `8` must be split into child tickets).
 
@@ -108,4 +113,10 @@ Every target repository maintains `docs/ledger.json` (machine-readable, consumed
 3. **Review (`independent-review`):**
    - Attach the review artifact to the reviewed ticket.
    - Any `Blocker` / `Major` / `Minor` review finding **must** become a **child ticket** (`parentId: <reviewedTicketId>`) in `docs/ledger.json`: `Blocker`/`Major` → `TODO` in current Sprint (`Now`); `Minor` → `BACKLOG` (`Next/Later`).
-   - **Artifact & Verification Gate:** move a ticket to `DONE` **only** after verifying every file in `expectedArtifacts` exists on disk (recorded in `artifacts`), all `verificationCommands` pass, and all `Now` child tickets are `DONE`.
+   - **Artifact, Handoff & Verification Gate:** move a ticket to `DONE` **only** after verifying:
+     1. Every file in `expectedArtifacts` exists on disk (recorded in `artifacts`),
+     2. `executionLog` is populated (`durationMin`, `attempts`, `issuesHit`, `resolutions`),
+     3. `handoffs[]` records every actual role transition (`from`, `to`, `at`, `status`, `evidence`),
+     4. All `verificationCommands` pass and all `Now` child tickets are `DONE`.
+4. **Milestone Acceptance & Bar-Raiser (`G-4` → `G-5`):**
+   - Every sprint MUST close with `Live E2E & Visual Acceptance` (with browser screenshots), `Security & AI Red-Team` (`security-tester`), `Cross-Model Review` (`pro`), `Milestone Retrospective`, and finally **Zero-Context Bar-Raiser (`G-5`, `Model: "pro"`)**.

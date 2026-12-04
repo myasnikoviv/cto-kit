@@ -37,7 +37,7 @@ description: Compose a visual, interactive CTO Executive Dashboard using the det
 - `pipeline`: `{ type: "pipeline", title, subtitle, badge, steps: [{ id, name, summary, info }] }`
 - `decision-log`: `{ type: "decision-log", title, subtitle, items: [{ title, summary, info }] }`
 
-## Execution
-1. Copy `templates/cto-summary.html` to `docs/cto-summary.html`.
-2. Write `docs/cto-summary-data.js` (and optional `docs/cto-summary-data.ru.js`) strictly from verified repo facts, `docs/ledger.json`, and `docs/ARCHITECTURE.md`.
-3. Validate JS syntax with `node --check docs/cto-summary-data.js` (and `.ru.js` if present).
+## Execution & PR Hygiene (Anti-"AI Theater" Rule)
+1. **Keep PR Diffs Lean:** `docs/cto-summary.html`, `docs/cto-summary-data*.js`, and `docs/ledger*` are **local CTO presentation & governance tools** — exclude them from the PR via `.git/info/exclude` unless the user explicitly asks to commit them. Only concise, truthful `docs/SPEC.md` (~30 lines) and `docs/ARCHITECTURE.md` (~35 lines) belong in a production or interview PR.
+2. **Strict Truth Verification:** every route path, DB table name, LOC limit, test claim, and architectural capability stated in `cto-summary-data.js` MUST be cross-checked against the actual source files (zero exaggerated scores or stale claims).
+3. Copy `templates/cto-summary.html` to `docs/cto-summary.html`, write `docs/cto-summary-data.js` (and optional `docs/cto-summary-data.ru.js`), and validate JS syntax with `node --check`.
