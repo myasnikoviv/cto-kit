@@ -1,7 +1,7 @@
 # cto-kit Onboarding & Orchestration Guide
 
 > **Orchestrator Instructions.**
-> This file is the single entry point for applying `cto-kit` to any target repository. If `.cto-kit/` is not yet mounted, run `<path-to-cto-kit>/install.sh` from the repo root (mounts `.cto-kit/`, registers `.agents/skills/*`, initializes `.cto-memory/`, and hides them via `.git/info/exclude` without touching `.gitignore`). Create only deliverable artifacts in git (`docs/ledger.json`, `docs/ledger-data.js`, `docs/ledger-viewer.html`, `docs/SPEC.md`, `docs/ARCHITECTURE.md`, and ATL tests).
+> This file is the single entry point for applying `cto-kit` to any target repository. If `.cto-kit/` is not yet mounted, run `<path-to-cto-kit>/install.sh` from the repo root (mounts `.cto-kit/`, registers `.agents/skills/*`, initializes `.cto-memory/` + `.cto-memory/reports/`, and hides them via `.git/info/exclude` without touching `.gitignore`). Keep `docs/` in git strictly lean (`docs/SPEC.md` and `docs/ARCHITECTURE.md` only); store local dashboards/ledgers in `.cto-memory/reports/`.
 
 ---
 
@@ -22,18 +22,17 @@ Before executing any task in the target repository, the Orchestrator runs two ma
 
 ---
 
-## 1. Canonical Lifecycle & Standard Pipeline
+## 1. Canonical Stage-Gated Lifecycle (`G-1 → G-2 → G-3 → G-4 → G-5`)
 
-All stages follow `contracts/ledger-contract.md` (Ticket & Ledger), `contracts/agent-self-healing.md` (Role Handoffs & Self-Healing), and `contracts/agent-runtime.md` (`.cto-memory/` Shared/Private Memory & platform-agnostic subagent dispatch). At Stage 0, if `docs/ledger.json` does not exist, ask to initialize `docs/ledger.json`, `docs/ledger-viewer.html`, and `.cto-memory/` (gitignored), and open `T-001`.
+All stages follow `contracts/governance-matrix.md` (atomic `1–2 pt` tickets per stage + deterministic CLI gate `node .cto-kit/scripts/check-gate.mjs <GATE_ID>`), `contracts/ledger-contract.md`, `contracts/agent-self-healing.md`, and `contracts/agent-runtime.md`. Never advance past a gate until `check-gate.mjs` exits `0`.
 
-| Stage | Skill | Input | Output in Target Repo |
+| Gate / Stage | Skill | Atomic Tickets (`1–2 pts`) | Deterministic Gate Command |
 |---|---|---|---|
-| **0. Audit (15 min)** | `skills/repo-audit/SKILL.md` + `skills/doc-audit/SKILL.md` | Target repository | `docs/ledger.json` (`Audit` ticket + Matrix + Context Coverage) + `docs/ledger-viewer.html` + ATL tests |
-| **1. Discovery** | `skills/spec-intake/SKILL.md` | Product brief / prompt | `docs/SPEC.md` (after intake answers) |
-| **2. Architecture** | `skills/ai-pipeline-architect/SKILL.md` | `SPEC.md` + `docs/ledger.json` | `docs/ARCHITECTURE.md` (POC + Target Prod) |
-| **3. Planning & Build** | `skills/ticket-flow/SKILL.md` | `SPEC.md` + `ARCHITECTURE.md` + `docs/ledger.json` | Hierarchical tickets (`Sprint`/`Epic`/`Parent`/`Child`) + code + tests (TDD) |
-| **4. Review** | `skills/independent-review/SKILL.md` | `git diff` + `SPEC.md` + `REVIEW_GATE.md` | Review artifact + child tickets in `docs/ledger.json` + Self-Healing fixes |
-| **5. Final Gate & CTO Demo** | `skills/final-verify/SKILL.md` → `skills/cto-summary/SKILL.md` | Full repo + `docs/ledger.json` + `executionLog`s | Milestone Retrospective + `G-4 PASSED` + `docs/cto-summary.html` |
+| **`G-1` · Audit & Baseline** | `repo-audit` + `doc-audit` | Code/CI/ATL (`1 pt`), Docs/DX/Ports/Deploy (`1 pt`), Security/AI (`1 pt`) | `node .cto-kit/scripts/check-gate.mjs G-1` |
+| **`G-2` · Spec & Arch Matrix (`Pro`)** | `spec-intake` + `ai-pipeline-architect` | Spec Freeze (`1 pt`), Architecture Matrix Lock (`1 pt` in `contracts.md`) | `node .cto-kit/scripts/check-gate.mjs G-2` |
+| **`G-3` · Sprint Build** | `ticket-flow` | Parallel `1–2 pt` builders (`handoffs[]` + `executionLog` + wiring tests) | `node .cto-kit/scripts/check-gate.mjs G-3` |
+| **`G-4` · Live Acceptance** | `final-verify` + `independent-review` | Live Browser E2E + Screenshots (`1 pt`), Security Red-Team (`1 pt`, `Pro`), Cross-Model Review (`1 pt`, `Pro`) | `node .cto-kit/scripts/check-gate.mjs G-4` |
+| **`G-5` · Zero-Context Bar-Raiser** | `bar-raiser-review` | Zero-Context CTO Bar-Raiser (`1 pt`, `Pro`, no `.cto-memory/`, max 3 rounds) | `node .cto-kit/scripts/check-gate.mjs G-5` |
 
 ---
 
@@ -59,8 +58,10 @@ Each role is defined in `agents/` (`orchestrator.md`, `product-manager.md`, `pro
 | **Architect** | `agents/architect.md` | Top Reasoning (`Neon / Sol`) | POC ports + Target Production Architecture (`ARCHITECTURE.md`) |
 | **Project Manager** | `agents/project-manager.md` | Top Reasoning (`Neon / Sol`) | **Sprint Orchestrator:** atomic `1–2 pt` slicing, `modelTier`, parallel DAG (**HITL #4**), Sprint execution |
 | **Builders (Parallel)** | `agents/builder.md` | Fast Coding (`Hydrogen / Luna`) | Atomic `1–2 pt` TDD tickets strictly inside disjoint `Owned Files` |
-| **Verifier (QA)** | `agents/verifier.md` | Fast / Light (`Flash`) | Verification commands, ATL, Revert-Failure & Expected Artifacts gate |
-| **Independent Reviewer** | `agents/reviewer.md` | **Different Model Family** (Clean Context) | Unbiased `git diff` audit against `REVIEW_GATE.md` |
+| **Verifier (QA & Live E2E)** | `agents/verifier.md` | `Flash` + Browser/Playwright | Unit/ATL verification + Live Browser E2E screenshots (live token or mock provider) |
+| **Security & AI Red-Team** | `agents/security-tester.md` | **Top Reasoning (`Pro`)** | OWASP/CORS, PII scrubbing, Prompt Injection, infra-degraded vs Red-Flag checks |
+| **Independent Reviewer** | `agents/reviewer.md` | **Top Reasoning (`Pro`)** (Clean Context) | Unbiased `git diff` audit against `REVIEW_GATE.md` |
+| **Zero-Context Bar-Raiser** | `agents/bar-raiser.md` | **Top Reasoning (`Pro`)** (Zero Context) | External CTO Hiring-Committee evaluation (`G-5`, no `.cto-memory/` access) |
 
 ### Parallel Execution Rules
 1. **Contracts First, Then Fan-Out:** never launch parallel builders until shared types/interfaces are frozen in `ARCHITECTURE.md` and file ownership is disjoint in `TICKETS.md`.

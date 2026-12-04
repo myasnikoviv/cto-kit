@@ -29,7 +29,11 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
       "points": 1,
       "epicId": "E-1",
       "sprintId": "S-1",
+      "gateId": "G-1",
       "parentId": null,
+      "verdict": null,
+      "blockers": 0,
+      "majors": 0,
       "modelTier": "fast-coding (Hydrogen / Luna)",
       "stream": "Orchestrator",
       "description": "...",
@@ -103,7 +107,8 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
 - **Hierarchy:** `Sprint` → `Epic` (`E-*`) → `Parent Ticket` (`T-*`, `parentId: null`) → `Child Tickets` (`T-*`, `parentId: "T-001"`).
 - **Allowed `type`:** `"audit" | "epic" | "story" | "task" | "bug" | "review" | "security" | "e2e" | "retrospective" | "bar-raiser"`.
 - **Allowed `status`:** `"BACKLOG" | "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE"`.
-- **Allowed `points`:** `1 | 2 | 3 | 5 | 8` (Fibonacci; `8` must be split into child tickets).
+- **Atomic Rule (All Stages):** Research, Audit, Spec, Architecture, Build, Acceptance, and Bar-Raiser tickets MUST all be atomic **`1–2 pts`** and carry `gateId` (`"G-1" | "G-2" | "G-3" | "G-4" | "G-5"`). Never collapse an entire stage into one monolithic ticket.
+- **Deterministic Gate Enforcement:** Every gate (`G-1`..`G-5`) is verified by running `node .cto-kit/scripts/check-gate.mjs <GATE_ID>` (per `contracts/governance-matrix.md`); exit code `0` is required before advancing.
 
 ## 3. Canonical Workflow & Handoffs (Enforced for Every Stage)
 1. **Onboarding / Start (`repo-audit`):**
