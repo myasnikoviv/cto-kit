@@ -1,23 +1,42 @@
 ---
 name: cto-summary
-description: Generate a visual, zero-wall-of-text CTO Executive HTML dashboard (CTO Methodology strip, animated 6-axis SVG Radar, interactive Mermaid architecture tabs, visual Port-Swap flow, Horizon swimlanes).
+description: Compose a visual, interactive CTO Executive Dashboard using the deterministic bootstrap renderer and composable widget primitives (with clickable info drill-downs and optional bilingual datasets).
 ---
 
 # CTO Executive Summary Skill
 
-## Goal
-After `final-verify` (`G-4 PASSED`), generate a **visual, infographic-first** HTML dashboard (`docs/cto-summary.html` + `docs/cto-summary-data.js`) tailored for a 5-minute **CTO / Architect** executive presentation.
+## Philosophy: Deterministic Bootstrap + Context-Driven Composition
+- **`templates/cto-summary.html` is a pure Bootstrap Engine:** it provides the dark executive design system, animations, SVG radar math, Mermaid 11 renderer, `ⓘ` Inspector Modal, and automatic language switcher — **with zero hardcoded project sections**.
+- **The agent composes `sections[]` dynamically** in `docs/cto-summary-data.js` based on what was actually built and decided in the repository. Only include sections that add genuine executive signal (e.g., omit `roadmap-phases` for a pure bugfix sprint).
 
-## Visualization Stack & Strict Anti-Text Rules
-1. **CTO Methodology Header Strip (Top):** immediately establishes executive evaluation lenses (*Architecture Governance / ATL*, *AI Governance & Safety*, *Shift-Left Quality Gates*, *AI-Native SDLC / DevEx*, *Cloud-Native Hexagonal*, *FinOps & OTel*).
-2. **Inline Animated SVG 6-Axis Radar Chart:** plots Baseline vs. Post-Sprint maturity across `references/engineering/cto-framework.md` (100% offline/file:// safe).
-3. **Interactive Mermaid 11 Architecture Switcher (`Before` | `After (POC)` | `Target (Context-Derived Production)`):** derive target production components from the repository's actual stack gravity and workload constraints per `ai-pipeline-architect` (cohesive with the incumbent platform by default; any cross-ecosystem component requires an explicit 1-line ADR rationale).
-4. **Infographic Lower Half (ZERO Prose Paragraphs):**
-   - **Port-Swap Visual Flow:** `POC Adapter ──▶ Cloud Target` connector cards (no dense tables).
-   - **Scope & Value-Add Metric Tiles:** icon + 3–6 word title + short metric pill (**max 8 words per tile**).
-   - **Connected Gate Pipeline:** `G-1 ──▶ G-2 ──▶ G-3 ──▶ G-4` horizontal stepper.
-   - **Horizon Swimlanes:** 3 visual columns (`NOW ✓` | `NEXT ◐` | `LATER ○`) showing delivered vs. deliberately deferred items with 3–6 word labels.
+## Executive Quality Rules (Non-Negotiable)
+1. **Progressive Disclosure (`ⓘ` Inspector on Every Key Element):**
+   - Keep the top-level surface scannable and visual (no walls of prose).
+   - Attach an `info` payload (`{ eyebrow, title, summary, sections: [{ heading, items | text }], proof: [...] }`) to **every** lens pill, KPI card, radar axis, roadmap item, swimlane tile, and gate node so the CTO can click `ⓘ` to inspect *what it is, how it was scored, what changed, and which files/tests prove it*.
+2. **Ban Vanity Metrics:**
+   - Never present raw test counts (`+55 tests`), lines of code, or internal story points as standalone quality proof.
+   - Frame KPIs around **risk reduction & verified outcomes** (e.g., *Requirements Verified*, *Defects Prevented by Review*, *Automated CI Fitness Gates*, *Dependency Policy*, *AI Safety Coverage*) and back every number with concrete evidence inside its `ⓘ` modal.
+3. **Zero Cryptic Abbreviations:**
+   - Spell out platform/component names clearly (e.g., `Cloudflare Workflows & Queues`, not `CF WF`; `Durable Objects (SQLite)`, not `DO`). Standard industry terms (`CORS`, `CI/CD`, `PII`, `OTel`) are fine when explained in `ⓘ`.
+4. **Structured Commentary Under Every Diagram:**
+   - Every `mermaid-tabs` tab must include `commentary: [{ heading, bullets }]`:
+     - *Before:* architectural bottlenecks, coupling, and missing controls.
+     - *After (POC):* key boundaries introduced and what changed.
+     - *Target (Production):* **Detected Stack Gravity** (existing repo infra) + **Why** each target component was selected (per `ai-pipeline-architect`).
+5. **Optional Bilingual Output (`EN` + Secondary Language):**
+   - Always generate `docs/cto-summary-data.js` (`window.__CTO_SUMMARY__ = { ... };`) in English.
+   - When the user prefers a second language (e.g. Russian), also generate `docs/cto-summary-data.ru.js` (`window.__CTO_SUMMARY_RU__ = { ... };`). Keep standard technical terms (`Architecture Governance`, `Guardrails`, `CORS`, `CI/CD`) in English while translating all descriptions, commentary, bullets, and `ⓘ` modal explanations. The bootstrap automatically displays an `EN | RU` toggle when both files exist.
+
+## Available Composable Primitives (`sections[]`)
+- `kpi-strip`: `{ type: "kpi-strip", items: [{ label, value, delta, info }] }`
+- `radar-scorecard`: `{ type: "radar-scorecard", title, subtitle, badge, axes: [{ label, axis, before, after, summary, info }] }` (use full readable labels; SVG `viewBox` prevents clipping)
+- `mermaid-tabs`: `{ type: "mermaid-tabs", title, subtitle, defaultTab, tabs: [{ id, label, code, commentary: [{ heading, bullets }] }] }`
+- `roadmap-phases`: `{ type: "roadmap-phases", title, subtitle, badge, phases: [{ title, horizon, tone, items: [{ title, current, target, trigger, impact, info }] }] }`
+- `swimlanes`: `{ type: "swimlanes", title, subtitle, badge, lanes: [{ title, tone, items: [{ icon, title, tag, info }] }] }`
+- `pipeline`: `{ type: "pipeline", title, subtitle, badge, steps: [{ id, name, summary, info }] }`
+- `decision-log`: `{ type: "decision-log", title, subtitle, items: [{ title, summary, info }] }`
 
 ## Execution
 1. Copy `templates/cto-summary.html` to `docs/cto-summary.html`.
-2. Write `docs/cto-summary-data.js` (`window.__CTO_SUMMARY__ = { ... };`) populated strictly from verified repo outputs and `docs/ledger.json`.
+2. Write `docs/cto-summary-data.js` (and optional `docs/cto-summary-data.ru.js`) strictly from verified repo facts, `docs/ledger.json`, and `docs/ARCHITECTURE.md`.
+3. Validate JS syntax with `node --check docs/cto-summary-data.js` (and `.ru.js` if present).
