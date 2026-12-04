@@ -1,12 +1,12 @@
 ---
 name: doc-audit
-description: Evaluate repository documentation and AI-agent context coverage across 5 dimensions, log gaps in docs/ledger.json, and optionally generate a lean context map.
+description: Evaluate repository documentation and AI-agent context coverage across 5 dimensions, log gaps in .cto-memory/reports/ledger.json, and optionally generate a lean context map.
 ---
 
 # Documentation & Context Audit Skill
 
 ## Goal
-Assess how well the target repository's documentation equips both engineers and AI agents to work safely without guessing, log context gaps in `docs/ledger.json` (per `contracts/ledger-contract.md`), and include a **Context Coverage** block in the final Stage 0 report.
+Assess how well the target repository's documentation equips both engineers and AI agents to work safely without guessing, log context gaps in `.cto-memory/reports/ledger.json` (per `contracts/ledger-contract.md`), and include a **Context Coverage** block in the final Stage 0 report.
 
 ## Evaluation Dimensions (5 Axes)
 
@@ -28,9 +28,9 @@ Assess how well the target repository's documentation equips both engineers and 
    - Add each documentation/context gap to `findings` (`area: "Documentation & Context"`).
    - Explicitly flag if an existing **AI pipeline is undocumented or documented without domain-vs-orchestration separation, guardrails, routing, and telemetry**.
    - Spawn child tickets (`parentId: T-001`, typically `1–2 pts`) for: (a) fixing/rewriting architecture documentation when missing or misleading, and (b) adding a review/refactor ticket when code violates documented architecture.
-4. **Optional Fast Remediation (if `Now`):** generate a lean, cross-linked `docs/context-map.md` (never bloated prose) covering only the missing modules/entities/routes and link it from `CLAUDE.md` / `README.md`.
+4. **Optional Fast Remediation (if `Now`):** generate a lean, cross-linked `.cto-memory/shared/context-map.md` (never bloated prose) covering only the missing modules/entities/routes and link it from `CLAUDE.md` / `README.md`.
 5. **Emit Context Coverage Summary** in the Stage 0 Audit Report.
 
 ## Definition of Done
 - All 5 documentation dimensions scored with concrete file/module evidence.
-- Gaps recorded in `docs/ledger.json` and included in the Stage 0 report.
+- Gaps recorded in `.cto-memory/reports/ledger.json` and included in the Stage 0 report.

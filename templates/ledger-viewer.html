@@ -138,8 +138,10 @@
             <div class="tags" style="margin-bottom:8px;">
               <span class="status-pill ${esc(t.status)}">${esc(t.status)}</span>
               <span class="tag">${esc(t.id)}</span>
+              ${t.gateId ? `<span class="tag sprint">${esc(t.gateId)}</span>` : ""}
               <span class="tag type-${esc(t.type)}">${esc(t.type?.toUpperCase())}</span>
               <span class="tag pts">${t.points ?? "?"} pts</span>
+              ${t.verdict ? `<span class="status-pill ${/PASS|Hire/i.test(t.verdict) ? "PASS" : "GAP"}">${esc(t.verdict)}${typeof t.blockers === "number" ? ` (B:${t.blockers} M:${t.majors ?? 0})` : ""}</span>` : ""}
               ${t.modelTier ? `<span class="tag">${esc(t.modelTier)}</span>` : ""}
               ${t.stream ? `<span class="tag">${esc(t.stream)}</span>` : ""}
             </div>
@@ -166,7 +168,7 @@
           ${t.mandatoryGates?.length ? `<div class="modal-section"><h4>Mandatory Quality Gates</h4>${t.mandatoryGates.map((x) => `<div class="check-item"><span style="color:var(--accent)">◆</span><span>${esc(x)}</span></div>`).join("")}</div>` : ""}
           ${t.verificationCommands?.length ? `<div class="modal-section"><h4>Verification Commands</h4>${t.verificationCommands.map((c) => `<code class="cmd-chip">$ ${esc(c)}</code>`).join("")}</div>` : ""}
           ${t.handoffs?.length ? `<div class="modal-section"><h4>Role Handoffs (${t.handoffs.length})</h4><div style="display:flex;flex-direction:column;gap:6px;">${t.handoffs.map((h) => `<div class="check-item"><span class="status-pill PASS">${esc(h.status || "OK")}</span><span><strong>${esc(h.from)} → ${esc(h.to)}</strong>${h.evidence ? ` · ${esc(h.evidence)}` : ""}${h.at ? ` <small style="color:var(--muted)">(${esc(h.at)})</small>` : ""}</span></div>`).join("")}</div></div>` : (t.handoff ? `<div class="modal-section"><h4>Role Handoff</h4><span class="text-chip">${esc(t.handoff)}</span></div>` : "")}
-          ${t.executionLog ? `<div class="modal-section"><h4>Execution Log</h4><div class="tags"><span class="tag">⏱ ${esc(t.executionLog.durationMin ?? "?")} min</span><span class="tag">↻ ${esc(t.executionLog.attempts ?? 1)} attempt(s)</span>${t.executionLog.systemicFix ? `<span class="tag epic">Fix: ${esc(t.executionLog.systemicFix)}</span>` : ""}</div></div>` : ""}
+          ${t.executionLog ? `<div class="modal-section"><h4>Execution Log</h4><div class="tags"><span class="tag">⏱ ${esc(t.executionLog.durationMin ?? "?")} min</span><span class="tag">↻ ${esc(t.executionLog.attempts ?? 1)} attempt(s)</span>${t.executionLog.systemicFix ? `<span class="tag epic">Fix: ${esc(t.executionLog.systemicFix)}</span>` : ""}</div>${t.executionLog.issuesHit?.length ? `<div style="font-size:12px;color:var(--warn);margin-top:6px;">Issues: ${esc(t.executionLog.issuesHit.join("; "))}</div>` : ""}${t.executionLog.resolutions?.length ? `<div style="font-size:12px;color:var(--pass);margin-top:4px;">Resolutions: ${esc(t.executionLog.resolutions.join("; "))}</div>` : ""}</div>` : ""}
           ${children.length ? `<div class="modal-section"><h4>Child Tickets (${children.length})</h4><div class="chip-list">${children.map((c) => `<span class="text-chip" style="cursor:pointer;" onclick="openModal('${esc(c.id)}')"><span class="status-pill ${esc(c.status)}" style="margin-right:6px;">${esc(c.status)}</span>${esc(c.id)}: ${esc(c.title)}</span>`).join("")}</div></div>` : ""}
         </div>
       `;
@@ -244,7 +246,9 @@
           <div class="chip-list">${items.map((t) => `<span class="text-chip" style="cursor:pointer;" onclick="openModal('${esc(t.id)}')"><span class="status-pill ${esc(t.status)}" style="margin-right:6px;">${esc(t.status)}</span>${esc(t.id)} (${t.points ?? "?"}pt)</span>`).join("")}</div>
         </div>`;
       };
+      const gates = state.data?.gates || [];
       return `
+        ${gates.length ? `<h3>Stage Gates (G-1 → G-5)</h3><div class="tags" style="margin-bottom:14px;">${gates.map((g) => `<span class="status-pill ${g.status === "PASSED" ? "PASS" : "GAP"}">${esc(g.id)}: ${esc(g.name)} (${esc(g.status)})</span>`).join("")}</div>` : ""}
         <h3>Sprints</h3>
         <div class="grid-2">${sprints.length ? sprints.map((s) => progressCard(s.name, s.id, s.status, s.goal, allTickets.filter((t) => t.sprintId === s.id))).join("") : `<div class="empty">No sprints defined yet.</div>`}</div>
         <h3>Epics</h3>

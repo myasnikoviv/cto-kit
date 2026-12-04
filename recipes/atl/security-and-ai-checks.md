@@ -16,9 +16,9 @@ import path from "node:path";
 const CODE_ROOTS = ["src", "worker", "server", "scripts"];
 const DOMAIN_DIRS = ["domain", "core", "prompt", "guardrails"];
 const ORCHESTRATION_OR_INFRA =
-  /(?:temporalio|bullmq|langgraph|langchain|llamaindex|express|fastify|\bfetch\(|axios|openai|anthropic|@google\/genai|@aws-sdk\/client-bedrock|@ai-sdk|@elevenlabs|deepgram|livekit)/i;
+  /\bfetch\s*\(|(?:from|require\s*\()\s*['"](?:temporalio|bullmq|langgraph|langchain|llamaindex|express|fastify|axios|openai|anthropic|@anthropic-ai|@google\/genai|@aws-sdk\/client-bedrock|@ai-sdk|@elevenlabs|deepgram|livekit)(?:\/|['"])/i;
 const SECRET_PATTERN = /(?:sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{25,})/;
-const UNSAFE_LOG_PATTERN = /console\.log\([^)]*(?:token|secret|password|apiKey|transcript)/i;
+const UNSAFE_LOG_PATTERN = /(?:console\.(?:log|info|warn|error|debug)|logger\.(?:info|warn|error|debug))\([\s\S]{0,200}?(?:token|secret|password|apiKey|transcript)/i;
 
 function walk(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];

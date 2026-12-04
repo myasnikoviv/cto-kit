@@ -27,7 +27,7 @@ Mandatory standards for code security and data protection (covering **EU GDPR**,
 When a product involves children or family profiles, apply **elevated controls**:
 1. **Verifiable Parental Consent & Role Separation:**
    - Adults/parents control rules, profiles, and deletion; children cannot access policy settings, system prompts, or admin controls.
-   - If full auth/consent is deferred in a 2h POC, log it explicitly in `SPEC.md` and `LEDGER.md` as a **Production Blocker**.
+   - If full auth/consent is deferred in a 2h POC, log it explicitly in `SPEC.md` and `.cto-memory/reports/ledger.json` as a **Production Blocker**.
 2. **Strict Data Minimization:**
    - Do not collect unnecessary child PII (last name, exact location, contacts). Keep only minimal personalization fields with one-click deletion.
    - Prohibit behavioral profiling and training external LLMs on child transcripts (Zero Data Retention).
@@ -43,4 +43,4 @@ When a product involves children or family profiles, apply **elevated controls**
 - No hardcoded secrets or raw `console.log(userText / transcript / token)` in production code.
 - All external LLM/HTTP calls enforce `timeout` and `max_tokens`.
 - Full `Delete / Reset` removes all linked records without orphans.
-- `docs/ARCHITECTURE.md` and `docs/LEDGER.md` explicitly document production compliance gaps (auth, encryption at rest, EU residency, DPA/ZDR).
+- `docs/ARCHITECTURE.md` and `.cto-memory/reports/ledger.json` explicitly document production compliance gaps (auth, encryption at rest, EU residency, DPA/ZDR).

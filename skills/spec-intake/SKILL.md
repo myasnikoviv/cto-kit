@@ -6,10 +6,10 @@ description: Distilled Superpowers + OpenSpec intake: clarify FR/NFR/Security, c
 # Spec Intake Skill
 
 ## Goal
-Eliminate hidden assumptions and rework: turn a product prompt into a deterministic `docs/SPEC.md` with `Given / When / Then` acceptance criteria and create the corresponding feature Epic/Story in `docs/ledger.json` (per `contracts/ledger-contract.md`).
+Eliminate hidden assumptions and rework: turn a product prompt into a deterministic `docs/SPEC.md` with `Given / When / Then` acceptance criteria and create the corresponding feature Epic/Story in `.cto-memory/reports/ledger.json` (per `contracts/ledger-contract.md`).
 
 ## Input
-Product brief / interviewer prompt + context from `docs/ledger.json`.
+Product brief / interviewer prompt + context from `.cto-memory/reports/ledger.json`.
 
 ## Step-by-Step Protocol
 1. **No implementation code before the spec is locked.**
@@ -21,14 +21,14 @@ Product brief / interviewer prompt + context from `docs/ledger.json`.
    - **Timebox & Scope:** what is strictly `Now` vs `Out of Scope`?
 3. **Propose 2–3 Approaches & Trade-offs (CTO Step):**
    - Present 2–3 architectural options (e.g., *Lean POC with ports* vs *Heavy external infra*), compare latency/deps/timebox risk, and recommend one.
-4. **Lock `docs/SPEC.md` (using `templates/SPEC.md`) & Update `docs/ledger.json`:**
+4. **Lock `docs/SPEC.md` (using `templates/SPEC.md`) & Update `.cto-memory/reports/ledger.json`:**
    - `FR-1..FR-n` — concrete observable behavior.
    - `NFR` — repo constraints (dependencies, rendering invariants, latency, security/PII, observability).
    - `AC-1..AC-n` — **`Given / When / Then`** scenarios, each mapped to a behavioral test or CLI command.
-   - `Out of Scope` — logged in `docs/ledger.json` (`BACKLOG`, `Next / Later`).
-   - Create the feature Epic (`E-*`) and Parent Story in `docs/ledger.json` (`status: "TODO"`).
+   - `Out of Scope` — logged in `.cto-memory/reports/ledger.json` (`BACKLOG`, `Next / Later`).
+   - Create the feature Epic (`E-*`) and Parent Story in `.cto-memory/reports/ledger.json` (`status: "TODO"`).
 
 ## Definition of Done
 - Ambiguities resolved and approach agreed.
 - `docs/SPEC.md` saved with `Given / When / Then` criteria.
-- Feature Epic/Story and deferred items recorded in `docs/ledger.json`.
+- Feature Epic/Story and deferred items recorded in `.cto-memory/reports/ledger.json`.

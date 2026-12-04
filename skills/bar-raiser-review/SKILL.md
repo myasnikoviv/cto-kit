@@ -22,7 +22,7 @@ Prevent confirmation bias, "AI theater", broken out-of-the-box DX, and subtle ru
 2. **Do NOT Prime or Defend:**
    - Never explain "why we took shortcuts" or summarize our own work in the prompt. Let the Bar-Raiser discover the truth directly from `git diff`, source files, `README.md`, `docs/`, tests, and build outputs.
 3. **Process the Verdict (Bounded Self-Healing Loop):**
-   - Log the Bar-Raiser verdict and findings in `docs/ledger.json` (as a `bar-raiser` gate / ticket with `handoffs[]`).
+   - Log the Bar-Raiser verdict and findings in `.cto-memory/reports/ledger.json` (as a `bar-raiser` gate / ticket with `handoffs[]`).
    - If `Blocker > 0` or `Major > 0` (or verdict < `Hire`):
      - Create targeted fix tickets (`type: "self-healing"`), execute them, re-run `npm test` + `npm run build` + Live E2E / Security checks, and invoke a **brand-new** zero-context `bar-raiser` session (up to `maxRounds = 3`).
    - If `Blocker === 0` and `Major === 0` and verdict is `Hire` or `Strong Hire`:

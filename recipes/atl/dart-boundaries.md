@@ -1,6 +1,6 @@
 # ATL Recipe: Dart / Flutter (`dart test` + `dart:io`, 0 Dependencies)
 
-Generates an automated architecture boundary test from rules extracted during `repo-audit` into `docs/LEDGER.md`.
+Generates an automated architecture boundary test from rules extracted during `repo-audit` into `.cto-memory/reports/ledger.json`.
 
 ## Generator Template `test/architecture_test.dart`
 
@@ -12,7 +12,7 @@ final _importRe = RegExp(r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''', multiL
 
 void main() {
   test('enforces module boundaries derived from repo docs (ATL)', () {
-    // Populated deterministically from Rule Enforcement Matrix (docs/LEDGER.md):
+    // Populated deterministically from Rule Enforcement Matrix (.cto-memory/reports/ledger.json):
     final rules = <({String dir, RegExp forbid, String reason})>[
       // (dir: '<source_layer_dir>', forbid: RegExp(r'<forbidden_pattern>'), reason: '<rule_from_doc>'),
     ];

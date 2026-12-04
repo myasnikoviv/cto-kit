@@ -1,9 +1,9 @@
 # ATL Recipe: TypeScript / Node (Vitest, 0 Dependencies)
 
-Generates an automated architecture fitness test from rules extracted during `repo-audit` into `docs/LEDGER.md`. Requires zero extra packages.
+Generates an automated architecture fitness test from rules extracted during `repo-audit` into `.cto-memory/reports/ledger.json`. Requires zero extra packages.
 
 ## Inputs for Generation
-Pull every rule marked `Enforced in CI? = No` from `docs/LEDGER.md` (`Rule Enforcement Matrix`):
+Pull every rule marked `Enforced in CI? = No` from `.cto-memory/reports/ledger.json` (`Rule Enforcement Matrix`):
 - `(sourceDir, forbiddenImportPattern, reason)` pairs for layer boundaries;
 - `allowedDependencies` allowlist if docs forbid new runtime dependencies;
 - CI workflow verification in `.github/workflows/*` if missing.
@@ -41,7 +41,7 @@ function extractImports(source: string): string[] {
 describe("architecture boundaries (ATL)", () => {
   it("enforces layer boundaries derived from repo docs", () => {
     const rules: Array<{ fromDir: string; forbidPattern: RegExp; reason: string }> = [
-      // Populated deterministically from Rule Enforcement Matrix (docs/LEDGER.md):
+      // Populated deterministically from Rule Enforcement Matrix (.cto-memory/reports/ledger.json):
       // { fromDir: path.resolve("<source_layer_dir>"), forbidPattern: /<forbidden_pattern>/, reason: "<rule_from_doc>" },
     ];
 
@@ -61,9 +61,10 @@ describe("architecture boundaries (ATL)", () => {
 
   it("enforces dependency policy derived from repo docs", () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf8"));
-    // Populated from baseline package.json when repo docs forbid new runtime dependencies:
+    // Set ENFORCE_DEP_FREEZE = true and populate baseline deps when repo docs forbid new runtime deps (supports empty Set for 0-dep repos):
+    const ENFORCE_DEP_FREEZE = false;
     const allowed = new Set<string>([/* "<dep_1>", "<dep_2>" */]);
-    if (allowed.size === 0) return;
+    if (!ENFORCE_DEP_FREEZE) return;
     const unexpected = Object.keys(pkg.dependencies ?? {}).filter((d) => !allowed.has(d));
     expect(unexpected).toEqual([]);
   });

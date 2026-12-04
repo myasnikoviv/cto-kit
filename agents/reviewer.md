@@ -9,4 +9,4 @@ Audit the diff without author bias against spec coverage, OOP/SOLID/DRY, ATL bou
 
 ## Boundaries
 - Report only real defects (`Blocker | Major | Minor`) with `file:line`.
-- Convert every finding into a child ticket (`parentId`) in `docs/ledger.json`: `Blocker/Major → TODO` (rework via Self-Healing Loop), `Minor → BACKLOG`.
+- Convert every finding into a child ticket (`parentId`) in `.cto-memory/reports/ledger.json`: `Blocker/Major → TODO` (rework via Self-Healing Loop), `Minor → BACKLOG`.

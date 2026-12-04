@@ -9,7 +9,7 @@ description: Design AI pipelines separating domain logic from orchestration, wit
 Design an architecture that **runs lean without heavy dependencies in a POC**, while exposing vendor-free ports and adapters whose target production implementation is **derived from the repository's actual stack gravity, workload constraints, and current ecosystem** — never forced into a hardcoded vendor preset.
 
 ## Input
-`docs/SPEC.md` + `docs/LEDGER.md` + target repository conventions & infrastructure manifests (`package.json`, `pyproject.toml`, `wrangler.toml`, `vercel.json`, `Dockerfile`, IaC, CI workflows).
+`docs/SPEC.md` + `.cto-memory/reports/ledger.json` + target repository conventions & infrastructure manifests (`package.json`, `pyproject.toml`, `wrangler.toml`, `vercel.json`, `Dockerfile`, IaC, CI workflows).
 
 ## Reference Guides (Read as Needed)
 - `references/ports-catalog.md` — Context-Derived Target Selection Framework and vendor-free capability ports (`Orchestration`, `TokenBudgetPort`, `ModelRouter`, `PromptBuilder`, `GuardrailEngine`, `RetrieverPort`, `TelemetrySink`).
@@ -35,7 +35,10 @@ Design an architecture that **runs lean without heavy dependencies in a POC**, w
    - **Telemetry port:** bounded PII-scrubbed sink wired to active output/UI → OpenTelemetry / tracing & eval backend fit for the team's observability stack.
 6. **Minimal Runtime Dependencies in POC:** do not pull heavy orchestration or AI frameworks into a 2-hour POC when the repo values minimalism — implement lean, real adapters cleanly and document the context-derived production swap in Target Architecture.
 
-## Output (`docs/ARCHITECTURE.md`)
-1. **POC Architecture (Now):** module diagram, port interfaces, and disjoint file ownership.
-2. **Target Production Architecture (Next / Later):** detected stack gravity, chosen production adapters with 1-line rationale per swap, multi-tenancy, compliance (GDPR/CCPA/COPPA), and concrete migration triggers.
-3. Update `docs/LEDGER.md` with ADRs and risks.
+## Output (`docs/ARCHITECTURE.md` + `.cto-memory/shared/contracts.md`)
+1. **`docs/ARCHITECTURE.md` (concise, `≤ 80` lines):**
+   - **POC Architecture (Now):** module diagram, port interfaces, and disjoint file ownership.
+   - **Target Production Architecture (Next / Later):** detected stack gravity, chosen production adapters with 1-line rationale per swap, compliance, and concrete migration triggers.
+2. **`.cto-memory/shared/contracts.md` (Required for `G-2` `check-gate.mjs`):**
+   - Frozen shared types/interfaces + the **5-row Architecture Governance Matrix** (`Protocol & Event-Lifecycle Trace`, `DX, Ports & Deploy Matrix`, `Single Trust-Boundary Sanitizer`, `Zero Dead Abstractions`, `Domain vs. Adapter Boundaries`).
+3. Record `G-2` architectural decisions and risks in `.cto-memory/reports/ledger.json`.

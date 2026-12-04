@@ -1,6 +1,6 @@
 # ATL Recipe: Python (pytest + stdlib `ast`, 0 Dependencies)
 
-Generates an automated architecture boundary test from rules extracted during `repo-audit` into `docs/LEDGER.md`.
+Generates an automated architecture boundary test from rules extracted during `repo-audit` into `.cto-memory/reports/ledger.json`.
 
 ## Generator Template `tests/test_architecture.py`
 
@@ -8,7 +8,7 @@ Generates an automated architecture boundary test from rules extracted during `r
 import ast
 from pathlib import Path
 
-# Populated deterministically from Rule Enforcement Matrix (docs/LEDGER.md):
+# Populated deterministically from Rule Enforcement Matrix (.cto-memory/reports/ledger.json):
 # (layer_dir, forbidden_module_prefixes, reason_from_docs)
 RULES: list[tuple[str, tuple[str, ...], str]] = [
     # ("<source_layer_dir>", ("<forbidden_module_prefix>",), "<rule_from_doc>"),

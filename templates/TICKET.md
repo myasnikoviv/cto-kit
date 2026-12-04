@@ -1,11 +1,13 @@
 # Ticket Template
 
 ```markdown
-### <T-XXX>: <Imperative Title> `[<1|2|3|5|8> pt]`
-- **Type:** `audit | story | task | bug | review`
+### <T-XXX>: <Imperative Title> `[<1|2> pt]`
+- **Type:** `audit | story | task | bug | review | security | e2e | retrospective | self-healing | bar-raiser`
+- **Gate:** `G-1 | G-2 | G-3 | G-4 | G-5`
 - **Status:** `BACKLOG | TODO | IN_PROGRESS | IN_REVIEW | DONE`
 - **Hierarchy:** `Sprint: <S-X>` · `Epic: <E-X>` · `Parent: <T-YYY | null>`
-- **Model Tier & Reasoning:** `fast-coding (Hydrogen / Luna)` | `top-reasoning (Neon / Sol)` | `light-fast (Flash)` | `cross-model-review`
+- **Model Tier:** `top-reasoning (pro)` | `fast-coding` | `light-fast` | `zero-context-bar-raiser (pro)`
+- **Verdict (for security/bar-raiser tickets):** `PASS | BLOCK | Strong Hire | Hire | Lean Hire | No Hire` (`blockers: 0, majors: 0`)
 - **Stream & Parallelism:** `<Stream A>` (parallel with: `<T-ZZZ | none>`)
 - **Blast Radius:** `<occurrences / file count>`
 - **Owned Files:** `<disjoint list of files/dirs>`

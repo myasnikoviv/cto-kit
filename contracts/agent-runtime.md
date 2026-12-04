@@ -6,7 +6,7 @@ Enables deterministic, zero-manual-selection multi-agent execution across **any*
 
 ## 1. Memory Layout (`.cto-memory/` in Target Repo)
 
-At Stage 0, the Orchestrator creates `.cto-memory/` and adds `.cto-memory/` to `.gitignore` (keeping scratch memory out of PR diffs while `docs/ledger.json` remains committed):
+At `G-1`, `install.sh` creates `.cto-memory/` (including `.cto-memory/reports/`) and excludes it via local `git info/exclude` — never modifying the target repository's `.gitignore` and keeping PR diffs 100% clean (`docs/` holds only concise `docs/SPEC.md` and `docs/ARCHITECTURE.md`):
 
 ```text
 .cto-memory/
@@ -41,12 +41,12 @@ Every agent — whether freshly spawned as a clean-context subagent or invoked s
 
 1. **On Startup (Load Context):**
    - Read own role profile (`cto-kit/agents/<role>.md`).
-   - Read Shared Memory (`.cto-memory/shared/project-context.md`, `contracts.md`, `handoff.md`) + `docs/ledger.json`.
+   - Read Shared Memory (`.cto-memory/shared/project-context.md`, `contracts.md`, `handoff.md`) + `.cto-memory/reports/ledger.json`.
    - Read own Private Memory (`.cto-memory/agents/<role>/memory.md`) if it exists.
 2. **Execute Assigned Ticket / Stage.**
 3. **On Exit (Persist State):**
    - Update own Private Memory (`.cto-memory/agents/<role>/memory.md`) with concise bullets (decisions made, pitfalls hit, max 50 lines).
-   - Update `.cto-memory/shared/handoff.md` and `docs/ledger.json` + `docs/ledger-data.js` for the next role.
+   - Update `.cto-memory/shared/handoff.md` and `.cto-memory/reports/ledger.json` + `.cto-memory/reports/ledger-data.js` for the next role.
 
 ---
 
@@ -62,4 +62,4 @@ The Orchestrator / Project Manager automatically maps each ticket's `modelTier` 
 | `cross-model-review` *(Independent Review & Zero-Context Bar-Raiser)* | `Model: "pro"` in **strict clean / zero context** (never share builder conversation history; `bar-raiser` never reads `.cto-memory/`) | Run clean-context review pass reading only `git diff` + brief |
 
 ### Subagent Spawn Prompt Template (Deterministic)
-> "You are `<role>`. Read `/Users/myasnikoviv/development/cto-kit/agents/<role>.md` and `contracts/agent-runtime.md`. Load `.cto-memory/shared/*`, `.cto-memory/agents/<role>/memory.md`, and ticket `<T-XXX>` from `docs/ledger.json`. Execute strictly within `Owned Files`, persist your memory and handoff on exit, and return your verification output."
+> "You are `<role>`. Read `.cto-kit/agents/<role>.md` and `contracts/agent-runtime.md`. Load `.cto-memory/shared/*`, `.cto-memory/agents/<role>/memory.md`, and ticket `<T-XXX>` from `.cto-memory/reports/ledger.json`. Execute strictly within `Owned Files`, persist your memory and handoff on exit, and return your verification output."

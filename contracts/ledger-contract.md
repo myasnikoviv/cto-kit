@@ -11,8 +11,12 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
 
 ```json
 {
-  "version": "1.0",
+  "version": "1.1",
   "project": "<repo-name>",
+  "projectProfile": {
+    "hasWebUi": true,
+    "hasAiPipeline": true
+  },
   "updatedAt": "2026-12-03T20:00:00Z",
   "sprints": [
     { "id": "S-1", "name": "Interview / Audit & MVP", "goal": "...", "status": "ACTIVE" }
@@ -34,20 +38,21 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
       "verdict": null,
       "blockers": 0,
       "majors": 0,
-      "modelTier": "fast-coding (Hydrogen / Luna)",
+      "modelTier": "fast-coding",
       "stream": "Orchestrator",
       "description": "...",
+      "ownedFiles": ["src/architecture.test.ts"],
       "scope": ["..."],
       "outOfScope": ["..."],
       "acceptanceCriteria": ["..."],
       "mandatoryGates": [
-        "Target repo invariants (CLAUDE.md / conventions.md) respected",
+        "Target repo invariants respected",
         "OOP / SOLID / DRY & ATL boundary/security checks pass (no new LEGACY_ALLOWLIST)",
         "Behavioral tests fail when core logic is reverted"
       ],
       "verificationCommands": ["npm test", "npm run build"],
-      "expectedArtifacts": ["docs/LEDGER.md", "src/architecture.test.ts"],
-      "artifacts": ["docs/LEDGER.md", "src/architecture.test.ts"],
+      "expectedArtifacts": ["src/architecture.test.ts"],
+      "artifacts": ["src/architecture.test.ts"],
       "executionLog": {
         "durationMin": 4,
         "attempts": 1,
@@ -79,8 +84,8 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
   "rulesMatrix": [
     {
       "id": "R-01",
-      "rule": "src/scene/* never imports src/lib/pipeline/*",
-      "source": "CLAUDE.md:52",
+      "rule": "UI layer never imports low-level transport/DB modules directly",
+      "source": "docs/conventions.md",
       "enforcedInCi": true,
       "occurrences": 0,
       "status": "PASS",
@@ -90,10 +95,10 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
   "findings": [
     {
       "id": "L-01",
-      "area": "AI Pipeline",
-      "finding": "AI pipeline exists but is coupled/unstructured inside session logic",
-      "location": "src/lib/pipeline/agentSession.ts",
-      "occurrences": "2 sessions + 1 static prompt",
+      "area": "Architecture",
+      "finding": "Domain logic is coupled directly inside transport/handler module",
+      "location": "src/service/handler.ts",
+      "occurrences": "2 handlers",
       "impact": "High",
       "horizon": "Next",
       "status": "GAP",
@@ -105,14 +110,14 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
 
 ## 2. Ticket Hierarchy & Types
 - **Hierarchy:** `Sprint` → `Epic` (`E-*`) → `Parent Ticket` (`T-*`, `parentId: null`) → `Child Tickets` (`T-*`, `parentId: "T-001"`).
-- **Allowed `type`:** `"audit" | "epic" | "story" | "task" | "bug" | "review" | "security" | "e2e" | "retrospective" | "bar-raiser"`.
+- **Allowed `type`:** `"audit" | "epic" | "story" | "task" | "bug" | "review" | "security" | "e2e" | "retrospective" | "self-healing" | "bar-raiser"`.
 - **Allowed `status`:** `"BACKLOG" | "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE"`.
 - **Atomic Rule (All Stages):** Research, Audit, Spec, Architecture, Build, Acceptance, and Bar-Raiser tickets MUST all be atomic **`1–2 pts`** and carry `gateId` (`"G-1" | "G-2" | "G-3" | "G-4" | "G-5"`). Never collapse an entire stage into one monolithic ticket.
 - **Deterministic Gate Enforcement:** Every gate (`G-1`..`G-5`) is verified by running `node .cto-kit/scripts/check-gate.mjs <GATE_ID>` (per `contracts/governance-matrix.md`); exit code `0` is required before advancing.
 
 ## 3. Canonical Workflow & Handoffs (Enforced for Every Stage)
 1. **Onboarding / Start (`repo-audit`):**
-   - If `docs/ledger.json` does not exist, initialize it immediately.
+   - If `.cto-memory/reports/ledger.json` does not exist, initialize it immediately.
    - Create an **Audit Ticket** (`type: "audit"`, `status: "IN_PROGRESS"`) before running checks.
    - Record all `rulesMatrix` and `findings`, link artifacts, move Audit Ticket to `IN_REVIEW` → `DONE`, and spawn **child remediation tickets** (`parentId: <auditTicketId>`) for gaps.
 2. **Execution (`ticket-flow`):**
@@ -120,7 +125,7 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
    - When implementation + behavioral tests pass, attach `artifacts` and `handoff` note, then move to `IN_REVIEW`.
 3. **Review (`independent-review`):**
    - Attach the review artifact to the reviewed ticket.
-   - Any `Blocker` / `Major` / `Minor` review finding **must** become a **child ticket** (`parentId: <reviewedTicketId>`) in `docs/ledger.json`: `Blocker`/`Major` → `TODO` in current Sprint (`Now`); `Minor` → `BACKLOG` (`Next/Later`).
+   - Any `Blocker` / `Major` / `Minor` review finding **must** become a **child ticket** (`parentId: <reviewedTicketId>`) in `.cto-memory/reports/ledger.json`: `Blocker`/`Major` → `TODO` in current Sprint (`Now`); `Minor` → `BACKLOG` (`Next/Later`).
    - **Artifact, Handoff & Verification Gate:** move a ticket to `DONE` **only** after verifying:
      1. Every file in `expectedArtifacts` exists on disk (recorded in `artifacts`),
      2. `executionLog` is populated (`durationMin`, `attempts`, `issuesHit`, `resolutions`),

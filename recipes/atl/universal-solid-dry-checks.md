@@ -1,13 +1,13 @@
 # Universal ATL Recipes: OOP, SOLID, DRY & AI/Infra Boundaries (0 Dependencies)
 
-Principle-driven checks adapted to the target repository's directory structure from `docs/LEDGER.md` / `docs/ARCHITECTURE.md` (never tied to hardcoded class names):
+Principle-driven checks adapted to the target repository's directory structure from `.cto-memory/reports/ledger.json` / `docs/ARCHITECTURE.md` (never tied to hardcoded class names):
 
 1. **No God-Files (SRP):** source files stay below the line ceiling (e.g. `350` lines).
 2. **No Circular Dependencies (DIP / Acyclic Graph):** local module imports contain zero cycles (`A → B → A`).
 3. **No Copy-Paste Blocks (DRY):** normalized blocks (`>= 8` lines) do not duplicate across files.
 4. **External AI & Infra Isolation (Port/Adapter Boundary):** direct external AI SDK / HTTP / DB calls are restricted to designated adapter directories (`ADAPTER_DIRS`), never UI or pure domain modules.
 
-> For pre-existing legacy debt, record items in `LEGACY_ALLOWLIST` linked to `docs/LEDGER.md` so all new and modified files are enforced at 100%.
+> For pre-existing legacy debt, record items in `LEGACY_ALLOWLIST` linked to `.cto-memory/reports/ledger.json` so all new and modified files are enforced at 100%.
 
 ---
 
@@ -25,9 +25,9 @@ const DRY_WINDOW = 8;
 const LEGACY_ALLOWLIST = new Set<string>([]);
 // Configured during repo-audit: adapter directories allowed to make direct external AI/HTTP calls
 const ADAPTER_DIRS = ["adapters", "infra", "transport", "server", "worker"];
-// Comprehensive external AI, Voice, Orchestration & HTTP vendor pattern (never allowed in UI/domain directly)
+// Comprehensive external AI, Voice, Orchestration & HTTP vendor import/call pattern (never allowed in UI/domain directly)
 const EXTERNAL_AI_PATTERN =
-  /\bfetch\(|axios|got|undici|openai|anthropic|@anthropic-ai|@google\/genai|@google\/generative-ai|@aws-sdk\/client-bedrock|@azure\/openai|@ai-sdk|langchain|@langchain|langgraph|llamaindex|cohere|mistralai|groq-sdk|replicate|@huggingface|@elevenlabs|deepgram|assemblyai|cartesia|livekit|temporalio|bullmq/i;
+  /\bfetch\s*\(|(?:from|require\s*\()\s*['"](?:axios|got|undici|openai|anthropic|@anthropic-ai|@google\/genai|@google\/generative-ai|@aws-sdk\/client-bedrock|@azure\/openai|@ai-sdk|langchain|@langchain|langgraph|llamaindex|cohere|mistralai|groq-sdk|replicate|@huggingface|@elevenlabs|deepgram|assemblyai|cartesia|livekit|temporalio|bullmq)(?:\/|['"])/i;
 
 function listSourceFiles(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
@@ -49,8 +49,10 @@ function extractRelativeImports(file: string, content: string): string[] {
   const resolved: string[] = [];
   let m: RegExpExecArray | null;
   while ((m = re.exec(content)) !== null) {
-    const base = path.resolve(dir, m[1]);
-    for (const cand of [base, `${base}.ts`, `${base}.tsx`, `${base}.js`, path.join(base, "index.ts")]) {
+    const raw = m[1];
+    const base = path.resolve(dir, raw);
+    const noExt = raw.endsWith(".js") || raw.endsWith(".mjs") ? base.replace(/\.(?:m?js)$/, "") : base;
+    for (const cand of [base, `${noExt}.ts`, `${noExt}.tsx`, `${noExt}.js`, `${noExt}.mjs`, path.join(base, "index.ts"), path.join(base, "index.tsx")]) {
       if (fs.existsSync(cand) && fs.statSync(cand).isFile()) {
         resolved.push(cand);
         break;

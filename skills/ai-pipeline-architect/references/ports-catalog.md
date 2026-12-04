@@ -18,7 +18,7 @@ Before naming any concrete production technology, run this 4-step decision lens:
 | **Compliance & Data Residency** | Are there PII, GDPR/CCPA, COPPA/children, SOC2, or regional residency boundaries restricting where prompts/logs can flow? |
 | **Operational Surface** | Can the team operate self-hosted/cluster infrastructure, or should managed/serverless primitives be prioritized? |
 
-3. **Justify Exceptions Explicitly (ADR Rule):** mixing across cloud ecosystems or adding a specialized third-party tool is valid **only** when a concrete constraint above requires it — and every non-native choice must carry a 1-line **Why** in `docs/ARCHITECTURE.md` and `docs/LEDGER.md`.
+3. **Justify Exceptions Explicitly (ADR Rule):** mixing across cloud ecosystems or adding a specialized third-party tool is valid **only** when a concrete constraint above requires it — and every non-native choice must carry a 1-line **Why** in `docs/ARCHITECTURE.md` and `.cto-memory/reports/ledger.json`.
 4. **Stay Current:** treat any specific product/library names as time-sensitive; research or verify current capabilities of the target ecosystem rather than assuming yesterday's defaults.
 
 ---

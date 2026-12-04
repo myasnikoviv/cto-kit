@@ -22,7 +22,7 @@ Executed by an independent agent (ideally from a different model family in a cle
 - [ ] Checked against `references/security/privacy-compliance.md`: no hardcoded secrets, tokens, or raw PII/transcript leaks in logs.
 - [ ] Inputs are validated; prompts are built with clear separation between system policy and untrusted user data.
 - [ ] External LLM calls have explicit timeouts, `max_tokens`, strict output schemas, and defined fail-modes.
-- [ ] Where user/children's data exists: full deletion (`Reset / Delete All`), role isolation (parent/admin vs child/public), and prod gaps (GDPR / CCPA / COPPA) are logged in `docs/LEDGER.md`.
+- [ ] Where user/children's data exists: full deletion (`Reset / Delete All`), role isolation (parent/admin vs child/public), and prod gaps (GDPR / CCPA / COPPA) are logged in `.cto-memory/reports/ledger.json`.
 
 ## 5. Output Format
 Report **only real defects**: `[Blocker | Major | Minor] <file:line> — <issue> — <fix>`.

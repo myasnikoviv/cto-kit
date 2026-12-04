@@ -7,7 +7,7 @@ description: Compose a visual, interactive CTO Executive Dashboard using the det
 
 ## Philosophy: Deterministic Bootstrap + Context-Driven Composition
 - **`templates/cto-summary.html` is a pure Bootstrap Engine:** it provides the dark executive design system, animations, SVG radar math, Mermaid 11 renderer, `ⓘ` Inspector Modal, and automatic language switcher — **with zero hardcoded project sections**.
-- **The agent composes `sections[]` dynamically** in `docs/cto-summary-data.js` based on what was actually built and decided in the repository. Only include sections that add genuine executive signal (e.g., omit `roadmap-phases` for a pure bugfix sprint).
+- **The agent composes `sections[]` dynamically** in `.cto-memory/reports/cto-summary-data.js` based on what was actually built and decided in the repository. Only include sections that add genuine executive signal (e.g., omit `roadmap-phases` for a pure bugfix sprint).
 
 ## Executive Quality Rules (Non-Negotiable)
 1. **Progressive Disclosure (`ⓘ` Inspector on Every Key Element):**
@@ -24,8 +24,8 @@ description: Compose a visual, interactive CTO Executive Dashboard using the det
      - *After (POC):* key boundaries introduced and what changed.
      - *Target (Production):* **Detected Stack Gravity** (existing repo infra) + **Why** each target component was selected (per `ai-pipeline-architect`).
 5. **Optional Bilingual Output (`EN` + Secondary Language):**
-   - Always generate `docs/cto-summary-data.js` (`window.__CTO_SUMMARY__ = { ... };`) in English.
-   - When the user prefers a second language (e.g. Russian), also generate `docs/cto-summary-data.ru.js` (`window.__CTO_SUMMARY_RU__ = { ... };`). Keep standard technical terms (`Architecture Governance`, `Guardrails`, `CORS`, `CI/CD`) in English while translating all descriptions, commentary, bullets, and `ⓘ` modal explanations. The bootstrap automatically displays an `EN | RU` toggle when both files exist.
+   - Always generate `.cto-memory/reports/cto-summary-data.js` (`window.__CTO_SUMMARY__ = { ... };`) in English.
+   - When the user prefers a second language (e.g. Russian), also generate `.cto-memory/reports/cto-summary-data.ru.js` (`window.__CTO_SUMMARY_RU__ = { ... };`). Keep standard technical terms (`Architecture Governance`, `Guardrails`, `CORS`, `CI/CD`) in English while translating all descriptions, commentary, bullets, and `ⓘ` modal explanations. The bootstrap automatically displays an `EN | RU` toggle when both files exist.
 
 ## Available Composable Primitives (`sections[]`)
 - `kpi-strip`: `{ type: "kpi-strip", items: [{ label, value, delta, info }] }`

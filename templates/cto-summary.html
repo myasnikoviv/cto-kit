@@ -175,9 +175,8 @@
     </div>
   </div>
 
-  <!-- Primary dataset (EN) + optional secondary language dataset (e.g. RU) -->
+  <!-- Primary dataset (EN; may also populate window.__CTO_SUMMARY_I18N__ for secondary languages without extra 404 requests) -->
   <script src="./cto-summary-data.js"></script>
-  <script src="./cto-summary-data.ru.js" onerror="void 0"></script>
   <script>
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -223,6 +222,7 @@
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
 
     function buildRadarSvg(axes) {
+      if (!Array.isArray(axes) || axes.length === 0) return "";
       const cx = 250, cy = 175, r = 108, n = axes.length;
       const pt = (i, val) => {
         const ang = (Math.PI * 2 * i) / n - Math.PI / 2;

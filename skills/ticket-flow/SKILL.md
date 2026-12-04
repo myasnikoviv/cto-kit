@@ -1,17 +1,17 @@
 ---
 name: ticket-flow
-description: PM prioritization (Now/Next/Later), slicing docs/TICKETS.md from LEDGER/SPEC, and parallel TDD execution by builder agents.
+description: PM prioritization (Now/Next/Later), slicing .cto-memory/reports/ledger.json from LEDGER/SPEC, and parallel TDD execution by builder agents.
 ---
 
 # Ticket Flow & Parallel Execution Skill
 
 ## Goal
-Convert audit findings (`docs/LEDGER.md`) and/or product specs (`docs/SPEC.md` + `docs/ARCHITECTURE.md`) into prioritized architectural and product tickets, then execute `Now` tickets rapidly via parallel workers with strict acceptance gates.
+Convert audit findings (`.cto-memory/reports/ledger.json`) and/or product specs (`docs/SPEC.md` + `docs/ARCHITECTURE.md`) into prioritized architectural and product tickets, then execute `Now` tickets rapidly via parallel workers with strict acceptance gates.
 
 ## Step-by-Step Protocol
 
 ### 1. PM Sprint Planning, Gate-First Ordering & Atomicity (`Now / Next / Later`)
-- **Inputs:** existing audit tickets in `docs/ledger.json` + product `docs/SPEC.md` & `docs/ARCHITECTURE.md` + repo constraints (e.g., dependency limits) + **session goal & timebox** (e.g., 2-hour CTO interview).
+- **Inputs:** existing audit tickets in `.cto-memory/reports/ledger.json` + product `docs/SPEC.md` & `docs/ARCHITECTURE.md` + repo constraints (e.g., dependency limits) + **session goal & timebox** (e.g., 2-hour CTO interview).
 - **Epic vs. Sprint:** group product features into an **Epic** (`E-*`), and assemble the timeboxed execution batch into a **Sprint** (`S-*`).
 - **Gate-First Ordering (Prerequisite Phase 0):** before launching product builders, schedule `1 pt` Foundation/CI/ATL tickets first so the repo actively catches architectural, SOLID/DRY, and security violations on every new commit (if a linter/CI fix is deferred due to timebox, log an explicit ADR).
 - **Atomicity Rule (Mandatory):** every executable ticket assigned to a Builder must be **`1–2 pts`** (one module / one vertical slice / 1–3 files). Any **`3+ pt`** Story **must be split into atomic `1–2 pt` child tickets (`parentId`)** before execution.
@@ -20,7 +20,7 @@ Convert audit findings (`docs/LEDGER.md`) and/or product specs (`docs/SPEC.md` +
 - **Timebox & Capacity:** assign Story Points (`1/2/3/5/8`), account for AI-assisted parallel speed, define the ordered **Sprint execution sequence** (parallel streams + dependencies), and **STOP for user approval** before launching builders.
 
 ### 2. Slice Tickets with Deterministic Story Points (`contracts/ledger-contract.md` + `templates/TICKET.md`)
-All tickets (whether from `repo-audit` or `spec-intake`) **must** be created in `docs/ledger.json` using the exact schema in `contracts/ledger-contract.md` and fields from `templates/TICKET.md`.
+All tickets (whether from `repo-audit` or `spec-intake`) **must** be created in `.cto-memory/reports/ledger.json` using the exact schema in `contracts/ledger-contract.md` and fields from `templates/TICKET.md`.
 Assign deterministic **Scrum Story Points (Fibonacci: `1, 2, 3, 5, 8`)** to every ticket based on **Occurrences + Layer Count + Contract/Schema Risk** (never estimate in hours):
 - **`1 pt` (XS):** `0–2` occurrences, `1–2` files, no schema/API changes (e.g., ATL rule or strict compiler flag).
 - **`2 pts` (S):** `3–10` occurrences or `2–4` files, single module/endpoint + behavioral tests.
@@ -30,12 +30,12 @@ Assign deterministic **Scrum Story Points (Fibonacci: `1, 2, 3, 5, 8`)** to ever
 
 Every ticket must specify:
 - **Points & Blast Radius:** deterministic Story Points + occurrence/file count.
-- **Model Tier (`modelTier`):** `fast-coding (Hydrogen / Luna)` for atomic `1–2 pt` implementation tickets; `top-reasoning (Neon / Sol)` for architecture/design; `cross-model-review` for review.
+- **Model Tier (`modelTier`):** `fast-coding` for atomic `1–2 pt` implementation tickets; `top-reasoning` for architecture/design; `cross-model-review` for review.
 - **Stream & Parallelism:** execution stream and which tickets can run concurrently.
 - **Owned Files:** strictly disjoint set of files/directories.
 - **Scope & Out of Scope:** explicit inclusion/exclusion boundaries.
 - **Expected Artifacts:** exact files/docs/tests that must exist before `DONE`.
-- **Contract:** reference to `docs/ARCHITECTURE.md` or `docs/ledger.json` findings.
+- **Contract:** reference to `docs/ARCHITECTURE.md` or `.cto-memory/reports/ledger.json` findings.
 - **Acceptance Criteria + Verification Commands:** exact commands (`npm test`, `npm run build`, `pytest`, `mypy`, etc.).
 
 ### 3. Parallel Execution, Role Handoffs & Agent Self-Healing
@@ -44,8 +44,8 @@ Follow `contracts/agent-self-healing.md` strictly for every ticket:
 2. **Fan-Out (Parallel Builders):** launch parallel subagents (**Fast Coding** model class) on disjoint streams of atomic `1–2 pt` tickets.
 3. **Role Pipeline per Ticket:** `Orchestrator → Builder (TDD + Mandatory Quality Gates) → Verifier (Verification Commands + ATL + Revert-Failure + Expected Artifacts check) → Independent Reviewer (cross-model)`.
 4. **Bounded Self-Healing (Max 3 Attempts):** on any test, ATL, SOLID/DRY, or review failure, fix root cause without weakening gates or adding new `LEGACY_ALLOWLIST` entries; escalate to HITL after 3 failed attempts.
-5. **Sync Checkpoint:** after each batch, orchestrator wires shared entry points, runs the **full** test suite + ATL + build/type-check, updates `docs/ledger.json`, and commits cleanly.
+5. **Sync Checkpoint:** after each batch, orchestrator wires shared entry points, runs the **full** test suite + ATL + build/type-check, updates `.cto-memory/reports/ledger.json`, and commits cleanly.
 
 ## Definition of Done
-- All `Now` tickets in `docs/TICKETS.md` are `DONE`.
+- All `Now` tickets in `.cto-memory/reports/ledger.json` are `DONE`.
 - Full test suite, ATL tests, and build/type-check pass.

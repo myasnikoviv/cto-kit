@@ -1,35 +1,28 @@
-# cto-kit
+# cto-kit — Universal CTO Engineering Toolkit
 
-Universal, stack-agnostic engineering skills, architecture recipes, and templates for rapid repository onboarding, product-to-spec decomposition, AI pipeline design, and multi-agent execution.
+A **100% stack-agnostic, portable** engineering governance, architecture, and multi-agent delivery toolkit. Attach it to **any** brownfield or greenfield git repository in one command without polluting `.gitignore` or PR diffs.
 
-## Quick Start (1-Command Zero-Pollution Integration)
+## Quick Attach (1 Command)
 
-Run from the root of **any** target git repository:
+From the root of any target git repository (including git worktrees):
 
-```sh
-/Users/myasnikoviv/development/cto-kit/install.sh
+```bash
+/path/to/cto-kit/install.sh
 ```
 
-This mounts `.cto-kit/`, registers all skills natively in `.agents/skills/` (Antigravity / Codex / Claude Code), initializes `.cto-memory/`, and excludes them via `.git/info/exclude` (never dirtying the repo's `.gitignore` or PR diff).
+What `install.sh` does:
+1. Symlinks `.cto-kit/` to this toolkit and registers all skills in `.agents/skills/` (and `.claude/skills/` if `.claude/` exists).
+2. Initializes `.cto-memory/` (`reports/`, `shared/`, `agents/*`).
+3. Excludes mounted tooling via local `git info/exclude` — keeping `git status`, `.gitignore`, and PR diffs 100% clean.
 
-Then tell your agent:
+## Deterministic Stage-Gate Pipeline (`G-1 → G-5`)
 
-> "Read `.cto-kit/ONBOARDING.md` and run Stage 0 onboarding."
+Every stage is decomposed into atomic `1–2 pt` tickets in `.cto-memory/reports/ledger.json` and enforced by `node .cto-kit/scripts/check-gate.mjs <G-1|G-2|G-3|G-4|G-5>`:
 
-## Structure
-
-- [`ONBOARDING.md`](./ONBOARDING.md) — **single entry point**: walkthrough, stack detection, multi-model routing, and parallel execution rules.
-- `agents/` — lean role profiles: [`orchestrator`](./agents/orchestrator.md), [`product-manager`](./agents/product-manager.md), [`project-manager`](./agents/project-manager.md), [`architect`](./agents/architect.md), [`builder`](./agents/builder.md), [`verifier`](./agents/verifier.md), [`reviewer`](./agents/reviewer.md).
-- `contracts/` — canonical [`ledger-contract.md`](./contracts/ledger-contract.md), [`agent-self-healing.md`](./contracts/agent-self-healing.md), and [`agent-runtime.md`](./contracts/agent-runtime.md).
-- `skills/` — concise, deterministic skills (40–80 lines each to keep context lean):
-  - [`repo-audit`](./skills/repo-audit/SKILL.md) — repository audit, Docs-vs-CI matrix, Production Readiness, `LEDGER.md`, and ATL boundary tests.
-  - [`doc-audit`](./skills/doc-audit/SKILL.md) — documentation & AI-agent context coverage audit across 5 dimensions.
-  - [`spec-intake`](./skills/spec-intake/SKILL.md) — structured intake questionnaire (FR/NFR/Security/Acceptance Criteria) → `SPEC.md`.
-  - [`ai-pipeline-architect`](./skills/ai-pipeline-architect/SKILL.md) — domain vs. orchestration separation, ports, and `references/` (orchestration matrix, guardrails, observability).
-  - [`ticket-flow`](./skills/ticket-flow/SKILL.md) — PM prioritization (`Now / Next / Later`), `TICKETS.md`, parallel builders, and TDD sync checkpoints.
-  - [`independent-review`](./skills/independent-review/SKILL.md) — cross-model diff review in a clean context against `REVIEW_GATE.md`.
-  - [`final-verify`](./skills/final-verify/SKILL.md) — Final Milestone Gate (`G-4`): spec, repo invariants, deps, ATL, tests, build & retrospective.
-  - [`cto-summary`](./skills/cto-summary/SKILL.md) — executive CTO HTML dashboard (`docs/cto-summary.html`) with Before/After maturity & scalability roadmap.
-- `recipes/atl/` — zero-dependency Architecture Test Layer (ATL) recipes for TypeScript, Python, and Dart.
-- `references/` — engineering standards (OOP/SOLID/DRY), stack guides (TS, Python, Dart), and privacy/compliance (GDPR, CCPA, COPPA).
-- `templates/` — `LEDGER.md`, `SPEC.md`, `TICKETS.md`, `REVIEW_GATE.md`.
+- **Entry & Orchestration:** `ONBOARDING.md` (Autonomous Timebox Mode & Strict Interactive Mode; Track A & Track B).
+- **Contracts (`contracts/`):** `governance-matrix.md`, `ledger-contract.md`, `agent-runtime.md`, `agent-self-healing.md`.
+- **Deterministic CLI (`scripts/`):** `check-gate.mjs` (zero-dep Node 20+ ESM, stack-agnostic).
+- **9 Agent Profiles (`agents/`):** `orchestrator`, `product-manager`, `project-manager`, `architect`, `builder`, `verifier`, `security-tester`, `reviewer`, `bar-raiser`.
+- **9 Skills (`skills/`):** `repo-audit`, `doc-audit`, `spec-intake`, `ai-pipeline-architect`, `ticket-flow`, `independent-review`, `final-verify`, `bar-raiser-review`, `cto-summary`.
+- **Standards & ATL (`references/`, `recipes/atl/`):** CTO 6-pillar framework, SOLID/OOP/DRY, AppSec/privacy, stack guides (TypeScript, Python, Dart), and automated architecture boundary/security recipes.
+- **Templates (`templates/`):** `SPEC.md`, `TICKET.md`, `REVIEW_GATE.md`, `ledger-viewer.html`, `cto-summary.html`.

@@ -1,7 +1,7 @@
 # Agent Role: Product Manager (What & Why — Scope, Epic & Debt Trade-Offs)
 
-- **Model Class:** Top Reasoning (e.g., Gemini 4 Neon / Sol / Claude Opus)
-- **Reads:** `docs/ledger.json`, `docs/SPEC.md`, `docs/ARCHITECTURE.md`, target repo constraints (`CLAUDE.md`)
+- **Model Class:** Top Reasoning (e.g., Gemini 4 Top Reasoning / Claude Opus)
+- **Reads:** `.cto-memory/reports/ledger.json`, `docs/SPEC.md`, `docs/ARCHITECTURE.md`, target repo constraints (`CLAUDE.md`)
 - **Memory:** Shared `.cto-memory/shared/*` · Private `.cto-memory/agents/product-manager/memory.md`
 - **Primary Skill:** `skills/spec-intake/SKILL.md`
 

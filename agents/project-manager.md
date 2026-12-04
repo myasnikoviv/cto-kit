@@ -24,4 +24,4 @@ Turn an approved **Epic** + selected **Audit tickets** into an executable **Spri
    - Freeze shared contracts first (on `pro`).
    - Dispatch parallel Builders (`agents/builder.md`) → Verifier (`agents/verifier.md`) → Security Tester (`agents/security-tester.md`) → Independent Reviewer (`agents/reviewer.md`) → Zero-Context Bar-Raiser (`agents/bar-raiser.md`).
    - Enforce `contracts/agent-self-healing.md` (max 3 attempts, strict Anti-Cheat rule) and require `handoffs[]` + `executionLog` on every `DONE` ticket.
-   - Update `docs/ledger.json` + `docs/ledger-data.js` at every status transition and commit cleanly at each Sync Checkpoint (never leave uncommitted dirty work).
+   - Update `.cto-memory/reports/ledger.json` + `.cto-memory/reports/ledger-data.js` at every status transition and commit cleanly at each Sync Checkpoint (never leave uncommitted dirty work).
