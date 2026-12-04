@@ -43,7 +43,7 @@ Target repository root directory.
    - Link `docs/ledger.json`, `docs/ledger-viewer.html`, and generated ATL tests as `artifacts` on `T-001`; move `T-001` to `IN_REVIEW` → `DONE`.
    - Output the **Architecture & Engineering Scorecard** (`✅ PASS` / `⚠️ PARTIAL` / `❌ GAP`) covering OOP/SOLID/DRY, Repo Boundaries & CI, AI Pipeline Separation (coupled vs separated: orchestration, model router, `PromptBuilder`, `Guardrails`, `TelemetrySink`), **Documentation & Context Coverage (5 dimensions)**, and Security/Privacy.
    - Output the **Findings Matrix** (`ID | Area | Location | Occurrences | Enforced in CI? | Risk | Horizon`).
-   - **STOP and ask:** *"Audit complete (`T-001` DONE). Should I convert these findings into child tickets (`parentId: T-001`) in `docs/ledger.json`?"* Wait for user confirmation, create the tickets if approved, and **STOP** for the next task.
+   - **STOP and ask:** *"Audit complete (`T-001` DONE). Should I convert these findings into child tickets (`parentId: T-001`) in `docs/ledger.json` via `ticket-flow`?"* Wait for user confirmation; when approved, invoke `skills/ticket-flow/SKILL.md` (using `contracts/ledger-contract.md` and `templates/TICKET.md` with `expectedArtifacts`), then **STOP** for the next task.
 
 ## Definition of Done
 - Baseline tests and build verified.

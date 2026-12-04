@@ -33,6 +33,7 @@ Every target repository maintains `docs/ledger.json` (machine-readable, consumed
       "outOfScope": ["..."],
       "acceptanceCriteria": ["..."],
       "verificationCommands": ["npm test", "npm run build"],
+      "expectedArtifacts": ["docs/LEDGER.md", "src/architecture.test.ts"],
       "artifacts": ["docs/LEDGER.md", "src/architecture.test.ts"],
       "handoff": "Orchestrator -> ticket-flow",
       "findingIds": ["L-01", "L-02"]
@@ -82,4 +83,4 @@ Every target repository maintains `docs/ledger.json` (machine-readable, consumed
 3. **Review (`independent-review`):**
    - Attach the review artifact to the reviewed ticket.
    - Any `Blocker` / `Major` / `Minor` review finding **must** become a **child ticket** (`parentId: <reviewedTicketId>`) in `docs/ledger.json`: `Blocker`/`Major` → `TODO` in current Sprint (`Now`); `Minor` → `BACKLOG` (`Next/Later`).
-   - Move parent ticket to `DONE` only after all `Now` child tickets are `DONE` and verification commands pass.
+   - **Artifact & Verification Gate:** move a ticket to `DONE` **only** after verifying every file in `expectedArtifacts` exists on disk (recorded in `artifacts`), all `verificationCommands` pass, and all `Now` child tickets are `DONE`.

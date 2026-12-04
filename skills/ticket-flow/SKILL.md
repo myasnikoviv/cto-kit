@@ -17,7 +17,8 @@ Convert audit findings (`docs/LEDGER.md`) and/or product specs (`docs/SPEC.md` +
 - **CTO Abstraction Trade-Off:** when timebox or repo dependency rules forbid heavy runtime infra, satisfy the architecture via **clean abstract ports/contracts + lean POC implementation**, deferring heavy adapters to `BACKLOG` (`Next / Later`).
 - **Timebox & Capacity:** assign Story Points (`1/2/3/5/8`), account for AI-assisted parallel speed, define the ordered **Sprint execution sequence** (parallel streams + dependencies), and **STOP for user approval** before launching builders.
 
-### 2. Slice `docs/TICKETS.md` with Deterministic Story Points (using `templates/TICKETS.md`)
+### 2. Slice Tickets with Deterministic Story Points (`contracts/ledger-contract.md` + `templates/TICKET.md`)
+All tickets (whether from `repo-audit` or `spec-intake`) **must** be created in `docs/ledger.json` using the exact schema in `contracts/ledger-contract.md` and fields from `templates/TICKET.md`.
 Assign deterministic **Scrum Story Points (Fibonacci: `1, 2, 3, 5, 8`)** to every ticket based on **Occurrences + Layer Count + Contract/Schema Risk** (never estimate in hours):
 - **`1 pt` (XS):** `0–2` occurrences, `1–2` files, no schema/API changes (e.g., ATL rule or strict compiler flag).
 - **`2 pts` (S):** `3–10` occurrences or `2–4` files, single module/endpoint + behavioral tests.
@@ -25,11 +26,13 @@ Assign deterministic **Scrum Story Points (Fibonacci: `1, 2, 3, 5, 8`)** to ever
 - **`5 pts` (L):** multi-surface feature (DB/persistence + backend + UI + AI guardrails).
 - **`8 pts` (XL):** `30+` occurrences or cross-cutting refactor — **must be split** into `1–3 pt` cards before execution.
 
-Every `Now` ticket must specify:
+Every ticket must specify:
 - **Points & Blast Radius:** deterministic Story Points + occurrence/file count.
 - **Stream & Parallelism:** execution stream and which tickets can run concurrently.
 - **Owned Files:** strictly disjoint set of files/directories.
-- **Contract:** reference to `docs/ARCHITECTURE.md` or `docs/LEDGER.md`.
+- **Scope & Out of Scope:** explicit inclusion/exclusion boundaries.
+- **Expected Artifacts:** exact files/docs/tests that must exist before `DONE`.
+- **Contract:** reference to `docs/ARCHITECTURE.md` or `docs/ledger.json` findings.
 - **Acceptance Criteria + Verification Commands:** exact commands (`npm test`, `npm run build`, `pytest`, `mypy`, etc.).
 
 ### 3. Parallel Execution (Orchestrator → Builders)

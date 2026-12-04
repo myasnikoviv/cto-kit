@@ -15,6 +15,7 @@
   - [ ] `<observable behavior or invariant>`
   - [ ] Test fails when key logic is reverted
 - **Verification Commands:** `<exact CLI commands>`
-- **Artifacts:** `<PR / docs / test files / review report>`
+- **Expected Artifacts:** `<files/docs/tests that MUST be produced>`
+- **Produced Artifacts:** `<verified existing files on disk before DONE>`
 - **Handoff:** `<from -> to + context>`
 ```
