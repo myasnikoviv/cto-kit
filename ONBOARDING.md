@@ -1,7 +1,7 @@
 # cto-kit Onboarding & Orchestration Guide
 
 > **Orchestrator Instructions.**
-> This file is the single entry point for applying `cto-kit` to any target repository. Do not copy `cto-kit` into the target repo; read the required skills by path and create only working artifacts in the target repo (`docs/ledger.json`, `docs/ledger-viewer.html`, `docs/SPEC.md`, `docs/ARCHITECTURE.md`, and ATL tests).
+> This file is the single entry point for applying `cto-kit` to any target repository. If `.cto-kit/` is not yet mounted, run `<path-to-cto-kit>/install.sh` from the repo root (mounts `.cto-kit/`, registers `.agents/skills/*`, initializes `.cto-memory/`, and hides them via `.git/info/exclude` without touching `.gitignore`). Create only deliverable artifacts in git (`docs/ledger.json`, `docs/ledger-data.js`, `docs/ledger-viewer.html`, `docs/SPEC.md`, `docs/ARCHITECTURE.md`, and ATL tests).
 
 ---
 

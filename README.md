@@ -2,11 +2,19 @@
 
 Universal, stack-agnostic engineering skills, architecture recipes, and templates for rapid repository onboarding, product-to-spec decomposition, AI pipeline design, and multi-agent execution.
 
-## Quick Start (Single Entry Point)
+## Quick Start (1-Command Zero-Pollution Integration)
 
-In any working session, tell the orchestrator agent:
+Run from the root of **any** target git repository:
 
-> "Read `/Users/myasnikoviv/development/cto-kit/ONBOARDING.md` and attach the workflow to the current repository."
+```sh
+/Users/myasnikoviv/development/cto-kit/install.sh
+```
+
+This mounts `.cto-kit/`, registers all skills natively in `.agents/skills/` (Antigravity / Codex / Claude Code), initializes `.cto-memory/`, and excludes them via `.git/info/exclude` (never dirtying the repo's `.gitignore` or PR diff).
+
+Then tell your agent:
+
+> "Read `.cto-kit/ONBOARDING.md` and run Stage 0 onboarding."
 
 ## Structure
 
