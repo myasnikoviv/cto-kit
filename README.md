@@ -11,6 +11,8 @@ In any working session, tell the orchestrator agent:
 ## Structure
 
 - [`ONBOARDING.md`](./ONBOARDING.md) — **single entry point**: walkthrough, stack detection, multi-model routing, and parallel execution rules.
+- `agents/` — lean role profiles: [`orchestrator`](./agents/orchestrator.md), [`product-manager`](./agents/product-manager.md), [`architect`](./agents/architect.md), [`builder`](./agents/builder.md), [`verifier`](./agents/verifier.md), [`reviewer`](./agents/reviewer.md).
+- `contracts/` — canonical [`ledger-contract.md`](./contracts/ledger-contract.md) and [`agent-self-healing.md`](./contracts/agent-self-healing.md).
 - `skills/` — concise, deterministic skills (40–80 lines each to keep context lean):
   - [`repo-audit`](./skills/repo-audit/SKILL.md) — repository audit, Docs-vs-CI matrix, Production Readiness, `LEDGER.md`, and ATL boundary tests.
   - [`doc-audit`](./skills/doc-audit/SKILL.md) — documentation & AI-agent context coverage audit across 5 dimensions.

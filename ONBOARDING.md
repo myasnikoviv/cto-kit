@@ -45,16 +45,18 @@ Always respect the target repository's existing conventions (`CLAUDE.md`, `AGENT
 
 ---
 
-## 3. Multi-Model Routing & Parallel Agents
+## 3. Agent Roles, Multi-Model Routing & Parallelism
 
-Route tasks to model classes based on cognitive load (pick concrete models available in your current environment):
+Each role is defined in `agents/` (`orchestrator.md`, `product-manager.md`, `architect.md`, `builder.md`, `verifier.md`, `reviewer.md`). Route tasks to model classes based on cognitive load:
 
-| Role | Model Class | Purpose |
-|---|---|---|
-| **Orchestrator / Architect** | Top Reasoning | Audit, `SPEC.md`, `ARCHITECTURE.md`, `TICKETS.md` prioritization, final integration |
-| **Scout / Researcher** | Fast / Light | Codebase scanning, import discovery, fixture generation |
-| **Builders (Parallel)** | Fast Coding | Parallel implementation of isolated tickets + TDD tests |
-| **Independent Reviewer** | **Different Model Family** (Clean Context) | Unbiased `git diff` audit against `REVIEW_GATE.md` |
+| Role | Profile | Model Class | Purpose |
+|---|---|---|---|
+| **Orchestrator** | `agents/orchestrator.md` | Top Reasoning | Triage, HITL gates, contract freezing, sync checkpoints |
+| **Product Manager** | `agents/product-manager.md` | Top Reasoning | Product goals vs. stakeholder request vs. tech debt & timebox prioritization |
+| **Architect** | `agents/architect.md` | Top Reasoning | POC ports + Target Production Architecture (`ARCHITECTURE.md`) |
+| **Builders (Parallel)** | `agents/builder.md` | Fast Coding | Atomic `1–2 pt` TDD tickets strictly inside disjoint `Owned Files` |
+| **Verifier (QA)** | `agents/verifier.md` | Fast / Light | Verification commands, ATL, Revert-Failure & Expected Artifacts gate |
+| **Independent Reviewer** | `agents/reviewer.md` | **Different Model Family** (Clean Context) | Unbiased `git diff` audit against `REVIEW_GATE.md` |
 
 ### Parallel Execution Rules
 1. **Contracts First, Then Fan-Out:** never launch parallel builders until shared types/interfaces are frozen in `ARCHITECTURE.md` and file ownership is disjoint in `TICKETS.md`.
