@@ -211,7 +211,7 @@
     }
 
     function renderLinear(tickets) {
-      const epics = state.data?.epics || [{ id: "UNASSIGNED", title: "Unassigned" }];
+      const epics = state.data?.epics?.length ? state.data.epics : [{ id: "UNASSIGNED", title: "Unassigned" }];
       return epics.filter((e) => state.epic === "ALL" || e.id === state.epic).map((epic) => {
         const epicTickets = tickets.filter((t) => (t.epicId || "UNASSIGNED") === epic.id);
         const parents = epicTickets.filter((t) => !t.parentId);

@@ -12,16 +12,25 @@ const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
 const IGNORE_DIRS = new Set([
   "node_modules", ".git", "dist", "build", "out", "target", "vendor",
   "venv", ".venv", "__pycache__", ".next", ".nuxt", ".dart_tool",
-  "coverage", ".cto-kit", ".cto-memory",
+  "coverage", ".cto-kit", ".cto-memory", ".storybook",
 ]);
 const NON_APP_TS_ROOTS = new Set([
-  "e2e", "scripts", "tools", "tests", "test", "__tests__",
+  "e2e", "scripts", "tools", "tests", "test", "__tests__", "mocks",
   "playwright", "cypress", "examples", "prisma", "supabase", "docs",
+  "migrations", "drizzle", "infra", "fixtures",
 ]);
+
+function detectRepoRoot(cwd) {
+  try {
+    return execFileSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return cwd;
+  }
+}
 
 const args = process.argv.slice(2);
 let gateId = null;
-let repoRoot = process.cwd();
+let repoRoot = detectRepoRoot(process.cwd());
 let trackOverride = null;
 
 for (let i = 0; i < args.length; i++) {
@@ -98,13 +107,13 @@ function stripJsonc(raw) {
 }
 
 function countAllowlistEntries(text) {
-  const lines = text.split("\n");
+  const stripped = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/"""[\s\S]*?"""/g, "");
   let inList = false;
   let depth = 0;
   let count = 0;
-  for (const line of lines) {
+  for (const line of stripped.split("\n")) {
     const clean = line.replace(/\/\/.*$/, "").replace(/#.*$/, "");
-    if (/legacy[A-Za-z_]*allowlist|LEGACY_[A-Z_]*ALLOWLIST/i.test(clean)) {
+    if (/(?:const|let|var)\s+(?:LEGACY_[A-Z_]*ALLOWLIST|legacy[A-Za-z_]*Allowlist)\b|^(?:LEGACY_[A-Z_]*ALLOWLIST)\b/.test(clean.trim())) {
       inList = true;
       depth = 0;
     }
@@ -118,6 +127,18 @@ function countAllowlistEntries(text) {
     if (depth <= 0 && /[)\]}]\s*;?\s*$/.test(clean)) inList = false;
   }
   return count;
+}
+
+function checkCleanGitAndDocs() {
+  const st = runGit(["status", "--porcelain"]);
+  check("Git working tree clean", st.ok && st.out.length === 0, !st.ok ? `git error: ${st.out}` : st.out.length ? "Uncommitted changes present" : "Clean");
+
+  const docsDir = path.join(repoRoot, "docs");
+  const bannedDocs = fs.existsSync(docsDir)
+    ? fs.readdirSync(docsDir).filter((f) => /^(?:cto-summary|ledger|tickets|context-map)/i.test(f))
+    : [];
+  check("docs/ clean (no local dashboards/ledgers)", bannedDocs.length === 0,
+    bannedDocs.length ? `Move to .cto-memory/reports/: ${bannedDocs.join(", ")}` : "Clean docs/");
 }
 
 const repoFiles = walkFiles(repoRoot, 7);
@@ -140,43 +161,47 @@ const profile = ledger?.projectProfile || {};
 const track = trackOverride || String(profile.track || "B").toUpperCase();
 
 const findAtlFiles = () => {
-  if (profile.atlPath && exists(profile.atlPath)) return [profile.atlPath];
-  return repoFiles.filter((f) =>
-    /(?:^|\/)(?:test_)?(?:architecture|boundaries|security_ai_atl)(?:_test|Test)?\.(?:unit\.)?(?:test|spec)?\.?(?:ts|tsx|js|mjs|cjs|mts|py|dart|go|rs|rb|java|kt)$/i.test(f),
+  const matched = new Set(
+    repoFiles.filter((f) =>
+      /(?:^|\/)(?:test_)?(?:architecture|boundaries|security_ai_atl)(?:_test|Test)?\.(?:unit\.)?(?:test|spec)?\.?(?:ts|tsx|js|mjs|cjs|mts|py|dart|go|rs|rb|java|kt)$/i.test(f),
+    ),
   );
+  if (profile.atlPath && exists(profile.atlPath)) matched.add(profile.atlPath);
+  return [...matched];
 };
 
-const isFlutterMobile = exists("pubspec.yaml") && !profile.hasWebUi;
+const isFlutterMobile = exists("pubspec.yaml") && profile.hasWebUi !== true;
 const hasWebUi = typeof profile.hasWebUi === "boolean"
   ? profile.hasWebUi
   : !isFlutterMobile && (
     exists("index.html") || exists("public/index.html") || exists("angular.json") ||
-    repoFiles.some((f) => /(?:^|\/)(?:vite|next|nuxt|svelte|astro|remix|webpack)\.config\./i.test(f))
+    repoFiles.some((f) => /^(?:vite|next|nuxt|svelte|astro|remix|webpack)\.config\./i.test(f))
   );
 
+const specNoOutOfScope = readText("docs/SPEC.md").split(/##\s*\d*\.?\s*Out of Scope/i)[0] || "";
 const hasAiPipeline = typeof profile.hasAiPipeline === "boolean"
   ? profile.hasAiPipeline
-  : /\b(?:llm|system prompt|prompt injection|guardrail|ai agent|embedding|rag|model router)\b/i.test(readText("docs/SPEC.md"));
+  : /\b(?:llm|system prompt|prompt injection|guardrail|ai agent|embedding|rag|model router)\b/i.test(specNoOutOfScope);
 
 const tickets = Array.isArray(ledger?.tickets) ? ledger.tickets : [];
 const gatesArr = Array.isArray(ledger?.gates) ? ledger.gates : [];
 const gateIndex = VALID_GATES.indexOf(gateId);
 
-// Enforce sequential gate progression (Track A allows G-2/G-5 SKIPPED)
+// Strict sequential gate progression: SKIPPED allowed ONLY for Track A on G-2 / G-5
 if (ledger && gateIndex > 0) {
   const prevGates = VALID_GATES.slice(0, gateIndex);
   const missingPrev = prevGates.filter((gid) => {
-    if (track === "A" && gid === "G-2") return false;
-    return !gatesArr.some((g) => g.id === gid && (g.status === "PASSED" || g.status === "SKIPPED"));
+    const canSkip = track === "A" && (gid === "G-2" || gid === "G-5");
+    if (canSkip) return false;
+    return !gatesArr.some((g) => g.id === gid && g.status === "PASSED");
   });
   check(
-    `Prior gates satisfied (${prevGates.join(", ")})`,
+    `Prior gates PASSED (${prevGates.join(", ")})`,
     missingPrev.length === 0,
-    missingPrev.length ? `Not PASSED/SKIPPED in ledger.gates[]: ${missingPrev.join(", ")}` : `Track ${track} sequence OK`,
+    missingPrev.length ? `Must be PASSED in ledger.gates[]: ${missingPrev.join(", ")}` : `Track ${track} sequence OK`,
   );
 }
 
-// Executable tickets for this gate (exclude parent container epics/stories that have child tickets)
 const parentIds = new Set(tickets.map((t) => t.parentId).filter(Boolean));
 const gateTickets = tickets.filter(
   (t) => t.gateId === gateId && t.status !== "BACKLOG" && t.type !== "epic" && !(t.type === "story" && parentIds.has(t.id)),
@@ -247,7 +272,7 @@ if (gateId === "G-2") {
   const archLines = archText ? archText.split("\n").length : 0;
   const hasFr = /\bFR-1\b|requirements/i.test(specText);
   const hasAc = /\b(?:Given|When|Then|AC-1)\b/i.test(specText);
-  check("docs/SPEC.md concise (10..150 lines) with FR & AC", specLines >= 10 && specLines <= 150 && hasFr && hasAc, `${specLines} lines, FR=${hasFr}, AC=${hasAc}`);
+  check("docs/SPEC.md exists (>= 10 lines) with FR & AC", specLines >= 10 && hasFr && hasAc, `${specLines} lines, FR=${hasFr}, AC=${hasAc}`);
   check("docs/ARCHITECTURE.md exists (>= 10 lines)", archLines >= 10, `${archLines} lines`);
 
   const contracts = readText(".cto-memory/shared/contracts.md");
@@ -262,6 +287,13 @@ if (gateId === "G-2") {
 
 if (gateId === "G-3") {
   const baseBranch = detectBaseBranch();
+  const curBranch = runGit(["rev-parse", "--abbrev-ref", "HEAD"]);
+  check(
+    "Working on a feature branch (not base branch)",
+    curBranch.ok && curBranch.out !== baseBranch && curBranch.out !== "main" && curBranch.out !== "master",
+    curBranch.ok ? `branch=${curBranch.out}` : "detached/unknown",
+  );
+
   const atlFiles = findAtlFiles();
   if (baseBranch && atlFiles.length > 0) {
     let addedEntries = 0;
@@ -271,7 +303,6 @@ if (gateId === "G-3") {
       if (baseBlob.ok) {
         baselineContent = baseBlob.out;
       } else {
-        // File created on this branch (e.g. in G-1): compare against its first commit on the branch
         const firstCommit = runGit(["log", "--reverse", "--format=%H", `${baseBranch}..HEAD`, "--", f]);
         const sha = firstCommit.ok ? firstCommit.out.split("\n")[0] : "";
         if (sha) {
@@ -288,20 +319,25 @@ if (gateId === "G-3") {
     check("Anti-Cheat: no new entries added to LEGACY_*_ALLOWLIST", addedEntries === 0, `${addedEntries} added allowlist entry(ies)`);
   }
 
-  // TypeScript root check (skip when using extends or project references)
+  // TypeScript root check (skip when using extends/references; respect sub-package tsconfig.json files)
   if (exists("tsconfig.json")) {
     try {
       const tsJson = JSON.parse(stripJsonc(readText("tsconfig.json")));
       if (!tsJson.references && !tsJson.extends && Array.isArray(tsJson.include)) {
         const incPrefixes = tsJson.include.map((p) => p.replace(/^\.\//, "").replace(/\/\*.*$/, "").replace(/\/$/, ""));
-        const tsDirs = [...new Set(
-          repoFiles
-            .filter((f) => /\.(?:ts|tsx)$/.test(f) && f.includes("/"))
-            .map((f) => f.split("/").slice(0, 2).join("/"))
-            .filter((d) => !NON_APP_TS_ROOTS.has(d.split("/")[0])),
-        )];
-        const missingDirs = tsDirs.filter((d) => !incPrefixes.some((p) => d === p || d.startsWith(`${p}/`) || p === d.split("/")[0]));
-        check("tsconfig.json covers all app TS directories", missingDirs.length === 0, missingDirs.length ? `Uncovered: ${missingDirs.join(", ")}` : "Covered");
+        const subTsConfigs = repoFiles
+          .filter((f) => f !== "tsconfig.json" && f.endsWith("/tsconfig.json"))
+          .map((f) => f.slice(0, -"/tsconfig.json".length));
+        const uncovered = new Set();
+        for (const f of repoFiles) {
+          if (!/\.(?:ts|tsx)$/.test(f) || !f.includes("/")) continue;
+          const top = f.split("/")[0];
+          if (NON_APP_TS_ROOTS.has(top)) continue;
+          if (subTsConfigs.some((sub) => f.startsWith(`${sub}/`))) continue;
+          const covered = incPrefixes.some((p) => f === p || f.startsWith(`${p}/`));
+          if (!covered) uncovered.add(top);
+        }
+        check("tsconfig.json covers all app TS roots", uncovered.size === 0, uncovered.size ? `Uncovered: ${[...uncovered].join(", ")}` : "Covered");
       }
     } catch {
       // ignore exotic tsconfig syntax
@@ -325,13 +361,20 @@ if (gateId === "G-4") {
       for (const t of e2eTickets) {
         for (const a of (t.artifacts || [])) {
           const p = typeof a === "string" ? a : a?.path || "";
-          if (/\.(png|jpg|jpeg|webp)$/i.test(p) && fs.existsSync(path.isAbsolute(p) ? p : path.join(repoRoot, p))) {
+          const norm = p.replace(/\\/g, "/");
+          const full = path.isAbsolute(p) ? p : path.join(repoRoot, p);
+          if (
+            /\.(png|jpg|jpeg|webp)$/i.test(norm) &&
+            norm.includes(".cto-memory/reports/screenshots/") &&
+            fs.existsSync(full) &&
+            fs.statSync(full).size > 0
+          ) {
             validShots.push(p);
           }
         }
       }
-      check("Live E2E ticket with verified screenshot on disk", e2eTickets.length > 0 && validShots.length > 0,
-        validShots.length ? `${validShots.length} verified screenshot(s)` : "Missing e2e ticket or verified screenshot in .cto-memory/reports/screenshots/");
+      check("Live E2E ticket with verified screenshot in .cto-memory/reports/screenshots/", e2eTickets.length > 0 && validShots.length > 0,
+        validShots.length ? `${validShots.length} verified screenshot(s)` : "Missing e2e ticket or non-empty screenshot in .cto-memory/reports/screenshots/");
     } else {
       const e2eTicket = gateTickets.filter((t) => t.type === "e2e").slice(-1)[0];
       check("Live E2E acceptance ticket (non-UI mode)", Boolean(e2eTicket), e2eTicket ? `${e2eTicket.id} DONE` : "Missing type=\"e2e\" ticket");
@@ -356,15 +399,7 @@ if (gateId === "G-4") {
   const retroTicket = gateTickets.filter((t) => t.type === "retrospective").slice(-1)[0];
   check("Milestone Retrospective ticket DONE", Boolean(retroTicket), retroTicket ? `${retroTicket.id} DONE` : "Missing type=\"retrospective\" ticket");
 
-  const st = runGit(["status", "--porcelain"]);
-  check("Git working tree clean", st.ok && st.out.length === 0, !st.ok ? `git error: ${st.out}` : st.out.length ? "Uncommitted changes present" : "Clean");
-
-  const docsDir = path.join(repoRoot, "docs");
-  const bannedDocs = fs.existsSync(docsDir)
-    ? fs.readdirSync(docsDir).filter((f) => /^(?:cto-summary|ledger|tickets|context-map)/i.test(f))
-    : [];
-  check("docs/ clean (no local dashboards/ledgers)", bannedDocs.length === 0,
-    bannedDocs.length ? `Move to .cto-memory/reports/: ${bannedDocs.join(", ")}` : "Clean docs/");
+  checkCleanGitAndDocs();
 }
 
 if (gateId === "G-5") {
@@ -377,6 +412,10 @@ if (gateId === "G-5") {
     passed,
     brTicket ? `${brTicket.id} verdict=${verdict || "unset"}, B:${brTicket.blockers}, M:${brTicket.majors}` : "Missing type=\"bar-raiser\" ticket",
   );
+  const reportPath = path.join(repoRoot, ".cto-memory/reports/bar-raiser-report.md");
+  const reportOk = fs.existsSync(reportPath) && fs.statSync(reportPath).size >= 50;
+  check("Bar-Raiser report saved on disk", reportOk, reportOk ? ".cto-memory/reports/bar-raiser-report.md" : "Missing or empty .cto-memory/reports/bar-raiser-report.md");
+  checkCleanGitAndDocs();
 }
 
 const failed = checks.filter((c) => !c.ok);

@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 /**
- * Validates basic ledger schema and syncs .cto-memory/reports/ledger.json -> ledger-data.js.
+ * Validates ledger schema integrity and syncs .cto-memory/reports/ledger.json -> ledger-data.js.
  * Single-writer helper for Orchestrator / Project Manager.
  * Usage: node .cto-kit/scripts/sync-ledger.mjs [--repo <path>]
  */
 import fs from "node:fs";
 import path from "node:path";
+
+const ALLOWED_STATUSES = new Set(["BACKLOG", "TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"]);
+const ALLOWED_TYPES = new Set(["audit", "epic", "story", "task", "bug", "review", "security", "e2e", "retrospective", "self-healing", "bar-raiser"]);
 
 const args = process.argv.slice(2);
 const repoIdx = args.indexOf("--repo");
@@ -22,6 +25,17 @@ if (!fs.existsSync(ledgerPath)) {
 const parsed = JSON.parse(fs.readFileSync(ledgerPath, "utf8"));
 if (!Array.isArray(parsed.tickets) || !Array.isArray(parsed.gates)) {
   console.error("Error: ledger.json must contain top-level arrays 'tickets' and 'gates'.");
+  process.exit(1);
+}
+
+const errors = [];
+for (const t of parsed.tickets) {
+  if (!t.id || typeof t.id !== "string") errors.push("Ticket missing string id");
+  if (!ALLOWED_STATUSES.has(t.status)) errors.push(`${t.id}: invalid status "${t.status}"`);
+  if (!ALLOWED_TYPES.has(t.type)) errors.push(`${t.id}: invalid type "${t.type}"`);
+}
+if (errors.length) {
+  console.error("Ledger schema errors:\n  - " + errors.join("\n  - "));
   process.exit(1);
 }
 

@@ -61,5 +61,8 @@ The Orchestrator / Project Manager automatically maps each ticket's `modelTier` 
 | `light-fast` *(Quick scouts / unit-test runners)* | `Model: "flash"` (or `"flash_lite"` for trivial file lookups) | Run verification commands & artifact gate directly |
 | `cross-model-review` *(Independent Review & Zero-Context Bar-Raiser)* | `Model: "pro"` in **strict clean / zero context** (never share builder conversation history; `bar-raiser` never reads `.cto-memory/`) | Run clean-context review pass reading only `git diff` + brief |
 
-### Subagent Spawn Prompt Template (Deterministic)
-> "You are `<role>`. Read `.cto-kit/agents/<role>.md` and `contracts/agent-runtime.md`. Load `.cto-memory/shared/*`, `.cto-memory/agents/<role>/memory.md`, and ticket `<T-XXX>` from `.cto-memory/reports/ledger.json`. Execute strictly within `Owned Files`, persist your memory and handoff on exit, and return your verification output."
+### Subagent Spawn Prompt Template (Deterministic — Always Use `Workspace: "inherit"`)
+> **Workspace Rule:** Spawn subagents with `Workspace: "inherit"` (never isolated `"branch"` clones) so git-excluded `.cto-kit/` and `.cto-memory/` remain accessible; enforce isolation via disjoint `ownedFiles`.
+> **Model Independence Note:** On platforms supporting multiple model families, select a different family for `reviewer`; on single-family platforms, run `reviewer` on `Model: "pro"` in a **strictly clean context** (never sharing builder history).
+>
+> *"You are `<role>`. Read `.cto-kit/agents/<role>.md` and `contracts/agent-runtime.md`. Load `.cto-memory/shared/*`, `.cto-memory/agents/<role>/memory.md`, and ticket `<T-XXX>` from `.cto-memory/reports/ledger.json`. Execute strictly within `ownedFiles`, persist your private memory, and return your `executionLog` and verified `artifacts` to the Orchestrator."*

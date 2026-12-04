@@ -1,7 +1,7 @@
 # cto-kit Onboarding & Orchestration Guide
 
 > **Orchestrator Instructions.**
-> This file is the single entry point for applying `cto-kit` to any target repository. If `.cto-kit/` is not yet mounted, run `<path-to-cto-kit>/install.sh` from the repo root (mounts `.cto-kit/`, registers `.agents/skills/*`, initializes `.cto-memory/` + `.cto-memory/reports/`, and hides them via `.git/info/exclude` without touching `.gitignore`). Keep `docs/` in git strictly lean (`docs/SPEC.md` and `docs/ARCHITECTURE.md` only); store local dashboards/ledgers in `.cto-memory/reports/`.
+> This file is the single entry point for applying `cto-kit` to any target repository. If `.cto-kit/` is not yet mounted, run `<path-to-cto-kit>/install.sh` from inside the repo (mounts `.cto-kit/`, registers skills, initializes `.cto-memory/reports/`, and excludes them via local `git info/exclude`). **Always create/switch to a feature branch (never work directly on `main`/`master`) and commit the `G-1` ATL baseline.** Never add local dashboards/ledgers into `docs/` (preserve pre-existing repo docs; add only concise `docs/SPEC.md` and `docs/ARCHITECTURE.md`).
 
 ---
 
@@ -40,7 +40,7 @@ All stages follow `contracts/governance-matrix.md` (atomic `1–2 pt` tickets pe
 
 Before running Stage 0, detect the target repository stack and **load** the universal engineering standards (`references/engineering/cto-framework.md`, `references/engineering/solid-oop-dry.md`, `references/security/privacy-compliance.md`, `recipes/atl/universal-solid-dry-checks.md`, `recipes/atl/security-and-ai-checks.md`, `recipes/atl/ci-hygiene-checklist.md`, `recipes/atl/code-quality-checks.md`), plus the matching stack guide and ATL recipe:
 - `package.json` + `tsconfig.json` / `vitest` → `references/stacks/typescript-node-react.md` + `recipes/atl/ts-vitest-boundaries.md`
-- `pyproject.toml` / `pytest.ini` → `references/stacks/python.md` + `recipes/atl/python-pytest-boundaries.md`
+- `pyproject.toml` / `pytest.ini` / `requirements.txt` / `setup.py` / `Pipfile` → `references/stacks/python.md` + `recipes/atl/python-pytest-boundaries.md`
 - `pubspec.yaml` → `references/stacks/dart-flutter.md` + `recipes/atl/dart-boundaries.md`
 
 Always respect the target repository's existing conventions (`CLAUDE.md`, `AGENTS.md`, `docs/conventions.md`, CI workflows). If a `cto-kit` guideline conflicts with a target repo rule, **the target repo wins** — log the conflict in `.cto-memory/reports/ledger.json`.
@@ -53,12 +53,12 @@ All 9 roles are defined in `agents/` (`orchestrator.md`, `product-manager.md`, `
 
 | Role | Profile | Model Class | Purpose |
 |---|---|---|---|
-| **Orchestrator** | `agents/orchestrator.md` | Top Reasoning (`Top Reasoning`) | Initial Triage, HITL #1–#2 gates, audit coordination |
-| **Product Manager** | `agents/product-manager.md` | Top Reasoning (`Top Reasoning`) | What & Why: `SPEC.md`, Epic scope, tech debt trade-offs (**HITL #3**) |
-| **Architect** | `agents/architect.md` | Top Reasoning (`Top Reasoning`) | POC ports + Target Production Architecture (`ARCHITECTURE.md`) |
-| **Project Manager** | `agents/project-manager.md` | Top Reasoning (`Top Reasoning`) | **Sprint Orchestrator:** atomic `1–2 pt` slicing, `modelTier`, parallel DAG (**HITL #4**), Sprint execution |
-| **Builders (Parallel)** | `agents/builder.md` | Fast Coding (`Fast Coding`) | Atomic `1–2 pt` TDD tickets strictly inside disjoint `Owned Files` |
-| **Verifier (QA & Live E2E)** | `agents/verifier.md` | `Flash` + Browser/Playwright | Unit/ATL verification + Live Browser E2E screenshots (live token or mock provider) |
+| **Orchestrator** | `agents/orchestrator.md` | Top Reasoning (`Pro`) | Initial Triage, execution mode, single-writer ledger |
+| **Product Manager** | `agents/product-manager.md` | Top Reasoning (`Pro`) | What & Why: `SPEC.md`, Epic scope, tech debt trade-offs |
+| **Architect** | `agents/architect.md` | Top Reasoning (`Pro`) | POC ports + Target Production Architecture (`ARCHITECTURE.md` + `contracts.md`) |
+| **Project Manager** | `agents/project-manager.md` | Top Reasoning (`Pro`) | **Sprint Orchestrator:** atomic `1–2 pt` slicing, `modelTier`, parallel DAG, Sync Checkpoints |
+| **Builders (Parallel)** | `agents/builder.md` | Fast Coding | Atomic `1–2 pt` TDD tickets strictly inside disjoint `ownedFiles` |
+| **Verifier (QA & Live E2E)** | `agents/verifier.md` | `Flash` (`G-3`) · `Pro` + Browser/CLI (`G-4`) | Unit/ATL verification + Live E2E (screenshots in `.cto-memory/reports/screenshots/` for Web UI) |
 | **Security & AI Red-Team** | `agents/security-tester.md` | **Top Reasoning (`Pro`)** | OWASP/CORS, PII scrubbing, Prompt Injection, infra-degraded vs Red-Flag checks |
 | **Independent Reviewer** | `agents/reviewer.md` | **Top Reasoning (`Pro`)** (Clean Context) | Unbiased `git diff` audit against `REVIEW_GATE.md` |
 | **Zero-Context Bar-Raiser** | `agents/bar-raiser.md` | **Top Reasoning (`Pro`)** (Zero Context) | External CTO Hiring-Committee evaluation (`G-5`, no `.cto-memory/` access) |
