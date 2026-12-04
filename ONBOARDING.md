@@ -9,13 +9,13 @@
 
 Choose the operating mode based on the user's prompt:
 - **Autonomous Timebox Mode (Default for 2-hour interviews / explicit end-to-end briefs):**
-  - Auto-initialize `.cto-memory/reports/ledger.json` if missing, run `G-1` audit + `G-2` Spec/Architecture, present **one consolidated approval checkpoint** (Spec + Architecture + Sprint Plan), and once approved execute `G-3 → G-4 → G-5` autonomously with deterministic `check-gate.mjs` checks.
+  - Orchestrator + PM run in the **same primary session** (no extra planning subagent overhead). Auto-initialize `.cto-memory/reports/ledger.json` (with explicit `projectProfile`: `track`, `hasWebUi`, `hasAiPipeline`, `atlPaths`), run `G-1` audit (and commit the ATL baseline on a feature branch), draft `G-2` Spec/Architecture/Sprint Plan using `(Recommended)` defaults where the brief is clear, present **one consolidated approval checkpoint**, then run `check-gate.mjs G-2` and execute `G-3` (parallel builders + batch Sync Checkpoint Verifier) → `G-4` → `G-5` autonomously.
 - **Strict Interactive Mode (When the user asks for step-by-step approval):**
   - Pause at explicit HITL gates: **#1** Ledger init, **#2** Post-Audit backlog, **#3** Spec & Epic lock, **#4** Sprint start.
 
 ### Task Complexity Triage
-- **Track A — Scoped Engineering Task** (single bugfix, refactor, or audit-only):
-  - Lightweight path: `G-1` (audit/repro) → `G-3` (atomic `1–2 pt` fix + behavioral test) → `G-4` (verify + clean commit). Skip `G-2` (`spec-intake` / `ai-pipeline-architect`) and `G-5` unless architectural boundaries change.
+- **Track A — Scoped Engineering Task** (single bugfix or refactor):
+  - Lightweight path: `G-1` (audit/repro) → `G-3` (atomic `1–2 pt` fix + behavioral test) → `G-4` (`review` + `retrospective` + clean commit, `--track A`). Skip `G-2` and `G-5` (`SKIPPED`).
 - **Track B — Feature / System Delivery** (new capability, multi-module or AI feature):
   - Full sequential pipeline: `G-1 → G-2 → G-3 → G-4 → G-5` (invoke `ai-pipeline-architect` at `G-2` only if the task involves LLM/AI components; otherwise use standard Clean Architecture / Ports & Adapters).
 

@@ -18,7 +18,7 @@ const DOMAIN_DIRS = ["domain", "core", "prompt", "guardrails"];
 const ORCHESTRATION_OR_INFRA =
   /\bfetch\s*\(|(?:from|require\s*\()\s*['"](?:temporalio|bullmq|langgraph|langchain|llamaindex|express|fastify|axios|openai|anthropic|@anthropic-ai|@google\/genai|@aws-sdk\/client-bedrock|@ai-sdk|@elevenlabs|deepgram|livekit)(?:\/|['"])/i;
 const SECRET_PATTERN = /(?:sk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{25,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
-const UNSAFE_LOG_PATTERN = /(?:console\.(?:log|info|warn|error|debug)|logger\.(?:info|warn|error|debug))\([^;\n)]*(?:(?:\$\{|,\s*|\(\s*)[A-Za-z0-9_.]*(?:token|secret|password|apiKey|transcript)\b)/i;
+const UNSAFE_LOG_PATTERN = /(?:console\.(?:log|info|warn|error|debug)|logger\.(?:info|warn|error|debug))\([^;\n)]*(?:(?:\$\{|,\s*|\(\s*|\{\s*|\+\s*)[A-Za-z0-9_.]*(?:token|secret|password|apiKey|transcript)\b)/i;
 
 function walk(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
@@ -88,7 +88,8 @@ from pathlib import Path
 
 CODE_ROOTS = [Path("src"), Path("server"), Path("scripts")]
 DOMAIN_DIRS = ("domain", "core", "prompt", "guardrails")
-SECRET_RE = re.compile(r"(?:sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{25,})")
+SECRET_RE = re.compile(r"(?:sk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{25,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)")
+UNSAFE_LOG_RE = re.compile(r"(?:print|logging\.(?:info|warning|error|debug)|logger\.(?:info|warning|error|debug))\([^;\n)]*(?:token|secret|password|api_key|transcript)", re.I)
 ORCH_OR_INFRA_RE = re.compile(
     r"\b(?:temporalio|celery|langgraph|langchain|llama_index|fastapi|httpx|requests|aiohttp|openai|anthropic|google\.genai|boto3|cohere|mistralai|groq|elevenlabs|deepgram|livekit)\b"
 )

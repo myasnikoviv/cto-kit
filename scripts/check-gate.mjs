@@ -106,27 +106,40 @@ function stripJsonc(raw) {
   return out.replace(/,\s*([}\]])/g, "$1");
 }
 
-function countAllowlistEntries(text) {
+function extractAllowlistEntries(text) {
   const stripped = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/"""[\s\S]*?"""/g, "");
   let inList = false;
   let depth = 0;
-  let count = 0;
+  const entries = new Set();
   for (const line of stripped.split("\n")) {
-    const clean = line.replace(/\/\/.*$/, "").replace(/#.*$/, "");
-    if (/(?:const|let|var)\s+(?:LEGACY_[A-Z_]*ALLOWLIST|legacy[A-Za-z_]*Allowlist)\b|^(?:LEGACY_[A-Z_]*ALLOWLIST)\b/.test(clean.trim())) {
+    const trimmed = line.trim();
+    if (/^(?:export\s+)?(?:const|let|var|final)\s+(?:LEGACY_[A-Z_]*ALLOWLIST|legacy[A-Za-z_]*Allowlist)\b|^(?:LEGACY_[A-Z_]*ALLOWLIST)\b/.test(trimmed)) {
       inList = true;
       depth = 0;
     }
     if (!inList) continue;
-    for (const ch of clean) {
+    // Count brackets outside quoted strings
+    let inQ = null;
+    let esc = false;
+    let curLit = "";
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inQ) {
+        if (esc) { curLit += ch; esc = false; continue; }
+        if (ch === "\\") { esc = true; continue; }
+        if (ch === inQ) { if (curLit) entries.add(curLit); curLit = ""; inQ = null; continue; }
+        curLit += ch;
+        continue;
+      }
+      if (ch === "/" && line[i + 1] === "/") break;
+      if (ch === "#") break;
+      if (ch === '"' || ch === "'" || ch === "`") { inQ = ch; curLit = ""; continue; }
       if (ch === "(" || ch === "[" || ch === "{") depth++;
       else if (ch === ")" || ch === "]" || ch === "}") depth--;
     }
-    const literals = clean.match(/["'`][^"'`]+["'`]/g);
-    if (literals) count += literals.length;
-    if (depth <= 0 && /[)\]}]\s*;?\s*$/.test(clean)) inList = false;
+    if (depth <= 0 && /[)\]}]\s*;?\s*$/.test(trimmed)) inList = false;
   }
-  return count;
+  return entries;
 }
 
 function checkCleanGitAndDocs() {
@@ -145,16 +158,18 @@ const repoFiles = walkFiles(repoRoot, 7);
 
 // Canonical ledger (.cto-memory/reports/ledger.json)
 const ledgerRel = ".cto-memory/reports/ledger.json";
-const ledgerExists = exists(ledgerRel);
-check("Canonical ledger exists", ledgerExists, ledgerExists ? ledgerRel : `Missing ${ledgerRel}`);
+if (!exists(ledgerRel)) {
+  console.error(`\n=== CTO-KIT GOVERNANCE GATE: ${gateId} (BLOCKED) ===\n  [FAIL] Canonical ledger exists — Missing ${ledgerRel}\n`);
+  process.exit(1);
+}
 
 let ledger = null;
-if (ledgerExists) {
-  try {
-    ledger = JSON.parse(readText(ledgerRel));
-  } catch (err) {
-    check("Ledger valid JSON", false, String(err));
-  }
+try {
+  ledger = JSON.parse(readText(ledgerRel));
+  check("Canonical ledger valid JSON", true, ledgerRel);
+} catch (err) {
+  console.error(`\n=== CTO-KIT GOVERNANCE GATE: ${gateId} (BLOCKED) ===\n  [FAIL] Ledger valid JSON — ${String(err)}\n`);
+  process.exit(1);
 }
 
 const profile = ledger?.projectProfile || {};
@@ -163,10 +178,13 @@ const track = trackOverride || String(profile.track || "B").toUpperCase();
 const findAtlFiles = () => {
   const matched = new Set(
     repoFiles.filter((f) =>
-      /(?:^|\/)(?:test_)?(?:architecture|boundaries|security_ai_atl)(?:_test|Test)?\.(?:unit\.)?(?:test|spec)?\.?(?:ts|tsx|js|mjs|cjs|mts|py|dart|go|rs|rb|java|kt)$/i.test(f),
+      /(?:^|\/)(?:test_)?(?:architecture|arch|boundaries|layers|security_ai_atl)(?:_test|Test)?\.(?:unit\.)?(?:test|spec)?\.?(?:ts|tsx|js|jsx|mjs|cjs|mts|py|dart|go|rs|rb|java|kt)$/i.test(f),
     ),
   );
-  if (profile.atlPath && exists(profile.atlPath)) matched.add(profile.atlPath);
+  const configured = Array.isArray(profile.atlPaths) ? profile.atlPaths : (profile.atlPath ? [profile.atlPath] : []);
+  for (const p of configured) {
+    if (p && exists(p)) matched.add(p);
+  }
   return [...matched];
 };
 
@@ -174,21 +192,21 @@ const isFlutterMobile = exists("pubspec.yaml") && profile.hasWebUi !== true;
 const hasWebUi = typeof profile.hasWebUi === "boolean"
   ? profile.hasWebUi
   : !isFlutterMobile && (
-    exists("index.html") || exists("public/index.html") || exists("angular.json") ||
-    repoFiles.some((f) => /^(?:vite|next|nuxt|svelte|astro|remix|webpack)\.config\./i.test(f))
+    repoFiles.some((f) => /(?:^|\/)(?:vite|next|nuxt|svelte|astro|remix|webpack)\.config\./i.test(f)) ||
+    repoFiles.some((f) => /(?:^|\/)(?:index\.html|angular\.json)$/i.test(f) && !f.startsWith("docs/") && !f.startsWith("examples/"))
   );
 
-const specNoOutOfScope = readText("docs/SPEC.md").split(/##\s*\d*\.?\s*Out of Scope/i)[0] || "";
+const specNoOutOfScope = readText("docs/SPEC.md").split(/^#{2,3}\s*\d*\.?\s*Out of Scope/im)[0] || "";
 const hasAiPipeline = typeof profile.hasAiPipeline === "boolean"
   ? profile.hasAiPipeline
-  : /\b(?:llm|system prompt|prompt injection|guardrail|ai agent|embedding|rag|model router)\b/i.test(specNoOutOfScope);
+  : /\b(?:llm|openai|anthropic|claude|gemini|system prompt|prompt injection|guardrail|ai agent|embedding|rag|model router)\b/i.test(specNoOutOfScope);
 
 const tickets = Array.isArray(ledger?.tickets) ? ledger.tickets : [];
 const gatesArr = Array.isArray(ledger?.gates) ? ledger.gates : [];
 const gateIndex = VALID_GATES.indexOf(gateId);
 
 // Strict sequential gate progression: SKIPPED allowed ONLY for Track A on G-2 / G-5
-if (ledger && gateIndex > 0) {
+if (gateIndex > 0) {
   const prevGates = VALID_GATES.slice(0, gateIndex);
   const missingPrev = prevGates.filter((gid) => {
     const canSkip = track === "A" && (gid === "G-2" || gid === "G-5");
@@ -207,56 +225,55 @@ const gateTickets = tickets.filter(
   (t) => t.gateId === gateId && t.status !== "BACKLOG" && t.type !== "epic" && !(t.type === "story" && parentIds.has(t.id)),
 );
 
-if (ledger) {
-  check(
-    `${gateId} has atomic tickets in ledger`,
-    gateTickets.length > 0,
-    gateTickets.length > 0 ? `${gateTickets.length} ticket(s) assigned to ${gateId}` : `No executable tickets with gateId="${gateId}"`,
-  );
+check(
+  `${gateId} has atomic tickets in ledger`,
+  gateTickets.length > 0,
+  gateTickets.length > 0 ? `${gateTickets.length} ticket(s) assigned to ${gateId}` : `No executable tickets with gateId="${gateId}"`,
+);
 
-  const notDone = gateTickets.filter((t) => t.status !== "DONE").map((t) => `${t.id}(${t.status})`);
-  check(`All ${gateId} tickets DONE`, notDone.length === 0, notDone.length ? `Pending: ${notDone.join(", ")}` : "All DONE");
+const notDone = gateTickets.filter((t) => t.status !== "DONE").map((t) => `${t.id}(${t.status})`);
+check(`All ${gateId} tickets DONE`, notDone.length === 0, notDone.length ? `Pending: ${notDone.join(", ")}` : "All DONE");
 
-  const badPoints = gateTickets
-    .filter((t) => typeof t.points !== "number" || !Number.isFinite(t.points) || t.points < 1 || t.points > 2)
-    .map((t) => `${t.id}(${t.points})`);
-  check(`All ${gateId} tickets atomic (1–2 pts)`, badPoints.length === 0, badPoints.length ? `Invalid/oversized: ${badPoints.join(", ")}` : "All 1–2 pts");
+const badPoints = gateTickets
+  .filter((t) => typeof t.points !== "number" || !Number.isFinite(t.points) || t.points < 1 || t.points > 2)
+  .map((t) => `${t.id}(${t.points})`);
+check(`All ${gateId} tickets atomic (1–2 pts)`, badPoints.length === 0, badPoints.length ? `Invalid/oversized: ${badPoints.join(", ")}` : "All 1–2 pts");
 
-  const missingHandoffs = gateTickets.filter((t) => !Array.isArray(t.handoffs) || t.handoffs.length === 0).map((t) => t.id);
-  check(`All ${gateId} tickets have handoffs[]`, missingHandoffs.length === 0, missingHandoffs.length ? `Missing: ${missingHandoffs.join(", ")}` : "Complete");
+const missingHandoffs = gateTickets.filter((t) => !Array.isArray(t.handoffs) || t.handoffs.length === 0).map((t) => t.id);
+check(`All ${gateId} tickets have handoffs[]`, missingHandoffs.length === 0, missingHandoffs.length ? `Missing: ${missingHandoffs.join(", ")}` : "Complete");
 
-  const missingExecLog = gateTickets
-    .filter((t) => !t.executionLog || typeof t.executionLog.durationMin !== "number" || !Number.isFinite(t.executionLog.durationMin) || t.executionLog.durationMin <= 0)
-    .map((t) => t.id);
-  check(`All ${gateId} tickets have valid executionLog`, missingExecLog.length === 0, missingExecLog.length ? `Missing/invalid durationMin: ${missingExecLog.join(", ")}` : "Complete");
+const missingExecLog = gateTickets
+  .filter((t) => !t.executionLog || typeof t.executionLog.durationMin !== "number" || !Number.isFinite(t.executionLog.durationMin) || t.executionLog.durationMin <= 0)
+  .map((t) => t.id);
+check(`All ${gateId} tickets have valid executionLog`, missingExecLog.length === 0, missingExecLog.length ? `Missing/invalid durationMin: ${missingExecLog.join(", ")}` : "Complete");
 
-  const missingArtifacts = [];
-  for (const t of gateTickets) {
-    const expected = Array.isArray(t.expectedArtifacts) ? t.expectedArtifacts : [];
-    const produced = new Set((Array.isArray(t.artifacts) ? t.artifacts : []).map((a) => (typeof a === "string" ? a : a?.path)));
-    if (expected.length === 0) {
-      missingArtifacts.push(`${t.id}:(empty expectedArtifacts)`);
-      continue;
-    }
-    for (const art of expected) {
-      const p = typeof art === "string" ? art : art?.path;
-      if (!p) continue;
-      if (!produced.has(p)) missingArtifacts.push(`${t.id}:not-in-artifacts(${p})`);
-      if (!fs.existsSync(path.isAbsolute(p) ? p : path.join(repoRoot, p))) {
-        missingArtifacts.push(`${t.id}:missing-on-disk(${p})`);
-      }
+const missingArtifacts = [];
+for (const t of gateTickets) {
+  const expected = Array.isArray(t.expectedArtifacts) ? t.expectedArtifacts : [];
+  const produced = new Set((Array.isArray(t.artifacts) ? t.artifacts : []).map((a) => (typeof a === "string" ? a : a?.path)));
+  if (expected.length === 0) {
+    missingArtifacts.push(`${t.id}:(empty expectedArtifacts)`);
+    continue;
+  }
+  for (const art of expected) {
+    const p = typeof art === "string" ? art : art?.path;
+    if (!p) continue;
+    if (!produced.has(p)) missingArtifacts.push(`${t.id}:not-in-artifacts(${p})`);
+    const full = path.isAbsolute(p) ? p : path.join(repoRoot, p);
+    if (!fs.existsSync(full) || !fs.statSync(full).isFile() || fs.statSync(full).size === 0) {
+      missingArtifacts.push(`${t.id}:missing-or-empty(${p})`);
     }
   }
-  check(`All ${gateId} expectedArtifacts verified & recorded`, missingArtifacts.length === 0, missingArtifacts.length ? missingArtifacts.join(", ") : "All verified on disk");
-
-  const expectedDataJs = `window.__LEDGER_DATA__ = ${JSON.stringify(ledger)};`;
-  const actualDataJs = readText(".cto-memory/reports/ledger-data.js").trim();
-  check(
-    "Companion ledger-data.js exact sync (run sync-ledger.mjs)",
-    actualDataJs === expectedDataJs,
-    actualDataJs === expectedDataJs ? "Exact match" : "Stale/missing — run: node .cto-kit/scripts/sync-ledger.mjs",
-  );
 }
+check(`All ${gateId} expectedArtifacts non-empty & recorded`, missingArtifacts.length === 0, missingArtifacts.length ? missingArtifacts.join(", ") : "All verified on disk");
+
+const expectedDataJs = `window.__LEDGER_DATA__ = ${JSON.stringify(ledger)};`;
+const actualDataJs = readText(".cto-memory/reports/ledger-data.js").trim();
+check(
+  "Companion ledger-data.js exact sync (run sync-ledger.mjs)",
+  actualDataJs === expectedDataJs,
+  actualDataJs === expectedDataJs ? "Exact match" : "Stale/missing — run: node .cto-kit/scripts/sync-ledger.mjs",
+);
 
 // Stage-specific deterministic governance checks
 if (gateId === "G-1") {
@@ -287,16 +304,18 @@ if (gateId === "G-2") {
 
 if (gateId === "G-3") {
   const baseBranch = detectBaseBranch();
+  const baseShort = baseBranch ? baseBranch.replace(/^origin\//, "") : null;
   const curBranch = runGit(["rev-parse", "--abbrev-ref", "HEAD"]);
   check(
     "Working on a feature branch (not base branch)",
-    curBranch.ok && curBranch.out !== baseBranch && curBranch.out !== "main" && curBranch.out !== "master",
+    curBranch.ok && curBranch.out !== baseBranch && curBranch.out !== baseShort && curBranch.out !== "main" && curBranch.out !== "master",
     curBranch.ok ? `branch=${curBranch.out}` : "detached/unknown",
   );
 
   const atlFiles = findAtlFiles();
   if (baseBranch && atlFiles.length > 0) {
     let addedEntries = 0;
+    let uncheckedNewAtl = [];
     for (const f of atlFiles) {
       let baselineContent = null;
       const baseBlob = runGit(["show", `${baseBranch}:${f}`]);
@@ -310,34 +329,66 @@ if (gateId === "G-3") {
           if (firstBlob.ok) baselineContent = firstBlob.out;
         }
       }
-      if (baselineContent !== null) {
-        const before = countAllowlistEntries(baselineContent);
-        const after = countAllowlistEntries(readText(f));
-        if (after > before) addedEntries += after - before;
+      if (baselineContent === null) {
+        uncheckedNewAtl.push(f);
+      } else {
+        const beforeSet = extractAllowlistEntries(baselineContent);
+        const afterSet = extractAllowlistEntries(readText(f));
+        for (const item of afterSet) {
+          if (!beforeSet.has(item)) addedEntries++;
+        }
       }
     }
-    check("Anti-Cheat: no new entries added to LEGACY_*_ALLOWLIST", addedEntries === 0, `${addedEntries} added allowlist entry(ies)`);
+    check(
+      "Anti-Cheat: G-1 ATL baseline committed & zero new LEGACY_*_ALLOWLIST entries",
+      uncheckedNewAtl.length === 0 && addedEntries === 0,
+      uncheckedNewAtl.length ? `Commit G-1 ATL baseline first: ${uncheckedNewAtl.join(", ")}` : `${addedEntries} newly added allowlist entry(ies)`,
+    );
   }
 
-  // TypeScript root check (skip when using extends/references; respect sub-package tsconfig.json files)
+  // TypeScript root check (supports wildcard **, references, extends, and sub-package tsconfig.json)
   if (exists("tsconfig.json")) {
     try {
-      const tsJson = JSON.parse(stripJsonc(readText("tsconfig.json")));
-      if (!tsJson.references && !tsJson.extends && Array.isArray(tsJson.include)) {
-        const incPrefixes = tsJson.include.map((p) => p.replace(/^\.\//, "").replace(/\/\*.*$/, "").replace(/\/$/, ""));
-        const subTsConfigs = repoFiles
-          .filter((f) => f !== "tsconfig.json" && f.endsWith("/tsconfig.json"))
-          .map((f) => f.slice(0, -"/tsconfig.json".length));
-        const uncovered = new Set();
-        for (const f of repoFiles) {
-          if (!/\.(?:ts|tsx)$/.test(f) || !f.includes("/")) continue;
-          const top = f.split("/")[0];
-          if (NON_APP_TS_ROOTS.has(top)) continue;
-          if (subTsConfigs.some((sub) => f.startsWith(`${sub}/`))) continue;
-          const covered = incPrefixes.some((p) => f === p || f.startsWith(`${p}/`));
-          if (!covered) uncovered.add(top);
+      const collectIncludes = (cfgRel) => {
+        const parsed = JSON.parse(stripJsonc(readText(cfgRel)));
+        const out = [];
+        if (Array.isArray(parsed.include)) out.push(...parsed.include);
+        if (Array.isArray(parsed.references)) {
+          for (const ref of parsed.references) {
+            const p = ref?.path;
+            if (!p) continue;
+            const target = p.endsWith(".json") ? p : `${p.replace(/\/$/, "")}/tsconfig.json`;
+            if (exists(target)) {
+              try {
+                const sub = JSON.parse(stripJsonc(readText(target)));
+                if (Array.isArray(sub.include)) out.push(...sub.include);
+              } catch {}
+            }
+          }
         }
-        check("tsconfig.json covers all app TS roots", uncovered.size === 0, uncovered.size ? `Uncovered: ${[...uncovered].join(", ")}` : "Covered");
+        return { parsed, includes: out };
+      };
+      const { parsed, includes } = collectIncludes("tsconfig.json");
+      if (!parsed.extends && includes.length > 0) {
+        const coversAll = includes.some((p) => {
+          const clean = p.replace(/^\.\//, "");
+          return clean === "." || clean === "*" || clean.startsWith("**");
+        });
+        if (!coversAll) {
+          const incPrefixes = includes.map((p) => p.replace(/^\.\//, "").replace(/\/\*.*$/, "").replace(/\/$/, ""));
+          const subTsConfigs = repoFiles
+            .filter((f) => f !== "tsconfig.json" && f.endsWith("/tsconfig.json"))
+            .map((f) => f.slice(0, -"/tsconfig.json".length));
+          const uncovered = new Set();
+          for (const f of repoFiles) {
+            if (!/\.(?:ts|tsx)$/.test(f) || !f.includes("/")) continue;
+            const top = f.split("/")[0];
+            if (NON_APP_TS_ROOTS.has(top)) continue;
+            if (subTsConfigs.some((sub) => f.startsWith(`${sub}/`))) continue;
+            if (!incPrefixes.some((p) => f === p || f.startsWith(`${p}/`))) uncovered.add(top);
+          }
+          check("tsconfig.json covers all app TS roots", uncovered.size === 0, uncovered.size ? `Uncovered: ${[...uncovered].join(", ")}` : "Covered");
+        }
       }
     } catch {
       // ignore exotic tsconfig syntax
@@ -393,7 +444,7 @@ if (gateId === "G-4") {
   const revClean = Boolean(revTicket) &&
     typeof revTicket.blockers === "number" && revTicket.blockers === 0 &&
     typeof revTicket.majors === "number" && revTicket.majors === 0;
-  check("Cross-Model Independent Review DONE (explicit 0 Blocker/Major)", revClean,
+  check("Independent Review DONE (explicit 0 Blocker/Major)", revClean,
     revTicket ? `${revTicket.id} (B:${revTicket.blockers}, M:${revTicket.majors})` : "Missing type=\"review\" ticket");
 
   const retroTicket = gateTickets.filter((t) => t.type === "retrospective").slice(-1)[0];
