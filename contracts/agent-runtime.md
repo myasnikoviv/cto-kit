@@ -45,12 +45,12 @@ Every agent — whether freshly spawned as a clean-context subagent or invoked s
 
 The Orchestrator / Project Manager automatically maps each ticket's `modelTier` to the host platform without asking the user to pick models:
 
-| Ticket `modelTier` | Native Subagent Platform (Antigravity / Claude Code) | Single-Session Platform (OpenAI / Codex CLI) |
+| Ticket `modelTier` | Native Subagent Platform (Antigravity `invoke_subagent` / Claude Code) | Single-Session Platform (OpenAI / Codex CLI) |
 |---|---|---|
-| `top-reasoning` | Spawn subagent with `pro` / reasoning model | Run in primary reasoning session with role-switch header |
-| `fast-coding` | Spawn parallel subagents (`builder-<stream>`) with `flash` / fast coding model on disjoint `Owned Files` | Execute atomic `1–2 pt` tickets sequentially in strict role-isolated turns |
-| `light-fast` | Spawn `verifier` subagent with `flash_lite` / `flash` | Run verification commands & artifact gate directly |
-| `cross-model-review` | Spawn `reviewer` subagent on a **different** model family in clean context | Run clean-context review pass reading only `git diff` + `REVIEW_GATE.md` |
+| `top-reasoning` | `Model: "pro"` (or `"inherit"` if parent is already Neon/Pro) | Run in primary reasoning session with role-switch header |
+| `fast-coding` | `Model: "inherit"` when parent is Hydrogen/fast-coding, otherwise `"flash"` (parallel `builder-<stream>` on disjoint `Owned Files`) | Execute atomic `1–2 pt` tickets sequentially in strict role-isolated turns |
+| `light-fast` | `Model: "flash"` or `"flash_lite"` (`verifier` / scout) | Run verification commands & artifact gate directly |
+| `cross-model-review` | `Model: "pro"` in clean context (different model tier/family from `fast-coding` Builders) | Run clean-context review pass reading only `git diff` + `REVIEW_GATE.md` |
 
 ### Subagent Spawn Prompt Template (Deterministic)
 > "You are `<role>`. Read `/Users/myasnikoviv/development/cto-kit/agents/<role>.md` and `contracts/agent-runtime.md`. Load `.cto-memory/shared/*`, `.cto-memory/agents/<role>/memory.md`, and ticket `<T-XXX>` from `docs/ledger.json`. Execute strictly within `Owned Files`, persist your memory and handoff on exit, and return your verification output."
