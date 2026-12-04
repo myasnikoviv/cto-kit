@@ -18,7 +18,7 @@ Every executable ticket (`1–2 pts`) moves through four explicit roles (each tr
    - Runs every `verificationCommand` (unit/integration tests, ATL tests, strict type-check, build, linter) and confirms every path in `expectedArtifacts` exists on disk and is recorded in `artifacts`.
    - At the **Batch Sync Checkpoint / `G-4`**, confirms **Revert-Failure** on core behavioral tests and runs Live E2E (browser screenshots for Web UI, or live HTTP/CLI integration for non-UI).
 4. **Independent Reviewer (`G-4` / Batch Checkpoint — Clean Context on `Pro`):**
-   - Runs **once per parallel batch or at `G-4`** (not per `1 pt` ticket, avoiding 2-hour timebox overhead) against `templates/REVIEW_GATE.md`.
+   - Runs **once per parallel batch or at `G-4`** (not per `1 pt` ticket, avoiding excessive review overhead) against `templates/REVIEW_GATE.md`.
    - `0 Blocker/Major` → Orchestrator marks `review` ticket `DONE` in `G-4`.
    - `Blocker/Major` found → spawns `type: "self-healing"` child ticket(s) (`parentId`) and routes back to Builder (`status: "IN_PROGRESS"`) via the **Self-Healing Loop**.
 

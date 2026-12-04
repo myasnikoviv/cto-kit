@@ -12,13 +12,18 @@ const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
 const IGNORE_DIRS = new Set([
   "node_modules", ".git", "dist", "build", "out", "target", "vendor",
   "venv", ".venv", "__pycache__", ".next", ".nuxt", ".dart_tool",
-  "coverage", ".cto-kit", ".cto-memory", ".storybook",
+  "coverage", "htmlcov", "playwright-report", "test-results",
+  ".cto-kit", ".cto-memory", ".storybook",
   ".svelte-kit", ".wrangler", ".vercel", ".expo", ".turbo", ".output",
 ]);
 const NON_APP_TS_ROOTS = new Set([
   "e2e", "scripts", "tools", "tests", "test", "__tests__", "mocks",
   "playwright", "cypress", "examples", "prisma", "supabase", "docs",
   "migrations", "drizzle", "infra", "fixtures",
+]);
+const CTO_KIT_INTERNAL_FILES = new Set([
+  "cto-summary.html", "cto-summary-data.js", "cto-summary-data.ru.js",
+  "ledger.json", "ledger-data.js", "ledger-viewer.html",
 ]);
 
 function detectRepoRoot(cwd) {
@@ -74,7 +79,7 @@ function detectBaseBranch() {
   return null;
 }
 
-function walkFiles(dir, maxDepth = 7, depth = 0, out = []) {
+function walkFiles(dir, maxDepth = 10, depth = 0, out = []) {
   if (depth > maxDepth || !fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (IGNORE_DIRS.has(entry.name)) continue;
@@ -112,31 +117,49 @@ function extractAllowlistEntries(text) {
   let depth = 0;
   const entries = new Set();
   for (const line of text.split("\n")) {
-    const trimmed = line.trim();
+    let inQ = null;
+    let esc = false;
+    let codeOnly = "";
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inQ) {
+        codeOnly += ch;
+        if (esc) { esc = false; continue; }
+        if (ch === "\\") { esc = true; continue; }
+        if (ch === inQ) inQ = null;
+        continue;
+      }
+      if (ch === "/" && line[i + 1] === "/") break;
+      if (ch === "#") break;
+      if (ch === '"' || ch === "'" || ch === "`") inQ = ch;
+      codeOnly += ch;
+    }
+    const trimmed = codeOnly.trim();
     if (/^(?:export\s+)?(?:const|let|var|final)\s+(?:LEGACY_[A-Z_]*ALLOWLIST|legacy[A-Za-z_]*Allowlist)\b|^(?:LEGACY_[A-Z_]*ALLOWLIST)\b/.test(trimmed)) {
       inList = true;
       depth = 0;
     }
     if (!inList) continue;
-    let inQ = null;
-    let esc = false;
-    let curLit = "";
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (inQ) {
-        if (esc) { curLit += ch; esc = false; continue; }
-        if (ch === "\\") { esc = true; continue; }
-        if (ch === inQ) { if (curLit) entries.add(curLit); curLit = ""; inQ = null; continue; }
-        curLit += ch;
+    let q = null;
+    let e = false;
+    let lit = "";
+    let sawBracket = false;
+    for (let i = 0; i < trimmed.length; i++) {
+      const ch = trimmed[i];
+      if (q) {
+        if (e) { lit += ch; e = false; continue; }
+        if (ch === "\\") { e = true; continue; }
+        if (ch === q) { if (lit) entries.add(lit); lit = ""; q = null; continue; }
+        lit += ch;
         continue;
       }
-      if (ch === "/" && line[i + 1] === "/") break;
-      if (ch === "#") break;
-      if (ch === '"' || ch === "'" || ch === "`") { inQ = ch; curLit = ""; continue; }
-      if (ch === "(" || ch === "[" || ch === "{") depth++;
-      else if (ch === ")" || ch === "]" || ch === "}") depth--;
+      if (ch === '"' || ch === "'" || ch === "`") { q = ch; lit = ""; continue; }
+      if (ch === "(" || ch === "[" || ch === "{") { depth++; sawBracket = true; }
+      else if (ch === ")" || ch === "]" || ch === "}") { depth--; sawBracket = true; }
     }
-    if (depth <= 0 && /[)\]}]\s*;?\s*$/.test(trimmed)) inList = false;
+    if (depth <= 0 && (/[)\]}]\s*;?\s*$/.test(trimmed) || (!sawBracket && /;\s*$/.test(trimmed)))) {
+      inList = false;
+    }
   }
   return entries;
 }
@@ -157,14 +180,21 @@ function checkCleanGitAndDocs() {
   check("Git working tree clean", st.ok && st.out.length === 0, !st.ok ? `git error: ${st.out}` : st.out.length ? "Uncommitted changes present" : "Clean");
 
   const docsDir = path.join(repoRoot, "docs");
-  const bannedDocs = fs.existsSync(docsDir)
-    ? fs.readdirSync(docsDir).filter((f) => /^(?:cto-summary|ledger|tickets|context-map)/i.test(f))
+  const leakedInternal = fs.existsSync(docsDir)
+    ? fs.readdirSync(docsDir).filter((f) => CTO_KIT_INTERNAL_FILES.has(f.toLowerCase()))
     : [];
-  check("docs/ clean (no local dashboards/ledgers)", bannedDocs.length === 0,
-    bannedDocs.length ? `Move to .cto-memory/reports/: ${bannedDocs.join(", ")}` : "Clean docs/");
+  check("docs/ free of cto-kit internal dashboards/ledgers", leakedInternal.length === 0,
+    leakedInternal.length ? `Move to .cto-memory/reports/: ${leakedInternal.join(", ")}` : "Clean docs/");
 }
 
-const repoFiles = walkFiles(repoRoot, 7);
+function checkFeatureBranch(baseBranch) {
+  const baseShort = baseBranch ? baseBranch.replace(/^origin\//, "") : null;
+  const curBranch = runGit(["rev-parse", "--abbrev-ref", "HEAD"]);
+  const valid = curBranch.ok && curBranch.out !== "HEAD" && curBranch.out !== baseBranch && curBranch.out !== baseShort && curBranch.out !== "main" && curBranch.out !== "master";
+  check("Working on a feature branch (not base or detached HEAD)", valid, curBranch.ok ? `branch=${curBranch.out}` : "unknown");
+}
+
+const repoFiles = walkFiles(repoRoot, 10);
 
 // Canonical ledger (.cto-memory/reports/ledger.json)
 const ledgerRel = ".cto-memory/reports/ledger.json";
@@ -185,17 +215,20 @@ try {
 const profile = ledger?.projectProfile || {};
 const track = trackOverride || String(profile.track || "B").toUpperCase();
 
-// Track A gracefully skips G-2 and G-5
 if (track === "A" && (gateId === "G-2" || gateId === "G-5")) {
   console.log(`\n=== CTO-KIT GOVERNANCE GATE: ${gateId} [Track A] (SKIPPED) ===\n  [PASS] ${gateId} is intentionally skipped on Track A.\n`);
   process.exit(0);
 }
 
 const findAtlFiles = () => {
+  // Require an explicit test marker (test_, _test, .test., .spec., Test.) so production files like src/arch.ts are never matched
   const matched = new Set(
-    repoFiles.filter((f) =>
-      /(?:^|\/)(?:test_)?(?:architecture|arch|atl|boundaries|layers|solid_dry|security_ai_atl)(?:_test|Test)?\.(?:unit\.)?(?:test|spec)?\.?(?:ts|tsx|js|jsx|mjs|cjs|mts|py|dart|go|rs|rb|java|kt)$/i.test(f),
-    ),
+    repoFiles.filter((f) => {
+      const base = path.basename(f);
+      const isTestFile = /^test_|_test\.|\.(?:unit\.)?(?:test|spec)\.|Test\.(?:java|kt|cs|go)$/i.test(base);
+      const isAtlTopic = /(?:architecture|arch|atl|boundaries|layers|solid_dry|security_ai)/i.test(base);
+      return isTestFile && isAtlTopic;
+    }),
   );
   const configured = Array.isArray(profile.atlPaths) ? profile.atlPaths : (profile.atlPath ? [profile.atlPath] : []);
   for (const p of configured) {
@@ -221,7 +254,6 @@ const tickets = Array.isArray(ledger?.tickets) ? ledger.tickets : [];
 const gatesArr = Array.isArray(ledger?.gates) ? ledger.gates : [];
 const gateIndex = VALID_GATES.indexOf(gateId);
 
-// Strict sequential gate progression: SKIPPED allowed ONLY for Track A on G-2 / G-5
 if (gateIndex > 0) {
   const prevGates = VALID_GATES.slice(0, gateIndex);
   const missingPrev = prevGates.filter((gid) => {
@@ -290,19 +322,14 @@ check(
 
 // Stage-specific deterministic governance checks
 if (gateId === "G-1") {
-  const baseBranch = detectBaseBranch();
-  const baseShort = baseBranch ? baseBranch.replace(/^origin\//, "") : null;
-  const curBranch = runGit(["rev-parse", "--abbrev-ref", "HEAD"]);
-  check(
-    "Working on a feature branch (not base branch)",
-    curBranch.ok && curBranch.out !== baseBranch && curBranch.out !== baseShort && curBranch.out !== "main" && curBranch.out !== "master",
-    curBranch.ok ? `branch=${curBranch.out}` : "detached/unknown",
-  );
-  const atlFiles = findAtlFiles();
-  check("ATL fitness test exists", atlFiles.length > 0, atlFiles.length ? atlFiles.join(", ") : "Missing architecture/boundaries fitness test");
-  if (atlFiles.length > 0) {
-    const uncommitted = atlFiles.filter((f) => !runGit(["ls-files", "--error-unmatch", f]).ok);
-    check("G-1 ATL baseline committed to git", uncommitted.length === 0, uncommitted.length ? `Commit ATL baseline: ${uncommitted.join(", ")}` : "Tracked in git");
+  checkFeatureBranch(detectBaseBranch());
+  if (track === "B") {
+    const atlFiles = findAtlFiles();
+    check("ATL fitness test exists", atlFiles.length > 0, atlFiles.length ? atlFiles.join(", ") : "Missing architecture/boundaries test file");
+    if (atlFiles.length > 0) {
+      const uncommitted = atlFiles.filter((f) => !runGit(["ls-files", "--error-unmatch", f]).ok);
+      check("G-1 ATL baseline committed to git", uncommitted.length === 0, uncommitted.length ? `Commit ATL baseline: ${uncommitted.join(", ")}` : "Tracked in git");
+    }
   }
   check("Shared project-context.md exists", exists(".cto-memory/shared/project-context.md"), ".cto-memory/shared/project-context.md");
 }
@@ -329,13 +356,7 @@ if (gateId === "G-2") {
 
 if (gateId === "G-3") {
   const baseBranch = detectBaseBranch();
-  const baseShort = baseBranch ? baseBranch.replace(/^origin\//, "") : null;
-  const curBranch = runGit(["rev-parse", "--abbrev-ref", "HEAD"]);
-  check(
-    "Working on a feature branch (not base branch)",
-    curBranch.ok && curBranch.out !== baseBranch && curBranch.out !== baseShort && curBranch.out !== "main" && curBranch.out !== "master",
-    curBranch.ok ? `branch=${curBranch.out}` : "detached/unknown",
-  );
+  checkFeatureBranch(baseBranch);
 
   const atlFiles = findAtlFiles();
   if (baseBranch && atlFiles.length > 0) {
@@ -371,27 +392,24 @@ if (gateId === "G-3") {
     );
   }
 
-  // TypeScript root check (supports wildcard **, references, extends, and root tsconfig.*.json)
+  // Root tsconfig.json + its explicit references only (never mix unrelated tsconfig.build/vitest files)
   if (exists("tsconfig.json")) {
     try {
+      const rootCfg = JSON.parse(stripJsonc(readText("tsconfig.json")));
       const includes = [];
-      const rootTsConfigs = repoFiles.filter((f) => /^tsconfig(?:\.[^/]+)?\.json$/i.test(f));
-      for (const cfg of rootTsConfigs) {
-        try {
-          const parsed = JSON.parse(stripJsonc(readText(cfg)));
-          if (Array.isArray(parsed.include)) includes.push(...parsed.include);
-          if (Array.isArray(parsed.references)) {
-            for (const ref of parsed.references) {
-              const p = ref?.path;
-              if (!p) continue;
-              const target = p.endsWith(".json") ? p : `${p.replace(/\/$/, "")}/tsconfig.json`;
-              if (exists(target)) {
-                const sub = JSON.parse(stripJsonc(readText(target)));
-                if (Array.isArray(sub.include)) includes.push(...sub.include);
-              }
-            }
+      if (Array.isArray(rootCfg.include)) includes.push(...rootCfg.include);
+      if (Array.isArray(rootCfg.references)) {
+        for (const ref of rootCfg.references) {
+          const p = ref?.path;
+          if (!p) continue;
+          const target = p.endsWith(".json") ? p : `${p.replace(/\/$/, "")}/tsconfig.json`;
+          if (exists(target)) {
+            try {
+              const sub = JSON.parse(stripJsonc(readText(target)));
+              if (Array.isArray(sub.include)) includes.push(...sub.include);
+            } catch {}
           }
-        } catch {}
+        }
       }
       if (includes.length > 0) {
         const coversAll = includes.some((p) => {
@@ -417,7 +435,6 @@ if (gateId === "G-3") {
     } catch {}
   }
 
-  // SQLite check (skip test files and mobile Flutter sqflite)
   const usesSqlite = !isFlutterMobile && repoFiles.some(
     (f) =>
       /\.(?:ts|js|py|go|rs)$/.test(f) &&
@@ -432,6 +449,9 @@ if (gateId === "G-3") {
 }
 
 if (gateId === "G-4") {
+  const openSelfHealing = tickets.filter((t) => t.type === "self-healing" && t.status !== "DONE" && t.status !== "BACKLOG").map((t) => t.id);
+  check("Zero open self-healing tickets", openSelfHealing.length === 0, openSelfHealing.length ? `Open: ${openSelfHealing.join(", ")}` : "All resolved");
+
   if (track === "B") {
     if (hasWebUi) {
       const e2eTickets = gateTickets.filter((t) => t.type === "e2e");

@@ -15,6 +15,7 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
   "project": "<repo-name>",
   "projectProfile": {
     "track": "B",
+    "timebox": "open",
     "hasWebUi": true,
     "hasAiPipeline": true,
     "atlPaths": ["src/architecture.test.ts"]
@@ -118,16 +119,14 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
 - **Deterministic Gate Enforcement:** Every active gate is verified by `node .cto-kit/scripts/check-gate.mjs <GATE_ID>` (pass `--track A` for Track A, which skips `G-2` and `G-5`). Always run `node .cto-kit/scripts/sync-ledger.mjs` after updating `ledger.json`.
 
 ## 3. Canonical Workflow & Handoffs (Enforced for Every Stage)
-1. **Onboarding / Start (`repo-audit`):**
-   - If `.cto-memory/reports/ledger.json` does not exist, initialize it immediately.
-   - Create an **Audit Ticket** (`type: "audit"`, `status: "IN_PROGRESS"`) before running checks.
-   - Record all `rulesMatrix` and `findings`, link artifacts, move Audit Ticket to `IN_REVIEW` → `DONE`, and spawn **child remediation tickets** (`parentId: <auditTicketId>`) for gaps.
-2. **Execution (`ticket-flow`):**
-   - Move active ticket `TODO` → `IN_PROGRESS`.
-   - When implementation + behavioral tests pass, attach `artifacts` and `handoff` note, then move to `IN_REVIEW`.
-3. **Review (`independent-review`):**
-   - Attach the review artifact to the reviewed ticket.
-   - Any `Blocker` / `Major` / `Minor` review finding **must** become a **child ticket** (`parentId: <reviewedTicketId>`) in `.cto-memory/reports/ledger.json`: `Blocker`/`Major` → `TODO` in current Sprint (`Now`); `Minor` → `BACKLOG` (`Next/Later`).
+1. **Onboarding / Start (`repo-audit` — `G-1`):**
+   - Initialize `.cto-memory/reports/ledger.json` with explicit `projectProfile` (`track`, `timebox`, `hasWebUi`, `hasAiPipeline`, `atlPaths`).
+   - Record all `rulesMatrix` and `findings`, link artifacts, move `G-1` tickets to `DONE`, and spawn **child remediation tickets** (`parentId: <auditTicketId>`, `gateId: "G-3"` if `Now` or `gateId: null` if `BACKLOG`).
+2. **Execution (`ticket-flow` — `G-3`):**
+   - For strictly typed repos, run a **Batch-0 contract ticket** first to create & type-check shared types/ports before parallel builders fan out.
+   - Move active ticket `TODO` → `IN_PROGRESS`; when tests pass, Orchestrator/PM records `artifacts`, `executionLog`, `handoffs[]` and runs `sync-ledger.mjs`.
+3. **Review & Self-Healing (`G-4`):**
+   - Any `Blocker` / `Major` finding becomes a `type: "self-healing"` child ticket (`gateId: "G-4"`, `status: "TODO"`); `Minor` → `BACKLOG` (`gateId: null`). `check-gate.mjs G-4` blocks until zero open `self-healing` tickets remain.
    - **Artifact, Handoff & Verification Gate:** move a ticket to `DONE` **only** after verifying:
      1. Every file in `expectedArtifacts` exists on disk (recorded in `artifacts`),
      2. `executionLog` is populated (`durationMin`, `attempts`, `issuesHit`, `resolutions`),

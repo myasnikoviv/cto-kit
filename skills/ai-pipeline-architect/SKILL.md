@@ -33,7 +33,7 @@ Design an architecture that **runs lean without heavy dependencies in a POC**, w
    - **Model Router & Token Budget ports:** priority fallback + fast-fail (`401/402/403`) → unified gateway/router + durable budget meter fit for the target runtime.
    - **Guardrail & Retrieval ports:** fast deterministic pre-check + LLM JSON judge → policy/safety engine and vector/search store aligned with latency and compliance boundaries.
    - **Telemetry port:** bounded PII-scrubbed sink wired to active output/UI → OpenTelemetry / tracing & eval backend fit for the team's observability stack.
-6. **Minimal Runtime Dependencies in POC:** do not pull heavy orchestration or AI frameworks into a 2-hour POC when the repo values minimalism — implement lean, real adapters cleanly and document the context-derived production swap in Target Architecture.
+6. **Minimal Runtime Dependencies:** do not pull heavy orchestration or AI frameworks when the repo values minimalism or is constrained by `projectProfile.timebox` — implement lean, real adapters cleanly and document the context-derived production swap in Target Architecture.
 
 ## Output (`docs/ARCHITECTURE.md` + `.cto-memory/shared/contracts.md`)
 1. **`docs/ARCHITECTURE.md` (concise, `≤ 80` lines):**

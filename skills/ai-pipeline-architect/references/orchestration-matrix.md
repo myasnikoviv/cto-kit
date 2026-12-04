@@ -4,7 +4,7 @@ Core CTO principle: **domain logic (rules, prompts, classifiers) never depends o
 
 | Workload / Requirements | Orchestration Archetype | Why | Trigger to Upgrade |
 |---|---|---|---|
-| **POC / 2h live-coding / low RPS**, short steps (< 10s), no distributed sagas | **In-Process Runner + Idempotent Store** (local DB + retry/timeout) | Zero extra infra, instant local run, 100% deterministic unit tests | Processes must survive restarts, long pauses, or horizontal worker scaling |
+| **MVP / low RPS / single-node**, short steps (< 10s), no distributed sagas | **In-Process Runner + Idempotent Store** (local DB + retry/timeout) | Zero extra infra, instant local run, 100% deterministic unit tests | Processes must survive restarts, long pauses, or horizontal worker scaling |
 | **Background jobs / traffic buffering** (async analysis, webhooks, alerts) | **Managed Message Queue + Worker** (platform-native queue or broker) | Decouples hot path from UI/voice latency, DLQ, simple retries | Multi-step sagas, compensations, or multi-hour human-in-the-loop waits |
 | **Complex stateful AI graphs** (cycles, branching, tool-calling, HITL) | **Explicit State Machine / Agent Graph + Checkpoint Store** | Transparent state transitions and checkpointing without opaque magic | Mission-critical durability, strict replay, high-concurrency workflows |
 | **Mission-critical durable workflows** (billing, multi-step AI pipelines, strict SLAs) | **Durable Execution / Serverless Workflow Engine** (native to target cloud/edge or self-hosted durable runtime) | Crash-proof execution, deterministic replay, versioning, built-in timers/retries | — (production tier for high-reliability orchestration) |

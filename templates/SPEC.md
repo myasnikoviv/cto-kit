@@ -3,7 +3,7 @@
 ## 1. Goal & Context
 - **Problem:** `<business problem>`
 - **Primary Users:** `<user roles>`
-- **Timebox / Mode:** `<e.g., 2h POC / Production MVP>`
+- **Timebox / Mode:** `<configurable from projectProfile.timebox — e.g., Single-Session Spike / Sprint MVP / Production Release>`
 
 ## 2. Functional Requirements
 - **FR-1:** `<concrete observable behavior>`

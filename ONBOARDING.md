@@ -8,8 +8,8 @@
 ## 0. Execution Modes, Triage & HITL Gates
 
 Choose the operating mode based on the user's prompt:
-- **Autonomous Timebox Mode (Default for 2-hour interviews / explicit end-to-end briefs):**
-  - Orchestrator + PM run in the **same primary session** (no extra planning subagent overhead). Auto-initialize `.cto-memory/reports/ledger.json` (with explicit `projectProfile`: `track`, `hasWebUi`, `hasAiPipeline`, `atlPaths`), run `G-1` audit (and commit the ATL baseline on a feature branch), draft `G-2` Spec/Architecture/Sprint Plan using `(Recommended)` defaults where the brief is clear, present **one consolidated approval checkpoint**, then run `check-gate.mjs G-2` and execute `G-3` (parallel builders + batch Sync Checkpoint Verifier) → `G-4` → `G-5` autonomously.
+- **Autonomous Mode (Default for timeboxed sessions & explicit end-to-end briefs):**
+  - Orchestrator + PM run in the **same primary session** (no extra planning subagent overhead). Auto-initialize `.cto-memory/reports/ledger.json` (with explicit `projectProfile`: `track`, `timebox`, `hasWebUi`, `hasAiPipeline`, `atlPaths`), run `G-1` audit (and commit the ATL baseline on a feature branch), draft `G-2` Spec/Architecture/Sprint Plan using `(Recommended)` defaults where the brief is clear, present **one consolidated approval checkpoint**, then run `check-gate.mjs G-2` and execute `G-3` (Batch-0 shared types/ports → parallel builders + batch Sync Checkpoint Verifier) → `G-4` → `G-5` autonomously.
 - **Strict Interactive Mode (When the user asks for step-by-step approval):**
   - Pause at explicit HITL gates: **#1** Ledger init, **#2** Post-Audit backlog, **#3** Spec & Epic lock, **#4** Sprint start.
 
@@ -38,10 +38,11 @@ All stages follow `contracts/governance-matrix.md` (atomic `1–2 pt` tickets pe
 
 ## 2. Stack Detection & Mandatory Standards
 
-Before running Stage 0, detect the target repository stack and **load** the universal engineering standards (`references/engineering/cto-framework.md`, `references/engineering/solid-oop-dry.md`, `references/security/privacy-compliance.md`, `recipes/atl/universal-solid-dry-checks.md`, `recipes/atl/security-and-ai-checks.md`, `recipes/atl/ci-hygiene-checklist.md`, `recipes/atl/code-quality-checks.md`), plus the matching stack guide and ATL recipe:
-- `package.json` + `tsconfig.json` / `vitest` → `references/stacks/typescript-node-react.md` + `recipes/atl/ts-vitest-boundaries.md`
-- `pyproject.toml` / `pytest.ini` / `requirements.txt` / `setup.py` / `Pipfile` → `references/stacks/python.md` + `recipes/atl/python-pytest-boundaries.md`
-- `pubspec.yaml` → `references/stacks/dart-flutter.md` + `recipes/atl/dart-boundaries.md`
+Before running `G-1`, detect the target repository stack and load `references/engineering/cto-framework.md`, `references/engineering/solid-oop-dry.md`, `references/security/privacy-compliance.md`, `recipes/atl/atl-invariants.md` (principle-driven native ATL synthesis), `recipes/atl/ci-hygiene-checklist.md`, and `recipes/atl/code-quality-checks.md`, plus the matching stack guide (if present):
+- TypeScript / Node / React (`package.json`) → `references/stacks/typescript-node-react.md`
+- Python (`pyproject.toml` / `requirements.txt` / `setup.py` / `Pipfile`) → `references/stacks/python.md`
+- Dart / Flutter (`pubspec.yaml`) → `references/stacks/dart-flutter.md`
+- Any other language (Go, Rust, Java, Ruby, C#) → apply `recipes/atl/atl-invariants.md` using the repo's native test runner.
 
 Always respect the target repository's existing conventions (`CLAUDE.md`, `AGENTS.md`, `docs/conventions.md`, CI workflows). If a `cto-kit` guideline conflicts with a target repo rule, **the target repo wins** — log the conflict in `.cto-memory/reports/ledger.json`.
 

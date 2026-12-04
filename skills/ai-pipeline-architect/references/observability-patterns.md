@@ -5,7 +5,7 @@ You cannot operate an AI system in production without measuring latency, token c
 ## 1. Telemetry Port
 All AI calls emit structured metrics through one interface (`traceId`, `operation`, `model`, `latencyMs`, `promptTokens`, `completionTokens`, `estimatedCostUsd`, `outcome`, `guardrailAction`):
 - **POC (0 dependencies):** structured JSON logger (never logging raw secrets or unmasked PII) + in-memory/DB counters (calls, p95 latency, tokens, guardrail hit rate).
-- **Production:** **LangFuse** / **Arize Phoenix** (prompt versions, cost per model, eval datasets) + **OpenTelemetry** (end-to-end `traceId` from client → API → worker/Temporal → LLM).
+- **Production:** **OpenTelemetry** (end-to-end `traceId` from client → API → worker/orchestrator → LLM) + an LLM observability platform suited to the project's cloud/stack (e.g., LangFuse, Arize Phoenix, or native cloud telemetry for prompt versions, cost per model, and eval datasets).
 
 ## 2. Token & Budget Controls
 1. **Hard Input Caps:** max body size, bounded conversation window (last N turns or rolling summary), `max_tokens` per call.

@@ -9,7 +9,7 @@ description: Run a strictly zero-context, read-only Pro-model CTO Bar-Raiser eva
 Prevent confirmation bias, "AI theater", broken out-of-the-box DX, and subtle runtime/safety bugs by invoking a **completely zero-context `bar-raiser` agent (`Model: "pro"`)** after `G-4` (or right before final handoff to the user).
 
 ## When to Run
-- Mandatory after `final-verify` (`G-4`) on any milestone, epic completion, or interview/production PR.
+- Mandatory after `final-verify` (`G-4`) on any milestone, epic completion, or production PR.
 - Also re-run in a **fresh zero-context session** after every Bar-Raiser Self-Healing pass (max 3 rounds).
 
 ## Execution Protocol

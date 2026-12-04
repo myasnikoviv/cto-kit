@@ -1,5 +1,6 @@
 #!/usr/bin/env sh
 # Attach cto-kit to the current target git repository (including worktrees) without polluting git status or PR diffs.
+# Prerequisite: Git + Node.js >= 20 (used by scripts/check-gate.mjs & scripts/sync-ledger.mjs).
 set -eu
 
 KIT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -10,7 +11,8 @@ if ! TARGET_DIR="$(git rev-parse --show-toplevel 2>/dev/null)"; then
 fi
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "Warning: Node.js (>=20) not found on PATH; scripts/check-gate.mjs & sync-ledger.mjs require Node 20+." >&2
+  echo "Error: Node.js (>= 20) is required to run cto-kit governance scripts (check-gate.mjs, sync-ledger.mjs)." >&2
+  exit 1
 fi
 
 # 1. Mount cto-kit locally at .cto-kit (guard against non-symlink directory)
@@ -20,15 +22,23 @@ if [ -d "$TARGET_DIR/.cto-kit" ] && [ ! -L "$TARGET_DIR/.cto-kit" ]; then
 fi
 ln -sfn "$KIT_DIR" "$TARGET_DIR/.cto-kit"
 
-# 2. Register all skills natively in .agents/skills/ (and .claude/skills/ if .claude exists)
+# 2. Register all skills natively in .agents/skills/ (and .claude/skills/ if .claude exists), skipping existing real dirs
 mkdir -p "$TARGET_DIR/.agents/skills"
 for skill_dir in "$KIT_DIR"/skills/*; do
   [ -d "$skill_dir" ] || continue
   skill_name="$(basename "$skill_dir")"
-  ln -sfn "$skill_dir" "$TARGET_DIR/.agents/skills/$skill_name"
+  target_skill="$TARGET_DIR/.agents/skills/$skill_name"
+  if [ -d "$target_skill" ] && [ ! -L "$target_skill" ]; then
+    echo "Warning: skipping $target_skill (existing non-symlink directory)." >&2
+  else
+    ln -sfn "$skill_dir" "$target_skill"
+  fi
   if [ -d "$TARGET_DIR/.claude" ]; then
     mkdir -p "$TARGET_DIR/.claude/skills"
-    ln -sfn "$skill_dir" "$TARGET_DIR/.claude/skills/$skill_name"
+    claude_skill="$TARGET_DIR/.claude/skills/$skill_name"
+    if [ ! -d "$claude_skill" ] || [ -L "$claude_skill" ]; then
+      ln -sfn "$skill_dir" "$claude_skill"
+    fi
   fi
 done
 
@@ -43,7 +53,6 @@ mkdir -p "$TARGET_DIR/.cto-memory/reports/screenshots" \
   "$TARGET_DIR/.cto-memory/agents/security-tester" \
   "$TARGET_DIR/.cto-memory/agents/reviewer"
 
-# Copy interactive ledger viewer into .cto-memory/reports/
 if [ -f "$KIT_DIR/templates/ledger-viewer.html" ]; then
   cp "$KIT_DIR/templates/ledger-viewer.html" "$TARGET_DIR/.cto-memory/reports/ledger-viewer.html"
 fi
@@ -59,7 +68,6 @@ touch "$EXCLUDE_FILE"
 for entry in ".cto-kit" ".cto-memory/"; do
   grep -qxF "$entry" "$EXCLUDE_FILE" || printf "%s\n" "$entry" >> "$EXCLUDE_FILE"
 done
-# Only exclude individual symlinked skills so project-owned skills in .agents/skills/ remain trackable
 for skill_dir in "$KIT_DIR"/skills/*; do
   [ -d "$skill_dir" ] || continue
   skill_name="$(basename "$skill_dir")"
@@ -73,7 +81,6 @@ done
 
 echo "cto-kit attached to $TARGET_DIR"
 echo "  - Mounted: .cto-kit -> $KIT_DIR"
-echo "  - Skills registered: $(ls "$KIT_DIR/skills" | tr '\n' ' ')"
 echo "  - Local reports & viewer ready: .cto-memory/reports/ledger-viewer.html"
 echo "  - Local git exclude updated ($EXCLUDE_FILE) — working tree stays clean."
 echo ""

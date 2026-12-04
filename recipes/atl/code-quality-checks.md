@@ -6,12 +6,14 @@ Companion to ATL boundary tests: fast deterministic structural quality checks ex
 - **TypeScript / Node:** `tsc --noEmit` (`strict: true`, ban `any` in public contracts) + ESLint/Biome if configured.
 - **Python:** `mypy --strict <src>` (or `pyright`) + `ruff check .` (complexity `C901`, unused imports, bugbear `B`).
 - **Dart / Flutter:** `dart analyze --fatal-infos` + `dart format --output=none --set-exit-if-changed .`.
+- **Other stacks (Go, Rust, Java, Ruby, C#):** run the repository's native strict compiler/type-checker and linter (e.g., `go vet`, `cargo clippy`, `golangci-lint`).
 
 ## 2. God-File & SRP Size Check
 Run against new/modified files during review or CI (thresholds adapt to repo baseline):
 
 ```sh
-git diff --name-only main...HEAD | xargs -I{} sh -c 'test -f "{}" && wc -l "{}"' | awk '$1 > 350 {print "WARN SRP/size:", $0}'
+BASE=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##' || echo main)
+git diff -z --name-only "${BASE}...HEAD" | xargs -0 -I{} sh -c 'test -f "$1" && wc -l "$1"' _ {} | awk '$1 > 350 {print "WARN SRP/size:", $0}'
 ```
 
 ## 3. DRY / SOLID Diff Review Checklist

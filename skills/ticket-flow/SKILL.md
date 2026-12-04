@@ -11,7 +11,7 @@ Convert audit findings (`.cto-memory/reports/ledger.json`) and/or product specs 
 ## Step-by-Step Protocol
 
 ### 1. PM Sprint Planning, Gate-First Ordering & Atomicity (`Now / Next / Later`)
-- **Inputs:** existing audit tickets in `.cto-memory/reports/ledger.json` + product `docs/SPEC.md` & `docs/ARCHITECTURE.md` + repo constraints (e.g., dependency limits) + **session goal & timebox** (e.g., 2-hour CTO interview).
+- **Inputs:** existing audit tickets in `.cto-memory/reports/ledger.json` + product `docs/SPEC.md` & `docs/ARCHITECTURE.md` + repo constraints (e.g., dependency limits) + **session goal & timebox** (from `projectProfile.timebox` in `ledger.json`).
 - **Epic vs. Sprint:** group product features into an **Epic** (`E-*`), and assemble the timeboxed execution batch into a **Sprint** (`S-*`).
 - **Gate-First Ordering (Prerequisite Phase 0):** before launching product builders, schedule `1 pt` Foundation/CI/ATL tickets first so the repo actively catches architectural, SOLID/DRY, and security violations on every new commit (if a linter/CI fix is deferred due to timebox, log an explicit ADR).
 - **Atomicity Rule (Mandatory):** every executable ticket carrying a `gateId` (`G-1`..`G-5`) must be **`1–2 pts`** (one module / one vertical slice / 1–3 files). Any **`3+ pt`** Story is a **container only** (omit `gateId` on parent container stories) and **must be split into atomic `1–2 pt` child tickets (`parentId`, `gateId`)** before execution.

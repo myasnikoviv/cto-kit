@@ -9,7 +9,7 @@ description: Distilled Superpowers + OpenSpec intake: clarify FR/NFR/Security, c
 Eliminate hidden assumptions and rework: turn a product prompt into a deterministic `docs/SPEC.md` with `Given / When / Then` acceptance criteria and create the corresponding feature Epic/Story in `.cto-memory/reports/ledger.json` (per `contracts/ledger-contract.md`).
 
 ## Input
-Product brief / interviewer prompt + context from `.cto-memory/reports/ledger.json`.
+Product brief / stakeholder request + context from `.cto-memory/reports/ledger.json`.
 
 ## Step-by-Step Protocol
 1. **No implementation code before the spec is locked.**

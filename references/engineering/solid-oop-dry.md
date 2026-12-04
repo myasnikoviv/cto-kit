@@ -13,7 +13,7 @@ Mandatory for all new and modified code. Enforced at design time (`ai-pipeline-a
 - **O (Open/Closed):** add new providers, channels, guardrail rules, or strategies by implementing a shared interface or handler table rather than editing `if/else` chains everywhere.
 - **L (Liskov Substitution):** every implementation of a port honors the exact same error, timeout, and boundary-value contract (`null` vs throwing).
 - **I (Interface Segregation):** prefer narrow role-specific interfaces over one fat `GodService`. Inject only what the consumer needs.
-- **D (Dependency Inversion):** domain and business services depend on abstractions (ports), never directly on concrete SDKs (`fetch`, `sqlite`, `OpenAI`, `Temporal`). Inject dependencies via constructor/parameters.
+- **D (Dependency Inversion):** domain and business services depend on abstractions (ports), never directly on concrete SDKs (`fetch`, `sqlite`, external LLM SDKs, message brokers, or workflow engines). Inject dependencies via constructor/parameters.
 
 ## 3. DRY (Don't Repeat Yourself)
 - **Rule of Three (or 2+ for business rules):** extract repeated validation, mapping, retry, or formatting logic into one shared helper, base class, or parameterized table.

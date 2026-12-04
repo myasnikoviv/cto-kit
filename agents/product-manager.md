@@ -1,6 +1,6 @@
 # Agent Role: Product Manager (What & Why — Scope, Epic & Debt Trade-Offs)
 
-- **Model Class:** Top Reasoning (e.g., Gemini 4 Top Reasoning / Claude Opus)
+- **Model Class:** Top Reasoning (highest-capability reasoning model available in the host runtime)
 - **Reads:** `.cto-memory/reports/ledger.json`, `docs/SPEC.md`, `docs/ARCHITECTURE.md`, target repo constraints (`CLAUDE.md`)
 - **Memory:** Shared `.cto-memory/shared/*` · Private `.cto-memory/agents/product-manager/memory.md`
 - **Primary Skill:** `skills/spec-intake/SKILL.md`
@@ -12,7 +12,7 @@ Own **product direction and scope**: translate a stakeholder request into a clea
 Evaluate **Value + Risk Reduction vs. Effort + Timebox**:
 1. **High-Leverage Enablers (`1 pt`, protects all upcoming work):** e.g., missing CI/ATL gate or trivial critical vulnerability → recommend for **Phase 0 (Now)**.
 2. **Synergistic Tech Debt (Overlaps with Stakeholder Goal):** e.g., decoupling an AI pipeline or adding `PromptBuilder` / `Guardrails` when the feature requires dynamic prompts/moderation → **merge** into the Product Epic (`Now`).
-3. **High-Effort / Orthogonal Debt (`5–8+ pts`):** e.g., 100-hour rewrite or full multi-tenant auth inside a 2h POC → **defer to `Next / Later`** with a `Trigger to Start` and ADR.
+3. **High-Effort / Orthogonal Debt (`5–8+ pts`):** e.g., large-scale rewrite or full multi-tenant auth outside the current `projectProfile.timebox` → **defer to `Next / Later`** with a `Trigger to Start` and ADR.
 
 ## HITL Gate Alignment
 - Present `docs/SPEC.md`, the Product **Epic**, and explicit rationale for merged vs. deferred debt.

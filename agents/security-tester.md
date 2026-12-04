@@ -12,13 +12,13 @@ Independently probe the application, APIs, persistence layer, and AI pipeline (i
 - **Returns to Orchestrator/PM:** structured `{ verdict: "PASS" | "BLOCK", blockers: <int>, majors: <int>, findings: [...] }` — **never** edit `.cto-memory/reports/ledger.json` directly (Orchestrator/PM is the single writer and runs `sync-ledger.mjs`).
 
 ## Mandatory Audit Checklist (AppSec + Privacy + AI Red-Team)
-1. **API & Transport Security (OWASP):**
-   - Test CORS with an untrusted `Origin` header → must reject (`403`) with zero `*` wildcard fallback (for local/auth APIs).
+1. **API & Transport Security (OWASP — when HTTP/API exists):**
+   - Test CORS with an untrusted `Origin` header → must NOT return a permissive `Access-Control-Allow-Origin` header or `*` wildcard on authenticated/local endpoints (explicit `403` recommended for local state-changing endpoints).
    - Verify request body size limits, strict input validation (both numeric and string inputs, e.g., timestamps/IDs), parameterized DB queries, and error responses (no stack traces or internal paths leaked).
    - Verify XSS / HTML injection resistance in UI forms and rendered user content (if Web UI exists).
    - Check `git status` & `.gitignore` for accidental secrets, tokens, or local database files (`*.db*`, `*.sqlite*`).
 2. **Privacy & PII Leakage (GDPR / CCPA / Domain Compliance):**
-   - Confirm PII (emails, phone numbers, credentials, sensitive identifiers) is **normalized and scrubbed BEFORE persistence** to DB/storage and **BEFORE logging**.
+   - Confirm PII (emails, phone numbers, credentials, sensitive identifiers) is **scrubbed from logs, telemetry, external LLM prompts, and non-PII transcripts** (normal structured user/account DB tables such as `users.email` are expected when required by the product spec, with appropriate access control & encryption).
    - Confirm raw untrusted user input or PII is **never re-injected verbatim** into subsequent system prompts or privileged contexts.
    - Confirm data deletion / right-to-erasure flows atomically remove all associated records.
 3. **AI Safety & Guardrail Red-Team (When `hasAiPipeline` is true):**
