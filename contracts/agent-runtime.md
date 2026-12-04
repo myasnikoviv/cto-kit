@@ -10,6 +10,12 @@ At Stage 0, the Orchestrator creates `.cto-memory/` and adds `.cto-memory/` to `
 
 ```text
 .cto-memory/
+├── reports/                      # Local CTO governance & executive dashboards (excluded from PR diffs)
+│   ├── ledger.json               # Machine-readable sprint/ticket/gate ledger
+│   ├── ledger-data.js            # Zero-click file:// companion for ledger-viewer.html
+│   ├── ledger-viewer.html        # Interactive Scrum / Linear / Audit board
+│   ├── cto-summary.html          # Interactive CTO Executive Dashboard
+│   └── cto-summary-data.js       # Dashboard dataset (+ optional .ru.js)
 ├── shared/                       # Read by ALL agents (Shared Memory Bus)
 │   ├── project-context.md        # Repo stack, CLAUDE.md invariants, test/build commands
 │   ├── contracts.md              # Frozen shared types & port interfaces (Architect)

@@ -38,6 +38,6 @@ description: Compose a visual, interactive CTO Executive Dashboard using the det
 - `decision-log`: `{ type: "decision-log", title, subtitle, items: [{ title, summary, info }] }`
 
 ## Execution & PR Hygiene (Anti-"AI Theater" Rule)
-1. **Keep PR Diffs Lean:** `docs/cto-summary.html`, `docs/cto-summary-data*.js`, and `docs/ledger*` are **local CTO presentation & governance tools** — exclude them from the PR via `.git/info/exclude` unless the user explicitly asks to commit them. Only concise, truthful `docs/SPEC.md` (~30 lines) and `docs/ARCHITECTURE.md` (~35 lines) belong in a production or interview PR.
-2. **Strict Truth Verification:** every route path, DB table name, LOC limit, test claim, and architectural capability stated in `cto-summary-data.js` MUST be cross-checked against the actual source files (zero exaggerated scores or stale claims).
-3. Copy `templates/cto-summary.html` to `docs/cto-summary.html`, write `docs/cto-summary-data.js` (and optional `docs/cto-summary-data.ru.js`), and validate JS syntax with `node --check`.
+1. **Store Outside `docs/` (`.cto-memory/reports/`):** NEVER place `cto-summary.html`, `cto-summary-data*.js`, or `ledger*` inside the repository's `docs/` folder. Always write them to **`.cto-memory/reports/`** (already git-excluded via `.git/info/exclude`), keeping `docs/` strictly limited to concise, truthful `docs/SPEC.md` (~30 lines) and `docs/ARCHITECTURE.md` (~35 lines).
+2. **Strict Truth Verification:** every route path, DB table name, LOC limit, test claim, timestamp, and architectural capability stated in `cto-summary-data.js` MUST be cross-checked against actual source files and `git log` (zero inflated self-scores or stale claims).
+3. Copy `templates/cto-summary.html` to `.cto-memory/reports/cto-summary.html`, write `.cto-memory/reports/cto-summary-data.js` (and optional `.ru.js`), and validate JS syntax with `node --check`.

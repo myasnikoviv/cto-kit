@@ -2,9 +2,12 @@
 
 This contract is the **single source of truth** for task tracking, audit findings, and handoffs across all `cto-kit` skills. Skills reference this contract rather than duplicating workflow rules.
 
-## 1. Storage Format (`docs/ledger.json` + `docs/ledger-data.js`)
+## 1. Storage Format (`.cto-memory/reports/ledger.json` + `.cto-memory/reports/ledger-data.js`)
 
-Every target repository maintains `docs/ledger.json` (machine-readable, consumed by `ledger-viewer.html` over HTTP) **and** a 1-line companion `docs/ledger-data.js` (`window.__LEDGER_DATA__ = <json>;`) so `docs/ledger-viewer.html` auto-loads and reloads with zero file-picker prompts even when opened directly via `file://`.
+To keep the target repository's `docs/` directory 100% pure (containing ONLY concise `docs/SPEC.md` and `docs/ARCHITECTURE.md` for PRs), all local governance dashboards and ledgers live under **`.cto-memory/reports/`** (automatically excluded from git via `.git/info/exclude`):
+- `.cto-memory/reports/ledger.json` (machine-readable source of truth)
+- `.cto-memory/reports/ledger-data.js` (`window.__LEDGER_DATA__ = <json>;` for zero-click `file://` reload)
+- `.cto-memory/reports/ledger-viewer.html` (copied from `templates/ledger-viewer.html`)
 
 ```json
 {

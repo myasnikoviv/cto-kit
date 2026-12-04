@@ -24,15 +24,16 @@ Design an architecture that **runs lean without heavy dependencies in a POC**, w
 4. **Evaluate Current Ecosystem Dynamically:** AI and cloud tooling evolve rapidly; verify or research current capabilities when selecting concrete target technologies instead of picking from a frozen menu.
 
 ## Architectural Invariants (Non-Negotiable)
-1. **Separate Domain Logic from Orchestration (Workflow vs. Activity):** domain rules, prompt assembly, and evaluation are pure functions/services decoupled from HTTP, UI, or any specific orchestrator.
-2. **Self-Healing & Resilience by Design:** every external AI activity defines `timeoutMs`, bounded `RetryPolicy`, structured-output repair or fallback model routing, and explicit fail-mode (`fail-open` vs `fail-closed`).
-3. **Contract-Driven Prompt Assembly:** never concatenate raw untrusted fields into template strings across random files. Build prompts from a typed contract and versioned templates/fixtures, isolating *system policy* from *untrusted user data*.
-4. **Explicit Ports & Context-Derived Swap Path:**
-   - **Orchestration & Self-Healing port:** in-process runner + idempotent store in POC → durable execution / queue / workflow adapter matched to the repo's platform and SLA.
-   - **Model Router & Token Budget ports:** priority fallback + atomic reserve/settle → unified gateway/router + durable budget meter fit for the target runtime.
-   - **Guardrail & Retrieval ports:** fast deterministic pre-check + LLM JSON judge (+ optional local retriever) → policy/safety engine and vector/search store aligned with latency and compliance boundaries.
-   - **Telemetry port:** structured PII-scrubbed events → OpenTelemetry / tracing & eval backend fit for the team's observability stack.
-5. **Minimal Runtime Dependencies in POC:** do not pull heavy orchestration or AI frameworks into a 2-hour POC when the repo values minimalism — implement ports cleanly and document the context-derived production swap in Target Architecture.
+1. **Zero Dead Abstractions:** every port and POC adapter MUST perform a real, reachable runtime role (bounded memory, live wiring, real effect). Never write decorative retry/dedup engines that cannot trigger or unbounded telemetry arrays that nothing reads.
+2. **Separate Domain Logic from Adapters & Orchestration:** pure domain (`PromptBuilder`, `GuardrailEngine`, `types.ts`) never imports React, DOM, HTTP clients, or vendor SDKs. Concrete HTTP/LLM/DB clients (`ModelRouter` implementations, API clients, SQLite stores) are explicitly **adapters**, never misclassified as pure domain in ATL.
+3. **Upstream Protocol & Schema Verification:** verify exact external LLM API constraints before freezing schemas (e.g., OpenAI `strict: true` JSON Schema forbids `minLength`/`minItems`; outer timeout budget MUST exceed sum of inner model fallback timeouts) and trace exact repo event lifecycles (TTFB vs. end-of-turn, disconnect/abort).
+4. **Single Trust-Boundary Sanitizer & Contract-Driven Prompts:** define ONE shared `normalizeUntrustedText` (`<>` + control chars + whitespace) + `scrubPii` helper and enforce `normalize → safety/crisis check → scrubPii` consistently across every field, list, Tier-1 guardrail, and persistence boundary. On storage failure, fall back to a **fail-safe default policy**, never an unrestricted prompt.
+5. **Explicit Ports & Context-Derived Swap Path:**
+   - **Orchestration & Resilience port:** minimal active runner/queue in POC → durable execution / queue / workflow adapter matched to the repo's platform and SLA.
+   - **Model Router & Token Budget ports:** priority fallback + fast-fail (`401/402/403`) → unified gateway/router + durable budget meter fit for the target runtime.
+   - **Guardrail & Retrieval ports:** fast deterministic pre-check + LLM JSON judge → policy/safety engine and vector/search store aligned with latency and compliance boundaries.
+   - **Telemetry port:** bounded PII-scrubbed sink wired to active output/UI → OpenTelemetry / tracing & eval backend fit for the team's observability stack.
+6. **Minimal Runtime Dependencies in POC:** do not pull heavy orchestration or AI frameworks into a 2-hour POC when the repo values minimalism — implement lean, real adapters cleanly and document the context-derived production swap in Target Architecture.
 
 ## Output (`docs/ARCHITECTURE.md`)
 1. **POC Architecture (Now):** module diagram, port interfaces, and disjoint file ownership.

@@ -21,13 +21,15 @@ for skill_dir in "$KIT_DIR"/skills/*; do
   ln -sfn "$skill_dir" "$TARGET_DIR/.agents/skills/$skill_name"
 done
 
-# 3. Initialize shared & private agent memory bus (.cto-memory/)
-mkdir -p "$TARGET_DIR/.cto-memory/shared" \
+# 3. Initialize shared, private agent memory bus, and local reports dir (.cto-memory/)
+mkdir -p "$TARGET_DIR/.cto-memory/reports" \
+  "$TARGET_DIR/.cto-memory/shared" \
   "$TARGET_DIR/.cto-memory/agents/orchestrator" \
   "$TARGET_DIR/.cto-memory/agents/product-manager" \
   "$TARGET_DIR/.cto-memory/agents/project-manager" \
   "$TARGET_DIR/.cto-memory/agents/architect" \
   "$TARGET_DIR/.cto-memory/agents/verifier" \
+  "$TARGET_DIR/.cto-memory/agents/security-tester" \
   "$TARGET_DIR/.cto-memory/agents/reviewer"
 
 # 4. Exclude mounted tooling via local .git/info/exclude (never dirties repo .gitignore)

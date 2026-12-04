@@ -19,9 +19,12 @@ Assess how well the target repository's documentation equips both engineers and 
 | **5. Agentic Readiness** | `CLAUDE.md` / `AGENTS.md`, exact test/build commands, non-negotiable invariants, gotchas | `PASS` / `PARTIAL` / `GAP` |
 
 ## Step-by-Step Protocol
-1. **Inventory existing docs:** scan `README.md`, `CLAUDE.md`, `AGENTS.md`, `docs/*`, and module-level `README.md` files; compare against actual code roots and entry points.
+1. **Inventory existing docs & DX/Deploy reality:** scan `README.md`, `CLAUDE.md`, `AGENTS.md`, `docs/*` (including `deploy.md`, `pipeline.md`), `tsconfig.json`, `.gitignore`, and platform configs (`wrangler.toml`, `vercel.json`). Explicitly capture:
+   - Exact documented startup command (`npm run dev`, `npm run preview`) and **all ports already used** (to prevent port collisions).
+   - Target deployment model (e.g., static GitHub Pages / PR previews vs. serverful) so new features never break previews.
+   - Real event/protocol lifecycles documented in the repo (e.g., TTFB vs. end-of-stream semantics).
 2. **Score each of the 5 dimensions** (`PASS` / `PARTIAL` / `GAP`) with concrete missing modules, undocumented routes, or stale claims (`docs` vs `code` drift).
-3. **Log gaps into `docs/ledger.json`:**
+3. **Log gaps into `.cto-memory/reports/ledger.json`:**
    - Add each documentation/context gap to `findings` (`area: "Documentation & Context"`).
    - Explicitly flag if an existing **AI pipeline is undocumented or documented without domain-vs-orchestration separation, guardrails, routing, and telemetry**.
    - Spawn child tickets (`parentId: T-001`, typically `1–2 pts`) for: (a) fixing/rewriting architecture documentation when missing or misleading, and (b) adding a review/refactor ticket when code violates documented architecture.
