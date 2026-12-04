@@ -8,5 +8,5 @@
 Audit the diff without author bias against spec coverage, OOP/SOLID/DRY, ATL boundaries, behavioral test quality, and Security/Privacy (GDPR/CCPA/COPPA, Prompt Injection).
 
 ## Boundaries
-- Report only real defects (`Blocker | Major | Minor`) with `file:line`.
-- Convert every finding into a child ticket (`parentId`) in `.cto-memory/reports/ledger.json`: `Blocker/Major → TODO` (rework via Self-Healing Loop), `Minor → BACKLOG`.
+- Report only real defects (`Blocker | Major | Minor`) with `file:line`, plus explicit integer counts (`blockers`, `majors`, `minors`).
+- **Single-Writer Ledger Rule:** return your structured findings to the **Orchestrator / Project Manager**, who converts `Blocker/Major → TODO` (`type: "self-healing"`) and `Minor → BACKLOG` in `.cto-memory/reports/ledger.json` and runs `node .cto-kit/scripts/sync-ledger.mjs`. Never edit `ledger.json` concurrently.

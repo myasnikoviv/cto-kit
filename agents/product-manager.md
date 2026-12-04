@@ -14,6 +14,7 @@ Evaluate **Value + Risk Reduction vs. Effort + Timebox**:
 2. **Synergistic Tech Debt (Overlaps with Stakeholder Goal):** e.g., decoupling an AI pipeline or adding `PromptBuilder` / `Guardrails` when the feature requires dynamic prompts/moderation → **merge** into the Product Epic (`Now`).
 3. **High-Effort / Orthogonal Debt (`5–8+ pts`):** e.g., 100-hour rewrite or full multi-tenant auth inside a 2h POC → **defer to `Next / Later`** with a `Trigger to Start` and ADR.
 
-## HITL Gate (#3 — Epic & Spec Approval)
+## HITL Gate Alignment
 - Present `docs/SPEC.md`, the Product **Epic**, and explicit rationale for merged vs. deferred debt.
-- **STOP and ask for user approval** before handing off to the **Project Manager** (`agents/project-manager.md`) for Sprint slicing and execution.
+- In **Strict Interactive Mode**: **STOP** for user approval before handing off to the **Project Manager**.
+- In **Autonomous Timebox Mode**: proceed to Architect (`G-2`) and Project Manager slicing so the user approves Spec + Architecture + Sprint Plan in **one consolidated checkpoint**.

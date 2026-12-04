@@ -15,8 +15,9 @@ Target repository root directory.
 
 > Follow the canonical lifecycle in `contracts/ledger-contract.md`.
 
-0. **Initialize Ledger & Audit Ticket (HITL Gate):**
-   - Check if `.cto-memory/reports/ledger.json` exists. If missing, **ask the user** to confirm initializing `.cto-memory/reports/ledger.json` + `.cto-memory/reports/ledger-viewer.html` and opening `T-001` (`type: "audit"`, `status: "IN_PROGRESS"`).
+0. **Initialize Ledger & `G-1` Atomic Audit Tickets:**
+   - In **Autonomous Timebox Mode**: auto-initialize `.cto-memory/reports/ledger.json` (if missing) and open the 3 atomic `1 pt` `G-1` tickets per `contracts/governance-matrix.md` (`Audit: Code/CI/ATL`, `Audit: Docs/DX/Ports/Deploy`, `Audit: Security & Boundaries`), then run `node .cto-kit/scripts/sync-ledger.mjs`.
+   - In **Strict Interactive Mode**: pause first to ask the user before initializing `.cto-memory/reports/ledger.json`.
 1. **Collect repo contracts, code roots, and CI gates:**
    - Docs: `README.md`, `CLAUDE.md` / `AGENTS.md`, `docs/*`.
    - **All code roots** (never scan `src/` alone): detect `src/`, `worker/`, `server/`, `api/`, `scripts/`, `app/`, `lib/`, etc.
@@ -39,11 +40,10 @@ Target repository root directory.
    - Include the universal checks from `recipes/atl/universal-solid-dry-checks.md` and `recipes/atl/security-and-ai-checks.md` across **all code roots** (no God-files, no circular dependencies, DRY without early `break;`, no hardcoded secrets/raw PII logs, domain-vs-orchestration AI separation, using `LEGACY_ALLOWLIST` for pre-existing tech debt).
    - Ensure the ATL test runs in the main test suite (`npm test` / `pytest` / `dart test`) and add/update a CI step if missing.
    - Verify the test **fails** when a rule is violated and **passes** on clean code.
-6. **Finalize Audit Ticket, Output Scorecard & Ask to Create Tickets (HITL Gate):**
-   - Link `.cto-memory/reports/ledger.json`, `.cto-memory/reports/ledger-viewer.html`, and generated ATL tests as `artifacts` on `T-001`; move `T-001` to `IN_REVIEW` → `DONE`.
-   - Output the **Architecture & Engineering Scorecard** (`✅ PASS` / `⚠️ PARTIAL` / `❌ GAP`) covering OOP/SOLID/DRY, Repo Boundaries & CI, AI Pipeline Separation (coupled vs separated: orchestration, model router, `PromptBuilder`, `Guardrails`, `TelemetrySink`), **Documentation & Context Coverage (5 dimensions)**, and Security/Privacy.
-   - Output the **Findings Matrix** (`ID | Area | Location | Occurrences | Enforced in CI? | Risk | Horizon`).
-   - **STOP and ask:** *"Audit complete (`T-001` DONE). Should I convert these findings into child tickets (`parentId: T-001`) in `.cto-memory/reports/ledger.json` via `ticket-flow`?"* Wait for user confirmation; when approved, invoke `skills/ticket-flow/SKILL.md` (using `contracts/ledger-contract.md` and `templates/TICKET.md` with `expectedArtifacts`), then **STOP** for the next task.
+6. **Finalize `G-1` Tickets, Run Gate & Handoff:**
+   - Record verified `artifacts`, `executionLog`, and `handoffs[]` on each `G-1` ticket, run `node .cto-kit/scripts/sync-ledger.mjs`, and verify `node .cto-kit/scripts/check-gate.mjs G-1` exits `0`.
+   - Output the **Architecture & Engineering Scorecard** and **Findings Matrix**.
+   - In **Strict Interactive Mode**: **STOP** and ask whether to convert findings into tickets via `ticket-flow`. In **Autonomous Timebox Mode**: proceed directly into `G-2` (for Track B) or `G-3` (for Track A).
 
 ## Definition of Done
 - Baseline tests and build verified.

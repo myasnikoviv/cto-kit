@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Syncs .cto-memory/reports/ledger.json -> .cto-memory/reports/ledger-data.js
- * and validates basic JSON integrity. Single-writer helper for Orchestrator / PM.
+ * Validates basic ledger schema and syncs .cto-memory/reports/ledger.json -> ledger-data.js.
+ * Single-writer helper for Orchestrator / Project Manager.
  * Usage: node .cto-kit/scripts/sync-ledger.mjs [--repo <path>]
  */
 import fs from "node:fs";
@@ -19,7 +19,11 @@ if (!fs.existsSync(ledgerPath)) {
   process.exit(1);
 }
 
-const raw = fs.readFileSync(ledgerPath, "utf8");
-const parsed = JSON.parse(raw); // throws on invalid JSON
+const parsed = JSON.parse(fs.readFileSync(ledgerPath, "utf8"));
+if (!Array.isArray(parsed.tickets) || !Array.isArray(parsed.gates)) {
+  console.error("Error: ledger.json must contain top-level arrays 'tickets' and 'gates'.");
+  process.exit(1);
+}
+
 fs.writeFileSync(dataJsPath, `window.__LEDGER_DATA__ = ${JSON.stringify(parsed)};\n`, "utf8");
-console.log(`Synced ${dataJsPath} (${(parsed.tickets || []).length} tickets, ${(parsed.gates || []).length} gates).`);
+console.log(`Synced ${dataJsPath} (${parsed.tickets.length} tickets, ${parsed.gates.length} gates).`);

@@ -14,8 +14,10 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
   "version": "1.1",
   "project": "<repo-name>",
   "projectProfile": {
+    "track": "B",
     "hasWebUi": true,
-    "hasAiPipeline": true
+    "hasAiPipeline": true,
+    "atlPath": "src/architecture.test.ts"
   },
   "updatedAt": "2026-12-03T20:00:00Z",
   "sprints": [
@@ -112,8 +114,8 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
 - **Hierarchy:** `Sprint` → `Epic` (`E-*`) → `Parent Ticket` (`T-*`, `parentId: null`) → `Child Tickets` (`T-*`, `parentId: "T-001"`).
 - **Allowed `type`:** `"audit" | "epic" | "story" | "task" | "bug" | "review" | "security" | "e2e" | "retrospective" | "self-healing" | "bar-raiser"`.
 - **Allowed `status`:** `"BACKLOG" | "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE"`.
-- **Atomic Rule (All Stages):** Research, Audit, Spec, Architecture, Build, Acceptance, and Bar-Raiser tickets MUST all be atomic **`1–2 pts`** and carry `gateId` (`"G-1" | "G-2" | "G-3" | "G-4" | "G-5"`). Never collapse an entire stage into one monolithic ticket.
-- **Deterministic Gate Enforcement:** Every gate (`G-1`..`G-5`) is verified by running `node .cto-kit/scripts/check-gate.mjs <GATE_ID>` (per `contracts/governance-matrix.md`); exit code `0` is required before advancing.
+- **Atomic Rule (All Stages):** Every executable ticket carrying a `gateId` (`"G-1" | "G-2" | "G-3" | "G-4" | "G-5"`) MUST be **`1–2 pts`**. Parent container `epic` / `story` items (`3–8 pts`) MUST omit `gateId` and be split into `1–2 pt` child tickets (`parentId`).
+- **Deterministic Gate Enforcement:** Every active gate is verified by `node .cto-kit/scripts/check-gate.mjs <GATE_ID>` (pass `--track A` for Track A, which skips `G-2` and `G-5`). Always run `node .cto-kit/scripts/sync-ledger.mjs` after updating `ledger.json`.
 
 ## 3. Canonical Workflow & Handoffs (Enforced for Every Stage)
 1. **Onboarding / Start (`repo-audit`):**
@@ -132,4 +134,5 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
      3. `handoffs[]` records every actual role transition (`from`, `to`, `at`, `status`, `evidence`),
      4. All `verificationCommands` pass and all `Now` child tickets are `DONE`.
 4. **Milestone Acceptance & Bar-Raiser (`G-4` → `G-5`):**
-   - Every sprint MUST close with `Live E2E & Visual Acceptance` (with browser screenshots), `Security & AI Red-Team` (`security-tester`), `Cross-Model Review` (`pro`), `Milestone Retrospective`, and finally **Zero-Context Bar-Raiser (`G-5`, `Model: "pro"`)**.
+   - **Track B** sprints close with `Live E2E`, `Security Red-Team` (`PASS`), `Cross-Model Review` (`0 Blocker/Major`), `Milestone Retrospective` (`G-4`), and **Zero-Context Bar-Raiser (`G-5`, `Model: "pro"`)**.
+   - **Track A** scoped bugfixes/refactors close at `G-4` (`Cross-Model Review`, `Retrospective`, clean git) with `G-2` and `G-5` marked `SKIPPED`.

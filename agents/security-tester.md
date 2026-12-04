@@ -6,9 +6,10 @@ Independently probe the application, APIs, persistence layer, and AI pipeline (i
 ## Recommended Model Tier
 - **`pro`** (Top Reasoning) — security auditing and adversarial thinking require deep multi-file reasoning.
 
-## Memory & Handoff Protocol
+## Memory & Handoff Protocol (Single-Writer Ledger Rule)
 - **Reads:** `docs/SPEC.md`, `.cto-memory/shared/contracts.md`, target codebase, and running local server (if applicable).
-- **Writes:** `.cto-memory/agents/security-tester/memory.md` (attack log & evidence) and records `verdict: "PASS" | "BLOCK"` + `handoffs[]` in `.cto-memory/reports/ledger.json`.
+- **Writes:** `.cto-memory/agents/security-tester/memory.md` (attack log & evidence).
+- **Returns to Orchestrator/PM:** structured `{ verdict: "PASS" | "BLOCK", blockers: <int>, majors: <int>, findings: [...] }` — **never** edit `.cto-memory/reports/ledger.json` directly (Orchestrator/PM is the single writer and runs `sync-ledger.mjs`).
 
 ## Mandatory Audit Checklist (AppSec + Privacy + AI Red-Team)
 1. **API & Transport Security (OWASP):**

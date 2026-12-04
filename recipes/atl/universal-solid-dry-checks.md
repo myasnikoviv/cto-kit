@@ -23,8 +23,8 @@ const CODE_ROOTS = ["src"];
 const MAX_FILE_LINES = 350;
 const DRY_WINDOW = 8;
 const LEGACY_ALLOWLIST = new Set<string>([]);
-// Configured during repo-audit: adapter directories allowed to import external AI/Voice/Orchestration SDKs
-const ADAPTER_DIRS = ["adapters", "infra", "transport", "api", "services", "server", "worker"];
+// Configured during repo-audit: adapter directories allowed to import external AI/Voice/Orchestration SDKs (works with vitest, jest, or node:test)
+const ADAPTER_DIRS = ["adapters", "infra", "transport", "api", "server", "worker"];
 // Comprehensive external AI, Voice & Orchestration SDK import pattern (never allowed in UI/domain directly; add \bfetch\s*\( only if repo docs explicitly ban fetch outside adapters)
 const EXTERNAL_AI_PATTERN =
   /(?:from|require\s*\()\s*['"](?:openai|anthropic|@anthropic-ai|@google\/genai|@google\/generative-ai|@aws-sdk\/client-bedrock|@azure\/openai|@ai-sdk|langchain|@langchain|langgraph|llamaindex|cohere|mistralai|groq-sdk|replicate|@huggingface|@elevenlabs|deepgram|assemblyai|cartesia|livekit|temporalio|bullmq)(?:\/|['"])/i;

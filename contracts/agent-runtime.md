@@ -15,7 +15,7 @@ At `G-1`, `install.sh` creates `.cto-memory/` (including `.cto-memory/reports/`)
 │   ├── ledger-data.js            # Zero-click file:// companion for ledger-viewer.html
 │   ├── ledger-viewer.html        # Interactive Scrum / Linear / Audit board
 │   ├── cto-summary.html          # Interactive CTO Executive Dashboard
-│   └── cto-summary-data.js       # Dashboard dataset (+ optional .ru.js)
+│   └── cto-summary-data.js       # Dashboard dataset (+ optional window.__CTO_SUMMARY_I18N__ languages)
 ├── shared/                       # Read by ALL agents (Shared Memory Bus)
 │   ├── project-context.md        # Repo stack, CLAUDE.md invariants, test/build commands
 │   ├── contracts.md              # Frozen shared types & port interfaces (Architect)

@@ -9,7 +9,7 @@ description: Cross-model independent diff review in a clean context against REVI
 Catch defects, blind spots, boundary violations, and weak tests before finalizing a PR using an **independent reviewer from a different model family in a clean context**.
 
 ## Input
-- `git diff` (against base branch `main`)
+- `git diff` (against the repository's base branch — `main`/`master`/default)
 - `docs/SPEC.md` & `docs/ARCHITECTURE.md`
 - Target repository conventions (`CLAUDE.md` / `docs/conventions.md`)
 - `templates/REVIEW_GATE.md`
@@ -23,12 +23,9 @@ Catch defects, blind spots, boundary violations, and weak tests before finalizin
    - Target repo conventions (module boundaries, runtime dependencies, performance invariants).
    - Test quality: behavioral assertions, revert-failure check.
    - Security, privacy & AI safety (`references/security/privacy-compliance.md`): no secret/PII leaks, input validation, prompt injection isolation, timeouts, fail-mode, data deletion.
-4. **Record Review Artifact & Spawn Child Tickets (`contracts/ledger-contract.md`):**
-   - Attach the review summary as an artifact on the reviewed ticket in `.cto-memory/reports/ledger.json`.
-   - Convert every real finding into a **child ticket** (`parentId: <reviewedTicketId>`) in `.cto-memory/reports/ledger.json`:
-     - `Blocker` / `Major` → `status: "TODO"` in current Sprint (`Now`).
-     - `Minor` → `status: "BACKLOG"` (`Next / Later`).
-   - Report only real defects (`[Blocker | Major | Minor] <file:line> — <issue> — <fix>`).
+4. **Return Structured Report (Single-Writer Ledger Handoff):**
+   - Return explicit integer counts (`blockers`, `majors`, `minors`) and defect list (`[Blocker | Major | Minor] <file:line> — <issue> — <fix>`).
+   - **Never edit `.cto-memory/reports/ledger.json` directly from the Reviewer subagent.** The **Orchestrator / Project Manager** records the review ticket, converts `Blocker`/`Major` findings into `type: "self-healing"` (`TODO`) tickets and `Minor` findings into `BACKLOG`, and runs `node .cto-kit/scripts/sync-ledger.mjs`.
 
 ## Definition of Done
 - All `Blocker` and `Major` issues fixed and re-verified.

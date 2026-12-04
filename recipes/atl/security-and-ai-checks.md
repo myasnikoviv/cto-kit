@@ -17,8 +17,8 @@ const CODE_ROOTS = ["src", "worker", "server", "scripts"];
 const DOMAIN_DIRS = ["domain", "core", "prompt", "guardrails"];
 const ORCHESTRATION_OR_INFRA =
   /\bfetch\s*\(|(?:from|require\s*\()\s*['"](?:temporalio|bullmq|langgraph|langchain|llamaindex|express|fastify|axios|openai|anthropic|@anthropic-ai|@google\/genai|@aws-sdk\/client-bedrock|@ai-sdk|@elevenlabs|deepgram|livekit)(?:\/|['"])/i;
-const SECRET_PATTERN = /(?:sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{25,})/;
-const UNSAFE_LOG_PATTERN = /(?:console\.(?:log|info|warn|error|debug)|logger\.(?:info|warn|error|debug))\([^;\n)]*,\s*[^;\n)]*\b(?:token|secret|password|apiKey|transcript)\b/i;
+const SECRET_PATTERN = /(?:sk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{25,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
+const UNSAFE_LOG_PATTERN = /(?:console\.(?:log|info|warn|error|debug)|logger\.(?:info|warn|error|debug))\([^;\n)]*(?:(?:\$\{|,\s*|\(\s*)[A-Za-z0-9_.]*(?:token|secret|password|apiKey|transcript)\b)/i;
 
 function walk(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
