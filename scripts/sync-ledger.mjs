@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Validates ledger schema integrity and syncs .cto-memory/reports/ledger.json -> ledger-data.js.
+ * Validates ledger schema integrity and atomically syncs .cto-memory/reports/ledger.json -> ledger-data.js.
  * Single-writer helper for Orchestrator / Project Manager.
  * Usage: node .cto-kit/scripts/sync-ledger.mjs [--repo <path>]
  */
@@ -10,6 +10,8 @@ import { execFileSync } from "node:child_process";
 
 const ALLOWED_STATUSES = new Set(["BACKLOG", "TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"]);
 const ALLOWED_TYPES = new Set(["audit", "epic", "story", "task", "bug", "review", "security", "e2e", "retrospective", "self-healing", "bar-raiser"]);
+const ALLOWED_GATES = new Set(["G-1", "G-2", "G-3", "G-4", "G-5"]);
+const ALLOWED_GATE_STATUSES = new Set(["PENDING", "PASSED", "FAILED", "SKIPPED"]);
 
 function detectRepoRoot(cwd) {
   try {
@@ -45,18 +47,48 @@ if (!Array.isArray(parsed.tickets) || !Array.isArray(parsed.gates)) {
 }
 
 const errors = [];
+const seenIds = new Set();
+const parentIds = new Set(parsed.tickets.map((t) => t.parentId).filter(Boolean));
+
 for (const t of parsed.tickets) {
-  if (!t.id || typeof t.id !== "string") errors.push("Ticket missing string id");
+  if (!t.id || typeof t.id !== "string") {
+    errors.push("Ticket missing string id");
+    continue;
+  }
+  if (seenIds.has(t.id)) errors.push(`Duplicate ticket id "${t.id}"`);
+  seenIds.add(t.id);
+
   if (!ALLOWED_STATUSES.has(t.status)) errors.push(`${t.id}: invalid status "${t.status}"`);
   if (!ALLOWED_TYPES.has(t.type)) errors.push(`${t.id}: invalid type "${t.type}"`);
+  if (t.gateId !== undefined && t.gateId !== null && !ALLOWED_GATES.has(t.gateId)) {
+    errors.push(`${t.id}: invalid gateId "${t.gateId}"`);
+  }
   if (t.points !== undefined && (typeof t.points !== "number" || !Number.isFinite(t.points) || t.points < 1)) {
     errors.push(`${t.id}: invalid points "${t.points}"`);
   }
+  const isLeafGateTicket = t.gateId && t.status !== "BACKLOG" && t.type !== "epic" && !(t.type === "story" && parentIds.has(t.id));
+  if (isLeafGateTicket && (typeof t.points !== "number" || t.points > 2)) {
+    errors.push(`${t.id}: executable gate ticket must be 1–2 pts (got ${t.points})`);
+  }
 }
+
+for (const t of parsed.tickets) {
+  if (t.parentId && !seenIds.has(t.parentId)) {
+    errors.push(`${t.id}: parentId "${t.parentId}" does not exist in tickets[]`);
+  }
+}
+
+for (const g of parsed.gates) {
+  if (!g || !ALLOWED_GATES.has(g.id)) errors.push(`gates[]: invalid gate id "${g?.id}"`);
+  if (!g || !ALLOWED_GATE_STATUSES.has(g.status)) errors.push(`gates[${g?.id}]: invalid gate status "${g?.status}"`);
+}
+
 if (errors.length) {
   console.error("Ledger schema errors:\n  - " + errors.join("\n  - "));
   process.exit(1);
 }
 
-fs.writeFileSync(dataJsPath, `window.__LEDGER_DATA__ = ${JSON.stringify(parsed)};\n`, "utf8");
+const tmpPath = `${dataJsPath}.${process.pid}.tmp`;
+fs.writeFileSync(tmpPath, `window.__LEDGER_DATA__ = ${JSON.stringify(parsed)};\n`, "utf8");
+fs.renameSync(tmpPath, dataJsPath);
 console.log(`Synced ${dataJsPath} (${parsed.tickets.length} tickets, ${parsed.gates.length} gates).`);

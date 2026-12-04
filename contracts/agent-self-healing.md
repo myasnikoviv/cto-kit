@@ -42,5 +42,5 @@ Whenever Verifier or Independent Reviewer detects a failure (failing test, ATL b
    - Every completed ticket MUST record its `executionLog` (`durationMin`, `attempts`, `issuesHit`, `resolutions`, `systemicFix`) and structured `handoffs[]` before transitioning to `DONE`.
    - At each **Milestone Gate** (`gates[]` in `.cto-memory/reports/ledger.json`), the Orchestrator/Project Manager creates a dedicated **`retrospective` ticket** (`type: "retrospective"`, linked via `gate.selfHealingTicketId`) that aggregates all `executionLog` entries across completed tickets and applies systemic improvements.
 5. **Zero-Context Bar-Raiser Loop (`G-5`, Bounded max 3 rounds):**
-   - After `G-4` passes (including Live E2E screenshots, Security Red-Team, and Cross-Model Review), invoke `bar-raiser` (`Model: "pro"`, strictly zero context — no `.cto-memory/`).
-   - If the Bar-Raiser reports any `Blocker`, `Major`, or verdict below `Hire`, run a targeted Self-Healing pass, re-verify, and spawn a **brand-new** zero-context `bar-raiser` session (max 3 rounds).
+   - After `G-4` passes (including Live E2E screenshots, Security Red-Team, and Independent Review), invoke `bar-raiser` (`Model: "pro"`, strictly zero context — no `.cto-memory/`).
+   - If the Bar-Raiser reports any `Blocker`, `Major`, or verdict other than `APPROVE`/`PASS`/`GO`, run a targeted Self-Healing pass, re-verify, and spawn a **brand-new** zero-context `bar-raiser` session (max 3 rounds). If Round 3 still fails, **STOP immediately and escalate to Human-in-the-Loop (HITL)** with the full report and diff.

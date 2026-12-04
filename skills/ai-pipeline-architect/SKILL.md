@@ -1,12 +1,12 @@
 ---
 name: ai-pipeline-architect
-description: Design AI pipelines separating domain logic from orchestration, with clean ports and a POC -> Production migration path.
+description: Design AI pipelines separating domain logic from orchestration behind clean vendor-free ports, integrating with brownfield production infrastructure or providing a scoped MVP scale-up path.
 ---
 
 # AI Pipeline Architect Skill
 
 ## Goal
-Design an architecture that **runs lean without heavy dependencies in a POC**, while exposing vendor-free ports and adapters whose target production implementation is **derived from the repository's actual stack gravity, workload constraints, and current ecosystem** — never forced into a hardcoded vendor preset.
+Design a **clean, testable AI architecture** that integrates directly into existing brownfield production infrastructure (or runs lean when constrained by `projectProfile.timebox`), exposing vendor-free ports and adapters whose target architecture is **derived from the repository's actual stack gravity, workload constraints, and current ecosystem** — never forced into a hardcoded vendor preset.
 
 ## Input
 `docs/SPEC.md` + `.cto-memory/reports/ledger.json` + target repository conventions & infrastructure manifests (`package.json`, `pyproject.toml`, `wrangler.toml`, `vercel.json`, `Dockerfile`, IaC, CI workflows).
@@ -24,21 +24,21 @@ Design an architecture that **runs lean without heavy dependencies in a POC**, w
 4. **Evaluate Current Ecosystem Dynamically:** AI and cloud tooling evolve rapidly; verify or research current capabilities when selecting concrete target technologies instead of picking from a frozen menu.
 
 ## Architectural Invariants (Non-Negotiable)
-1. **Zero Dead Abstractions:** every port and POC adapter MUST perform a real, reachable runtime role (bounded memory, live wiring, real effect). Never write decorative retry/dedup engines that cannot trigger or unbounded telemetry arrays that nothing reads.
-2. **Separate Domain Logic from Adapters & Orchestration:** pure domain (`PromptBuilder`, `GuardrailEngine`, `types.ts`) never imports React, DOM, HTTP clients, or vendor SDKs. Concrete HTTP/LLM/DB clients (`ModelRouter` implementations, API clients, SQLite stores) are explicitly **adapters**, never misclassified as pure domain in ATL.
-3. **Upstream Protocol & Schema Verification:** verify exact external LLM API constraints before freezing schemas (e.g., OpenAI `strict: true` JSON Schema forbids `minLength`/`minItems`; outer timeout budget MUST exceed sum of inner model fallback timeouts) and trace exact repo event lifecycles (TTFB vs. end-of-turn, disconnect/abort).
-4. **Single Trust-Boundary Sanitizer & Contract-Driven Prompts:** define ONE shared `normalizeUntrustedText` (`<>` + control chars + whitespace) + `scrubPii` helper and enforce `normalize → safety/crisis check → scrubPii` consistently across every field, list, Tier-1 guardrail, and persistence boundary. On storage failure, fall back to a **fail-safe default policy**, never an unrestricted prompt.
+1. **Zero Dead Abstractions:** every port and adapter MUST perform a real, reachable runtime role (bounded memory, live wiring, real effect). Never write decorative retry/dedup engines that cannot trigger or unbounded telemetry arrays that nothing reads.
+2. **Separate Domain Logic from Adapters & Orchestration:** pure domain (`domain/`, `core/`, `policies/`, `types.ts`) never imports UI/DOM, HTTP clients, or vendor SDKs. Concrete HTTP/LLM/DB clients are explicitly **adapters**, never misclassified as pure domain in ATL.
+3. **Upstream Protocol & Schema Verification:** verify exact external LLM API constraints before freezing schemas (outer timeout budget MUST exceed sum of inner model fallback timeouts) and trace exact repo event lifecycles (request/response, streaming, disconnect/abort).
+4. **Single Trust-Boundary Sanitizer & Contract-Driven Prompts:** define ONE shared `normalizeUntrustedText` (`<>` + control chars + whitespace) + `scrubPii` helper and enforce `normalize → policy/safety check → scrubPii` consistently across every field, list, Tier-1 guardrail, and persistence boundary. On storage failure, fall back to a **fail-safe default policy**, never an unrestricted fallback.
 5. **Explicit Ports & Context-Derived Swap Path:**
-   - **Orchestration & Resilience port:** minimal active runner/queue in POC → durable execution / queue / workflow adapter matched to the repo's platform and SLA.
+   - **Orchestration & Resilience port:** reuse existing repo queue/worker or minimal active runner → durable execution / queue / workflow adapter matched to the repo's platform and SLA.
    - **Model Router & Token Budget ports:** priority fallback + fast-fail (`401/402/403`) → unified gateway/router + durable budget meter fit for the target runtime.
    - **Guardrail & Retrieval ports:** fast deterministic pre-check + LLM JSON judge → policy/safety engine and vector/search store aligned with latency and compliance boundaries.
    - **Telemetry port:** bounded PII-scrubbed sink wired to active output/UI → OpenTelemetry / tracing & eval backend fit for the team's observability stack.
 6. **Minimal Runtime Dependencies:** do not pull heavy orchestration or AI frameworks when the repo values minimalism or is constrained by `projectProfile.timebox` — implement lean, real adapters cleanly and document the context-derived production swap in Target Architecture.
 
 ## Output (`docs/ARCHITECTURE.md` + `.cto-memory/shared/contracts.md`)
-1. **`docs/ARCHITECTURE.md` (concise, `≤ 80` lines):**
-   - **POC Architecture (Now):** module diagram, port interfaces, and disjoint file ownership.
-   - **Target Production Architecture (Next / Later):** detected stack gravity, chosen production adapters with 1-line rationale per swap, compliance, and concrete migration triggers.
+1. **`docs/ARCHITECTURE.md` (using `templates/ARCHITECTURE.md`, `≤ 80` lines for new sections; preserve any pre-existing repo documentation):**
+   - **Implemented Architecture (Now):** module diagram, port interfaces, brownfield integration points, and disjoint file ownership.
+   - **Scale-Up Path (Next / Later, if scoped MVP):** detected stack gravity, chosen production adapters with 1-line rationale per swap, compliance, and concrete migration triggers.
 2. **`.cto-memory/shared/contracts.md` (Required for `G-2` `check-gate.mjs`):**
    - Frozen shared types/interfaces + the **5-row Architecture Governance Matrix** (`Protocol & Event-Lifecycle Trace`, `DX, Ports & Deploy Matrix`, `Single Trust-Boundary Sanitizer`, `Zero Dead Abstractions`, `Domain vs. Adapter Boundaries`).
 3. Record `G-2` architectural decisions and risks in `.cto-memory/reports/ledger.json`.

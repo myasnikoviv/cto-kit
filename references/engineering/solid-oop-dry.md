@@ -9,7 +9,7 @@ Mandatory for all new and modified code. Enforced at design time (`ai-pipeline-a
 
 ## 2. SOLID in Practice
 - **S (Single Responsibility):** one module/class = one reason to change. Separate *Transport/HTTP* ≠ *Orchestration* ≠ *Domain Logic* ≠ *Persistence* ≠ *UI Presentation*.
-  - Target ceiling: function ≤ 40–50 lines, file ≤ 250–300 lines, nesting ≤ 3 levels (use early returns).
+  - Target ceiling: function ≤ 40–50 lines, file ≤ 350 lines (aligned with ATL & review gates), nesting ≤ 3 levels (use early returns).
 - **O (Open/Closed):** add new providers, channels, guardrail rules, or strategies by implementing a shared interface or handler table rather than editing `if/else` chains everywhere.
 - **L (Liskov Substitution):** every implementation of a port honors the exact same error, timeout, and boundary-value contract (`null` vs throwing).
 - **I (Interface Segregation):** prefer narrow role-specific interfaces over one fat `GodService`. Inject only what the consumer needs.

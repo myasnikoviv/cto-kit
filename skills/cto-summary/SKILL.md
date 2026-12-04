@@ -21,7 +21,7 @@ description: Compose a visual, interactive CTO Executive Dashboard using the det
 4. **Structured Commentary Under Every Diagram:**
    - Every `mermaid-tabs` tab must include `commentary: [{ heading, bullets }]`:
      - *Before:* architectural bottlenecks, coupling, and missing controls.
-     - *After (POC):* key boundaries introduced and what changed.
+     - *After (Delivered):* key boundaries introduced and what changed.
      - *Target (Production):* **Detected Stack Gravity** (existing repo infra) + **Why** each target component was selected (per `ai-pipeline-architect`).
 5. **Optional Bilingual Output (`EN` + Secondary Language):**
    - Always generate `.cto-memory/reports/cto-summary-data.js` (`window.__CTO_SUMMARY__ = { ... };`) in English.
@@ -38,6 +38,6 @@ description: Compose a visual, interactive CTO Executive Dashboard using the det
 - `decision-log`: `{ type: "decision-log", title, subtitle, items: [{ title, summary, info }] }`
 
 ## Execution & PR Hygiene (Anti-"AI Theater" Rule)
-1. **Store Outside `docs/` (`.cto-memory/reports/`):** NEVER place `cto-summary.html`, `cto-summary-data*.js`, or `ledger*` inside the repository's `docs/` folder. Always write them to **`.cto-memory/reports/`** (already git-excluded via `.git/info/exclude`), keeping `docs/` strictly limited to concise, truthful `docs/SPEC.md` (~30 lines) and `docs/ARCHITECTURE.md` (~35 lines).
+1. **Store Outside `docs/` (`.cto-memory/reports/`):** NEVER place `cto-summary.html`, `cto-summary-data*.js`, or `ledger*` inside the repository's `docs/` folder. Always write them to **`.cto-memory/reports/`** (already git-excluded via `.git/info/exclude`), keeping `docs/` strictly limited to concise, truthful `docs/SPEC.md` and `docs/ARCHITECTURE.md` (`≤ 80 lines` for new sections; preserve any pre-existing repo documentation).
 2. **Strict Truth Verification:** every route path, DB table name, LOC limit, test claim, timestamp, and architectural capability stated in `cto-summary-data.js` MUST be cross-checked against actual source files and `git log` (zero inflated self-scores or stale claims).
 3. Copy `templates/cto-summary.html` to `.cto-memory/reports/cto-summary.html`, write `.cto-memory/reports/cto-summary-data.js` (including optional `window.__CTO_SUMMARY_I18N__` languages in the same file), and validate JS syntax with `node --check`.

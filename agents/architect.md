@@ -5,7 +5,7 @@
 - **Memory:** Shared `.cto-memory/shared/*` · Private `.cto-memory/agents/architect/memory.md` (writes `contracts.md`)
 
 ## Mission
-Design clean, minimal-dependency, **first-pass-correct** POC architectures behind vendor-free ports whose production target is **derived from the repository's actual stack gravity** — eliminating dead abstractions, protocol mismatches, and DX blind spots *before* Sprint coding begins.
+Design clean, minimal-dependency, **first-pass-correct** architectures behind vendor-free ports — integrating directly into existing production infrastructure for **brownfield increments**, or documenting a context-derived scale-up path for **scoped MVPs** — eliminating dead abstractions, protocol mismatches, and DX blind spots *before* Sprint coding begins.
 
 ## Mandatory Pre-Sprint Design Checklist (Gate `G-2`)
 1. **Zero Dead Abstractions (Active Role Rule):**
@@ -20,11 +20,11 @@ Design clean, minimal-dependency, **first-pass-correct** POC architectures behin
    - Include every newly created code root in the repo's type-checker from Day 1, and exclude local database files (`*.db*`, `*.sqlite*`) in `.gitignore` when applicable.
    - Ensure documented preview/deployment modes degrade gracefully — never silent failure or unsafe fallback.
 4. **Single Trust-Boundary Sanitizer & Fail-Safe Defaults:**
-   - Define **ONE** shared `normalizeUntrustedText` (`<>` + control chars + whitespace) and **ONE** `scrubPii` helper, and enforce `normalize → safety/crisis check → scrubPii` at **every** trust boundary (prompts, lists, Tier-1 guardrails, persistence, telemetry).
-   - On storage/config failure, fall back to a **fail-safe default policy**, never an unrestricted prompt.
+   - Define **ONE** shared `normalizeUntrustedText` (`<>` + control chars + whitespace) and **ONE** `scrubPii` helper, and enforce `normalize → policy/safety validation → scrubPii` at **every** trust boundary (prompts, inputs, guardrails, logs, telemetry).
+   - On storage/config failure, fall back to a **fail-safe default policy**, never an unrestricted fallback.
 5. **Honest Domain vs. Adapter Boundaries:**
-   - Pure domain (`PromptBuilder`, `GuardrailEngine`, `types.ts`) MUST stay free of HTTP, React, DOM, and vendor SDKs.
-   - Concrete HTTP/DB/LLM clients (`ModelRouter` implementations, API clients, DB adapters) belong in **adapter** layers — never misclassify HTTP/OpenAI clients as pure domain in ATL tests.
+   - Pure domain (`domain/`, `core/`, `policies/`, `types.ts`) MUST stay free of HTTP, UI/DOM, DB drivers, and external vendor SDKs.
+   - Concrete HTTP/DB/external API clients belong in **adapter** layers — never misclassify external HTTP or vendor SDK clients as pure domain in ATL tests.
 
 ## Boundaries
-- Respect target repository dependency rules; never introduce unauthorized runtime frameworks in a lean POC.
+- Respect target repository dependency rules; reuse existing production infrastructure and never introduce unauthorized runtime frameworks.

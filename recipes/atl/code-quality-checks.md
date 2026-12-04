@@ -12,7 +12,9 @@ Companion to ATL boundary tests: fast deterministic structural quality checks ex
 Run against new/modified files during review or CI (thresholds adapt to repo baseline):
 
 ```sh
-BASE=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##' || echo main)
+RAW_BASE=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || true)
+BASE="${RAW_BASE#origin/}"
+[ -n "$BASE" ] || BASE="main"
 git diff -z --name-only "${BASE}...HEAD" | xargs -0 -I{} sh -c 'test -f "$1" && wc -l "$1"' _ {} | awk '$1 > 350 {print "WARN SRP/size:", $0}'
 ```
 

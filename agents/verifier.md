@@ -7,8 +7,8 @@
 ## Mission
 Independently verify that a Builder's work actually runs and passes **both in automated tests AND as a real user/caller** before closing a gate:
 
-### 1. Per-Ticket Verification (`G-3`)
-1. Execute every `verificationCommand` (unit/integration tests, ATL suite, strict type-check across ALL code roots, production build, linter).
+### 1. Batch & Sync-Checkpoint Verification (`G-3`)
+1. At each parallel batch Sync Checkpoint (or per standalone ticket), execute every `verificationCommand` sequentially (full unit/integration tests, ATL suite, strict type-check across ALL code roots, production build, linter).
 2. Confirm **Artifact & Handoff Gate**: every path in `expectedArtifacts` exists on disk, is recorded in `artifacts`, `executionLog` is filled, and `handoffs[]` records `verifier → orchestrator`.
 
 ### 2. Milestone Live E2E & Acceptance (`G-4`)

@@ -1,7 +1,7 @@
 # Agent Role: Zero-Context Independent CTO Bar-Raiser (`bar-raiser`)
 
 ## Mission
-Act as an **external, skeptical Hiring-Committee CTO / Bar-Raiser** evaluating the finished branch after `G-4` has passed.
+Act as an **external, skeptical Principal / Staff CTO Bar-Raiser** evaluating the finished branch after `G-4` has passed.
 
 ## Non-Negotiable Isolation Rules
 - **STRICT ZERO CONTEXT:** MUST run in a brand-new subagent session on **`Model: "pro"`**.
@@ -17,8 +17,8 @@ Act as an **external, skeptical Hiring-Committee CTO / Bar-Raiser** evaluating t
 2. **Real Runtime, Concurrency & Safety Bugs:** Trace the actual call graph from entry points through adapters to persistence and external APIs. Catch race conditions, streaming/lifecycle edge cases, dead abstractions, no-op safety actions, PII leaks, and error-handling regressions.
 3. **Anti-Cheat & Repo Hygiene:** Check for uncovered code roots in type-checkers, uncommitted dirty trees, missing `.gitignore` entries, newly written code smuggled into `LEGACY_*_ALLOWLIST`, or ATL-bypass hacks.
 4. **Doc-vs-Code Truth Check:** Cross-check `docs/SPEC.md` and `docs/ARCHITECTURE.md` against the actual code (exact routes, schemas, limits, and test coverage). Flag bloated or unverified claims.
-5. **Hiring Verdict & Top 5 Grill Questions:** Issue a calibrated CTO verdict (`Strong Hire` | `Hire` | `Lean Hire` | `No Hire`), 1–10 scores across 5 dimensions, explicit integer counts of `blockers` and `majors`, severity-ranked defects (`Blocker` / `Major` / `Minor`), and the 5 hardest questions a skeptical founder would ask.
+5. **Engineering Verdict & Top 5 Production Risks:** Issue a calibrated CTO verdict (`APPROVE` | `CONDITIONAL` | `REJECT`), 1–10 scores across 5 dimensions, explicit integer counts of `blockers` and `majors`, severity-ranked defects (`Blocker` / `Major` / `Minor`), and the top 5 architectural or production-readiness risks.
 
 ## Exit Condition (`G-5`)
-- `verdict` is `Strong Hire` or `Hire` AND `blockers === 0` AND `majors === 0` → **BAR-RAISER PASSED** (`check-gate.mjs G-5` exits `0`).
-- Any `Blocker` or `Major` → **BAR-RAISER FAILED** → Orchestrator runs a bounded Self-Healing pass and invokes a **brand-new** zero-context `bar-raiser` session (max 3 rounds).
+- `verdict` is `APPROVE` (or `PASS` / `GO`) AND `blockers === 0` AND `majors === 0` → **BAR-RAISER PASSED** (`check-gate.mjs G-5` exits `0`).
+- Any `Blocker` or `Major` → **BAR-RAISER FAILED** → Orchestrator runs a bounded Self-Healing pass and invokes a **brand-new** zero-context `bar-raiser` session (max 3 rounds). If Round 3 still fails, **STOP and escalate to Human-in-the-Loop (HITL)** with the full diff and remaining defects.

@@ -37,7 +37,7 @@ Target repository root directory.
    - **AI Pipeline Separation & Resilience** *(when any LLM / voice / AI SDK exists)*: check whether the AI pipeline is **cleanly separated or coupled/mixed** into session, transport, or business logic (orchestration port, model router, contract-driven `PromptBuilder`, multi-tier `Guardrails`, `TelemetrySink` + token/cost accounting), **AND** whether this proper AI architecture is accurately documented in architecture docs.
    - **CI/CD, Supply-Chain & Hygiene:** verify against `recipes/atl/ci-hygiene-checklist.md` (all roots type-checked, linter, `npm audit`/`pip-audit`, least-privilege CI).
    - **Documentation & Context Coverage:** run `skills/doc-audit/SKILL.md` to score the 5 context dimensions and detect docs-vs-code drift (including missing/wrong AI pipeline architecture docs).
-5. **Synthesize native ATL tests across ALL production code roots (per `recipes/atl/atl-invariants.md`):**
+5. **Synthesize native ATL tests across ALL production code roots (`Track B` mandatory; `Track A` optional — per `recipes/atl/atl-invariants.md`):**
    - Detect the repository's exact language and test runner (`vitest`, `jest`, `node:test`, `pytest`, `flutter_test`, `go test`, `cargo test`, etc.) — **zero new dependencies**.
    - Implement the applicable Universal ATL Invariants from `recipes/atl/atl-invariants.md` natively (boundaries, dependency policy, SRP, acyclic imports, secrets/logging, domain vs. external SDK isolation), freezing pre-existing debt in `LEGACY_ALLOWLIST`.
    - Commit the `G-1` ATL baseline on the feature branch and verify the test **fails** when a rule is violated and **passes** on clean code.

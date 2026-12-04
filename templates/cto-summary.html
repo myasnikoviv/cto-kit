@@ -26,6 +26,8 @@
     .subtitle { margin: 0; color: var(--muted); font-size: 13.5px; max-width: 740px; }
     .hero-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .verdict { padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(34,197,94,.16); color: var(--pass); border: 1px solid rgba(34,197,94,.4); box-shadow: 0 0 24px rgba(34,197,94,.16); }
+    .verdict.warn { background: rgba(245,158,11,.16); color: var(--warn); border-color: rgba(245,158,11,.45); box-shadow: 0 0 24px rgba(245,158,11,.16); }
+    .verdict.danger { background: rgba(239,68,68,.16); color: var(--danger); border-color: rgba(239,68,68,.45); box-shadow: 0 0 24px rgba(239,68,68,.16); }
     .lang-switch { display: inline-flex; background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 2px; gap: 2px; }
     .lang-btn { border: none; background: transparent; color: var(--muted); font-size: 11px; font-weight: 700; padding: 5px 11px; border-radius: 999px; cursor: pointer; letter-spacing: .05em; }
     .lang-btn.active { background: var(--accent); color: #06101c; }
@@ -224,9 +226,10 @@
     function buildRadarSvg(axes) {
       if (!Array.isArray(axes) || axes.length === 0) return "";
       const cx = 250, cy = 175, r = 108, n = axes.length;
-      const pt = (i, val) => {
+      const clamp = (v) => Math.max(0, Math.min(100, Number(v) || 0));
+      const pt = (i, val, raw = false) => {
         const ang = (Math.PI * 2 * i) / n - Math.PI / 2;
-        const dist = (val / 100) * r;
+        const dist = ((raw ? val : clamp(val)) / 100) * r;
         return [cx + dist * Math.cos(ang), cy + dist * Math.sin(ang)];
       };
       const rings = [25, 50, 75, 100].map((v) =>
@@ -234,7 +237,7 @@
       ).join("");
       const spokes = axes.map((m, i) => {
         const [x, y] = pt(i, 100);
-        const [lx, ly] = pt(i, 126);
+        const [lx, ly] = pt(i, 122, true);
         const anchor = lx < cx - 18 ? "end" : lx > cx + 18 ? "start" : "middle";
         const label = m.label || m.axis || "";
         return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#24324d" stroke-width="1" />
@@ -285,7 +288,7 @@
               return `<div class="pillar-row ${id >= 0 ? "clickable" : ""}" ${id >= 0 ? `data-info="${id}"` : ""}>
                 <span class="pillar-name">${esc(m.axis)}${id >= 0 ? `<span class="info-dot">i</span>` : ""}</span>
                 <span class="pillar-score">${m.before}% → ${m.after}% (${m.after >= m.before ? "+" : ""}${m.after - m.before}%)</span>
-                <div class="bar-track"><div class="bar-after" style="width:${m.after}%"></div><div class="bar-before" style="width:${m.before}%"></div></div>
+                <div class="bar-track"><div class="bar-before" style="width:${Math.max(0, Math.min(100, Number(m.before) || 0))}%"></div><div class="bar-after" style="width:${Math.max(0, Math.min(100, Number(m.after) || 0))}%"></div></div>
                 <span class="pillar-chip">${esc(m.summary || "")}</span>
               </div>`;
             }).join("")}</div>
@@ -347,8 +350,8 @@
             </div>`;
           }).join("")}</div>
           <div class="tb-stack">${rows.map((r, i) => {
-            const pct = Math.max(2, Math.round(((Number(r.minutes) || 0) / total) * 100));
-            return `<div class="tb-seg" style="width:${pct}%;background:${palette[i % palette.length]};" title="${esc(r.phase)}: ${esc(r.duration)}"></div>`;
+            const flexVal = Math.max(0.02, (Number(r.minutes) || 0) / total);
+            return `<div class="tb-seg" style="flex:${flexVal} 1 0%;background:${palette[i % palette.length]};" title="${esc(r.phase)}: ${esc(r.duration)}"></div>`;
           }).join("")}</div>
           <div class="tb-rows">${rows.map((r, i) => {
             const id = registerInfo(r.info);
@@ -430,7 +433,10 @@
       }
       if (window.mermaid && box) {
         try {
-          mermaid.initialize({ startOnLoad: false, theme: "dark", themeVariables: { primaryColor: "#162238", primaryTextColor: "#eef4fc", primaryBorderColor: "#38bdf8", lineColor: "#60a5fa", secondaryColor: "#1b2842", tertiaryColor: "#0f172a" } });
+          if (!window.__MERMAID_INITED__) {
+            mermaid.initialize({ startOnLoad: false, theme: "dark", themeVariables: { primaryColor: "#162238", primaryTextColor: "#eef4fc", primaryBorderColor: "#38bdf8", lineColor: "#60a5fa", secondaryColor: "#1b2842", tertiaryColor: "#0f172a" } });
+            window.__MERMAID_INITED__ = true;
+          }
           const { svg } = await mermaid.render(`mmd_${secIdx}_${tab.id}_${Date.now()}`, tab.code);
           box.innerHTML = svg;
           return;
@@ -447,7 +453,11 @@
       document.getElementById("eyebrow").textContent = d.eyebrow || "";
       document.getElementById("title").textContent = d.title || "";
       document.getElementById("subtitle").textContent = d.subtitle || "";
-      document.getElementById("verdict").textContent = d.verdict || "";
+      const verdictEl = document.getElementById("verdict");
+      verdictEl.textContent = d.verdict || "";
+      verdictEl.className = "verdict";
+      const vTone = d.verdictTone || (/NO-GO|REJECT|BLOCK|FAIL/i.test(d.verdict || "") ? "danger" : /CONDITIONAL|WARN/i.test(d.verdict || "") ? "warn" : "");
+      if (vTone) verdictEl.classList.add(vTone);
 
       // Language toggle (shown only if 2+ datasets loaded)
       const langs = Object.keys(DATASETS);
@@ -476,9 +486,16 @@
       const root = document.getElementById("root");
       root.innerHTML = (d.sections || []).map((sec, idx) => renderSection(sec, idx)).join("");
 
-      // Bind info popups
+      // Bind info popups with keyboard accessibility
       document.querySelectorAll("[data-info]").forEach((el) => {
+        if (el.tagName !== "BUTTON") {
+          el.setAttribute("tabindex", "0");
+          el.setAttribute("role", "button");
+        }
         el.addEventListener("click", () => openModal(Number(el.dataset.info)));
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openModal(Number(el.dataset.info)); }
+        });
       });
 
       // Bind & render Mermaid tab sections

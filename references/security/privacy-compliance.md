@@ -1,12 +1,12 @@
 # Security, Data Privacy & Legal Compliance Standard
 
-Mandatory standards for code security and data protection (covering **EU GDPR**, **US CCPA/CPRA**, and **children's data — COPPA / GDPR-K**). Applied in `repo-audit`, `spec-intake`, `ai-pipeline-architect`, and `independent-review`.
+Mandatory standards for code security and data protection (covering **EU GDPR**, **US CCPA/CPRA**, and optional domain add-ons such as **minors' data — COPPA / GDPR-K** when applicable). Applied in `repo-audit`, `spec-intake`, `ai-pipeline-architect`, and `independent-review`.
 
 ---
 
 ## 1. Application Security (AppSec)
 - **Secrets Hygiene:** no API keys, tokens, or passwords in client bundles, source files, or logs. Provider secrets stay server-side behind short-lived client tokens and budget caps.
-- **AuthN / AuthZ & Isolation:** separate roles and surfaces (e.g., admin/parent vs. public/child client; separate origins or strict API authorization).
+- **AuthN / AuthZ & Isolation:** separate roles and surfaces (e.g., privileged/admin vs. unprivileged/public client; separate origins or strict API authorization).
 - **Input Validation & Injection Defense:** strict schema validation at boundaries; parameterized SQL queries; XSS protection; **Prompt Injection isolation** (separate system policy from untrusted user input).
 - **Rate Limits & Timeouts:** every external call (especially LLMs) enforces a hard timeout (`AbortSignal`), payload size limit, and request/budget cap.
 
@@ -23,8 +23,8 @@ Mandatory standards for code security and data protection (covering **EU GDPR**,
 ### US Privacy (CCPA / CPRA)
 - Right to access, right to delete, and strict prohibition on selling or leaking PII to third-party analytics/ad networks.
 
-### Children's Data (COPPA — US, GDPR-K Art. 8 — EU)
-When a product involves children or family profiles, apply **elevated controls**:
+### Optional Domain Add-On: Minors' Data (COPPA — US, GDPR-K Art. 8 — EU)
+Apply **only** when the product handles children or family profiles:
 1. **Verifiable Parental Consent & Role Separation:**
    - Adults/parents control rules, profiles, and deletion; children cannot access policy settings, system prompts, or admin controls.
    - If full auth/consent is deferred within the current `projectProfile.timebox`, log it explicitly in `SPEC.md` and `.cto-memory/reports/ledger.json` as a **Production Blocker**.

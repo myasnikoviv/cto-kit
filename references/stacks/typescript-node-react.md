@@ -7,10 +7,10 @@
 
 ## 2. Node.js Backend
 - **Thin HTTP/Transport Layer:** routers parse/validate input, call a domain/application service, and map results to HTTP status codes. No business rules or SQL inside route handlers.
-- **Zero-Bloat in POC:** Node 22+/24 provides built-in `node:http`, `node:sqlite`, `node:test`, and native `.ts` execution — avoid Express/Prisma/ORMs unless justified.
+- **Minimal Dependencies:** Node 20+ provides built-in `node:http`, `node:test`, and (in Node 22+) `node:sqlite` — reuse existing repo frameworks or built-ins instead of adding unnecessary ORMs/middleware.
 - **Resilience:** enforce `AbortSignal.timeout(...)` on all external HTTP/LLM calls, handle `SIGINT`/`SIGTERM` graceful shutdown, and close connections cleanly.
 
 ## 3. React / Frontend
 - **Presentation ≠ Logic ≠ Transport:** UI components do not couple to raw API/WebSocket/SDK internals; communicate via hooks, adapters, or an `EventBus`.
-- **High-Frequency State:** 60–100 Hz data (audio frames, animations, progress bars) lives in `useRef` + `requestAnimationFrame`, **never** in `useState` (zero renders per frame).
+- **High-Frequency State:** 60–100 Hz data (canvas streams, animations, progress bars) lives in `useRef` + `requestAnimationFrame`, **never** in `useState` (zero renders per frame).
 - **Stale Async Guard:** guard against unmount and double-clicks using generation counters / abort controllers.

@@ -1,7 +1,7 @@
 # cto-kit Onboarding & Orchestration Guide
 
 > **Orchestrator Instructions.**
-> This file is the single entry point for applying `cto-kit` to any target repository. If `.cto-kit/` is not yet mounted, run `<path-to-cto-kit>/install.sh` from inside the repo (mounts `.cto-kit/`, registers skills, initializes `.cto-memory/reports/`, and excludes them via local `git info/exclude`). **Always create/switch to a feature branch (never work directly on `main`/`master`) and commit the `G-1` ATL baseline.** Never add local dashboards/ledgers into `docs/` (preserve pre-existing repo docs; add only concise `docs/SPEC.md` and `docs/ARCHITECTURE.md`).
+> This file is the single entry point for applying `cto-kit` to any target repository. If `.cto-kit/` is not yet mounted, run `<path-to-cto-kit>/install.sh` from inside the repo (mounts `.cto-kit/`, registers skills, initializes `.cto-memory/reports/`, and excludes them via local `git info/exclude`). **Always create/switch to a feature branch (never work directly on `main`/`master`) and commit the `G-1` ATL baseline.** Never add local dashboards/ledgers into `docs/` (preserve pre-existing repo docs; if `docs/ARCHITECTURE.md` already exists, append a dated ADR/increment section or create `docs/ARCHITECTURE.<feature>.md` per `templates/ARCHITECTURE.md`).
 
 ---
 
@@ -62,7 +62,7 @@ All 9 roles are defined in `agents/` (`orchestrator.md`, `product-manager.md`, `
 | **Verifier (QA & Live E2E)** | `agents/verifier.md` | `Flash` (`G-3`) · `Pro` + Browser/CLI (`G-4`) | Unit/ATL verification + Live E2E (screenshots in `.cto-memory/reports/screenshots/` for Web UI) |
 | **Security & AI Red-Team** | `agents/security-tester.md` | **Top Reasoning (`Pro`)** | OWASP/CORS, PII scrubbing, Prompt Injection, infra-degraded vs Red-Flag checks |
 | **Independent Reviewer** | `agents/reviewer.md` | **Top Reasoning (`Pro`)** (Clean Context) | Unbiased `git diff` audit against `REVIEW_GATE.md` |
-| **Zero-Context Bar-Raiser** | `agents/bar-raiser.md` | **Top Reasoning (`Pro`)** (Zero Context) | External CTO Hiring-Committee evaluation (`G-5`, no `.cto-memory/` access) |
+| **Zero-Context Bar-Raiser** | `agents/bar-raiser.md` | **Top Reasoning (`Pro`)** (Zero Context) | External Principal/Staff CTO Bar-Raiser evaluation (`G-5`, no `.cto-memory/` access) |
 
 ### Parallel Execution Rules
 1. **Contracts First, Then Fan-Out:** never launch parallel builders until shared types/interfaces are frozen in `ARCHITECTURE.md` and file ownership is disjoint in `.cto-memory/reports/ledger.json`.

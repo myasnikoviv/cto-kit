@@ -16,13 +16,15 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
   "projectProfile": {
     "track": "B",
     "timebox": "open",
+    "baseBranch": "main",
+    "ignoreTsRoots": [],
     "hasWebUi": true,
     "hasAiPipeline": true,
     "atlPaths": ["src/architecture.test.ts"]
   },
   "updatedAt": "2026-12-03T20:00:00Z",
   "sprints": [
-    { "id": "S-1", "name": "Interview / Audit & MVP", "goal": "...", "status": "ACTIVE" }
+    { "id": "S-1", "name": "Brownfield Audit & Feature Delivery", "goal": "...", "status": "ACTIVE" }
   ],
   "epics": [
     { "id": "E-1", "title": "Engineering Audit & Guardrails", "sprintId": "S-1", "status": "IN_PROGRESS" }

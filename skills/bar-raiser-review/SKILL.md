@@ -1,6 +1,6 @@
 ---
 name: bar-raiser-review
-description: Run a strictly zero-context, read-only Pro-model CTO Bar-Raiser evaluation after all sprint gates pass, feeding any blockers/majors into a bounded self-healing loop until Strong Hire.
+description: Run a strictly zero-context, read-only Pro-model CTO Bar-Raiser evaluation after all sprint gates pass, feeding any blockers/majors into a bounded self-healing loop until APPROVE.
 ---
 
 # Bar-Raiser Review Skill
@@ -23,6 +23,6 @@ Prevent confirmation bias, "AI theater", broken out-of-the-box DX, and subtle ru
    - Never explain "why we took shortcuts" or summarize our own work in the prompt. Let the Bar-Raiser discover the truth directly from `git diff`, source files, `README.md`, `docs/`, tests, and build outputs.
 3. **Record Report & Run Bounded Self-Healing Loop:**
    - The **Orchestrator** saves the Bar-Raiser's verbatim report to `.cto-memory/reports/bar-raiser-report.md` and updates the `G-5` ticket (`type: "bar-raiser"`, `verdict`, `blockers`, `majors`, `expectedArtifacts: [".cto-memory/reports/bar-raiser-report.md"]`, `artifacts: [".cto-memory/reports/bar-raiser-report.md"]`) in `.cto-memory/reports/ledger.json`, then runs `node .cto-kit/scripts/sync-ledger.mjs`.
-   - If `blockers > 0` or `majors > 0` (or verdict is not `Hire` / `Strong Hire`):
-     - Create targeted `type: "self-healing"` tickets, execute them, re-run verification, and spawn a **brand-new** zero-context `bar-raiser` session (up to `maxRounds = 3`).
+   - If `blockers > 0` or `majors > 0` (or verdict is not `APPROVE` / `PASS` / `GO`):
+     - Create targeted `type: "self-healing"` tickets, execute them, re-run verification, and spawn a **brand-new** zero-context `bar-raiser` session (up to `maxRounds = 3`). If Round 3 still fails, **STOP and escalate to Human-in-the-Loop (HITL)** with the report and diff.
    - Run `node .cto-kit/scripts/check-gate.mjs G-5` — exit code `0` confirms `G-5`; mark `G-5` as `PASSED` in `.cto-memory/reports/ledger.json` and run `node .cto-kit/scripts/sync-ledger.mjs` so `ledger-data.js` stays in sync.

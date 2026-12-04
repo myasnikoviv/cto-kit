@@ -100,7 +100,7 @@
     let state = { data: null, view: "scrum", sprint: "ALL", epic: "ALL", fileHandle: null, timer: null };
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const isFileLike = (s) => /[\/.]/.test(s) && !/\s{2,}/.test(s);
+    const isFileLike = (s) => typeof s === "string" && !/\s/.test(s.trim()) && (s.includes("/") || /\.[a-z0-9]{1,8}$/i.test(s.trim()));
     const renderItemChips = (items, emptyText = "None") => {
       if (!items?.length) return `<span style="color:var(--muted);font-size:12px;">${emptyText}</span>`;
       return `<div class="chip-list">${items.map((item) => {
@@ -145,7 +145,7 @@
               ${t.gateId ? `<span class="tag sprint">${esc(t.gateId)}</span>` : ""}
               <span class="tag type-${esc(t.type)}">${esc(t.type?.toUpperCase())}</span>
               <span class="tag pts">${t.points ?? "?"} pts</span>
-              ${t.verdict ? `<span class="status-pill ${/PASS|Hire/i.test(t.verdict) ? "PASS" : "GAP"}">${esc(t.verdict)}${typeof t.blockers === "number" ? ` (B:${t.blockers} M:${t.majors ?? 0})` : ""}</span>` : ""}
+              ${t.verdict ? `<span class="status-pill ${/PASS|APPROVE|GO|Hire/i.test(t.verdict) ? "PASS" : "GAP"}">${esc(t.verdict)}${typeof t.blockers === "number" ? ` (B:${t.blockers} M:${t.majors ?? 0})` : ""}</span>` : ""}
               ${t.modelTier ? `<span class="tag">${esc(t.modelTier)}</span>` : ""}
               ${t.stream ? `<span class="tag">${esc(t.stream)}</span>` : ""}
             </div>
@@ -153,7 +153,7 @@
             <div class="tags" style="margin-top:8px;">
               ${sprint ? `<span class="tag sprint">🏃 ${esc(sprint.id)}: ${esc(sprint.name)}</span>` : `<span class="badge">Unscheduled Sprint</span>`}
               ${epic ? `<span class="tag epic">◈ ${esc(epic.id)}: ${esc(epic.title)}</span>` : ""}
-              ${t.parentId ? `<span class="tag child" style="cursor:pointer;" onclick="openModal('${esc(t.parentId)}')">↳ Parent: ${esc(t.parentId)}</span>` : ""}
+              ${t.parentId ? `<span class="tag child" style="cursor:pointer;" data-ticket-id="${esc(t.parentId)}">↳ Parent: ${esc(t.parentId)}</span>` : ""}
             </div>
           </div>
           <button onclick="document.getElementById('ticket-modal').close()">✕</button>
@@ -173,15 +173,21 @@
           ${t.verificationCommands?.length ? `<div class="modal-section"><h4>Verification Commands</h4>${t.verificationCommands.map((c) => `<code class="cmd-chip">$ ${esc(c)}</code>`).join("")}</div>` : ""}
           ${t.handoffs?.length ? `<div class="modal-section"><h4>Role Handoffs (${t.handoffs.length})</h4><div style="display:flex;flex-direction:column;gap:6px;">${t.handoffs.map((h) => `<div class="check-item"><span class="status-pill PASS">${esc(h.status || "OK")}</span><span><strong>${esc(h.from)} → ${esc(h.to)}</strong>${h.evidence ? ` · ${esc(h.evidence)}` : ""}${h.at ? ` <small style="color:var(--muted)">(${esc(h.at)})</small>` : ""}</span></div>`).join("")}</div></div>` : (t.handoff ? `<div class="modal-section"><h4>Role Handoff</h4><span class="text-chip">${esc(t.handoff)}</span></div>` : "")}
           ${t.executionLog ? `<div class="modal-section"><h4>Execution Log</h4><div class="tags"><span class="tag">⏱ ${esc(t.executionLog.durationMin ?? "?")} min</span><span class="tag">↻ ${esc(t.executionLog.attempts ?? 1)} attempt(s)</span>${t.executionLog.systemicFix ? `<span class="tag epic">Fix: ${esc(t.executionLog.systemicFix)}</span>` : ""}</div>${t.executionLog.issuesHit?.length ? `<div style="font-size:12px;color:var(--warn);margin-top:6px;">Issues: ${esc(t.executionLog.issuesHit.join("; "))}</div>` : ""}${t.executionLog.resolutions?.length ? `<div style="font-size:12px;color:var(--pass);margin-top:4px;">Resolutions: ${esc(t.executionLog.resolutions.join("; "))}</div>` : ""}</div>` : ""}
-          ${children.length ? `<div class="modal-section"><h4>Child Tickets (${children.length})</h4><div class="chip-list">${children.map((c) => `<span class="text-chip" style="cursor:pointer;" onclick="openModal('${esc(c.id)}')"><span class="status-pill ${esc(c.status)}" style="margin-right:6px;">${esc(c.status)}</span>${esc(c.id)}: ${esc(c.title)}</span>`).join("")}</div></div>` : ""}
+          ${children.length ? `<div class="modal-section"><h4>Child Tickets (${children.length})</h4><div class="chip-list">${children.map((c) => `<span class="text-chip" style="cursor:pointer;" data-ticket-id="${esc(c.id)}"><span class="status-pill ${esc(c.status)}" style="margin-right:6px;">${esc(c.status)}</span>${esc(c.id)}: ${esc(c.title)}</span>`).join("")}</div></div>` : ""}
         </div>
       `;
       if (!modal.open) modal.showModal();
     }
 
+    function leafTickets(tickets) {
+      const parentIds = new Set((state.data?.tickets || []).map((t) => t.parentId).filter(Boolean));
+      return tickets.filter((t) => t.type !== "epic" && !(t.type === "story" && parentIds.has(t.id)));
+    }
+
     function renderStats(tickets) {
-      const totalPts = tickets.reduce((s, t) => s + (Number(t.points) || 0), 0);
-      const donePts = tickets.filter((t) => t.status === "DONE").reduce((s, t) => s + (Number(t.points) || 0), 0);
+      const leaves = leafTickets(tickets);
+      const totalPts = leaves.reduce((s, t) => s + (Number(t.points) || 0), 0);
+      const donePts = leaves.filter((t) => t.status === "DONE").reduce((s, t) => s + (Number(t.points) || 0), 0);
       const gaps = (state.data?.findings || []).filter((f) => f.status === "GAP").length;
       document.getElementById("stats").innerHTML = `
         <div class="stat">Sprints / Epics<strong>${(state.data?.sprints || []).length} / ${(state.data?.epics || []).length}</strong></div>
@@ -196,7 +202,7 @@
       return `<div class="board">${STATUSES.map((st) => {
         const items = tickets.filter((t) => t.status === st);
         return `<div class="col"><h3><span>${st}</span><span>${items.length}</span></h3>${items.map((t) => `
-          <div class="card" onclick="openModal('${esc(t.id)}')">
+          <div class="card" data-ticket-id="${esc(t.id)}">
             <div class="card-top"><span>${esc(t.id)} · ${esc(t.type)}</span><span>${esc(t.sprintId || "backlog")}</span></div>
             <div class="card-title">${esc(t.title)}</div>
             <div class="tags">
@@ -222,7 +228,7 @@
         epicTickets.filter((t) => t.parentId && !parents.some((p) => p.id === t.parentId)).forEach((orphan) => rows.push(orphan));
         if (!rows.length) return "";
         return `<div class="tree-group"><div class="tree-header"><span>◈ ${esc(epic.id)}: ${esc(epic.title)}</span><span class="status-pill ${esc(epic.status || "BACKLOG")}">${esc(epic.status || "BACKLOG")} · ${rows.length} items</span></div>` +
-          rows.map((t) => `<div class="tree-row" onclick="openModal('${esc(t.id)}')">
+          rows.map((t) => `<div class="tree-row" data-ticket-id="${esc(t.id)}">
             <span>${esc(t.id)}</span>
             <span class="${t._isChild ? "indent" : ""}">${t._isChild ? "↳ " : ""}${esc(t.title)}</span>
             <span>${esc(t.sprintId || "-")}</span>
@@ -234,12 +240,13 @@
     }
 
     function renderEpicsAndSprints() {
-      const allTickets = state.data?.tickets || [];
-      const sprints = state.data?.sprints || [];
-      const epics = state.data?.epics || [];
+      const allTickets = filteredTickets();
+      const sprints = (state.data?.sprints || []).filter((s) => state.sprint === "ALL" || s.id === state.sprint);
+      const epics = (state.data?.epics || []).filter((e) => state.epic === "ALL" || e.id === state.epic);
       const progressCard = (title, id, status, sub, items) => {
-        const pts = items.reduce((s, t) => s + (Number(t.points) || 0), 0);
-        const done = items.filter((t) => t.status === "DONE").reduce((s, t) => s + (Number(t.points) || 0), 0);
+        const leaves = leafTickets(items);
+        const pts = leaves.reduce((s, t) => s + (Number(t.points) || 0), 0);
+        const done = leaves.filter((t) => t.status === "DONE").reduce((s, t) => s + (Number(t.points) || 0), 0);
         const pct = pts ? Math.round((done / pts) * 100) : 0;
         return `<div class="panel">
           <h3><span>${esc(id)}: ${esc(title)}</span><span class="status-pill ${esc(status)}">${esc(status)}</span></h3>
@@ -248,7 +255,7 @@
           <div style="font-size:12px;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:10px;">
             <span>${items.length} tickets</span><span>${done} / ${pts} pts (${pct}%)</span>
           </div>
-          <div class="chip-list">${items.map((t) => `<span class="text-chip" style="cursor:pointer;" onclick="openModal('${esc(t.id)}')"><span class="status-pill ${esc(t.status)}" style="margin-right:6px;">${esc(t.status)}</span>${esc(t.id)} (${t.points ?? "?"}pt)</span>`).join("")}</div>
+          <div class="chip-list">${items.map((t) => `<span class="text-chip" style="cursor:pointer;" data-ticket-id="${esc(t.id)}"><span class="status-pill ${esc(t.status)}" style="margin-right:6px;">${esc(t.status)}</span>${esc(t.id)} (${t.points ?? "?"}pt)</span>`).join("")}</div>
         </div>`;
       };
       const gates = state.data?.gates || [];
@@ -269,8 +276,8 @@
         <table><thead><tr><th>ID</th><th>Rule</th><th>Source</th><th>In CI?</th><th>Occurrences</th><th>Status</th><th>Ticket</th></tr></thead>
         <tbody>${rules.map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.rule)}</td><td>${esc(r.source)}</td><td>${r.enforcedInCi ? "Yes" : "No"}</td><td>${esc(r.occurrences)}</td><td><span class="status-pill ${esc(r.status)}">${esc(r.status)}</span></td><td>${esc(r.ticketId || "-")}</td></tr>`).join("")}</tbody></table>
         <h3>Architecture, AI Pipeline &amp; Security Findings</h3>
-        <table><thead><tr><th>ID</th><th>Area</th><th>Finding</th><th>Occurrences</th><th>Horizon</th><th>Status</th><th>Ticket</th></tr></thead>
-        <tbody>${findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.area)}</td><td>${esc(f.finding)}<br><small style="color:var(--muted)">${esc(f.location || "")}</small></td><td>${esc(f.occurrences)}</td><td>${esc(f.horizon)}</td><td><span class="status-pill ${esc(f.status)}">${esc(f.status)}</span></td><td>${esc(f.ticketId || "-")}</td></tr>`).join("")}</tbody></table>
+        <table><thead><tr><th>ID</th><th>Area</th><th>Finding &amp; Impact</th><th>Occurrences</th><th>Horizon</th><th>Status</th><th>Ticket</th></tr></thead>
+        <tbody>${findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.area)}</td><td>${esc(f.finding)}${f.impact ? `<br><small style="color:var(--warn)">Impact: ${esc(f.impact)}</small>` : ""}${f.location ? `<br><small style="color:var(--muted)">${esc(f.location)}</small>` : ""}</td><td>${esc(f.occurrences)}</td><td>${esc(f.horizon)}</td><td><span class="status-pill ${esc(f.status)}">${esc(f.status)}</span></td><td>${esc(f.ticketId || "-")}</td></tr>`).join("")}</tbody></table>
       `;
     }
 
@@ -325,11 +332,19 @@
       clearInterval(state.timer);
       if (e.target.checked) state.timer = setInterval(refreshLedger, 3000);
     });
+    document.addEventListener("click", (e) => {
+      const target = e.target.closest("[data-ticket-id]");
+      if (target) openModal(target.dataset.ticketId);
+    });
     document.getElementById("pick-file-btn").addEventListener("click", async (e) => {
       if (window.showOpenFilePicker) {
         e.preventDefault();
-        const [handle] = await window.showOpenFilePicker({ types: [{ description: "JSON", accept: { "application/json": [".json"] } }] });
-        if (handle) { state.fileHandle = handle; await refreshLedger(); }
+        try {
+          const [handle] = await window.showOpenFilePicker({ types: [{ description: "JSON", accept: { "application/json": [".json"] } }] });
+          if (handle) { state.fileHandle = handle; await refreshLedger(); }
+        } catch (err) {
+          if (err?.name !== "AbortError") console.error(err);
+        }
       }
     });
     document.getElementById("file-input").addEventListener("change", (e) => {
@@ -337,7 +352,11 @@
       if (file) file.text().then((txt) => loadJson(JSON.parse(txt)));
     });
 
-    refreshLedger();
+    refreshLedger().then((ok) => {
+      if (!ok && !state.data) {
+        document.getElementById("content").innerHTML = `<div class="empty">No ledger data loaded. Run <code>node .cto-kit/scripts/sync-ledger.mjs</code> or click <strong>Open ledger.json</strong> above.</div>`;
+      }
+    });
   </script>
 </body>
 </html>

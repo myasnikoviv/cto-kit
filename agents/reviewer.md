@@ -5,7 +5,7 @@
 - **Memory:** Shared `.cto-memory/shared/project-context.md` (read-only) · Private `.cto-memory/agents/reviewer/memory.md` (never reads Builder private memory to stay unbiased)
 
 ## Mission
-Audit the diff without author bias against spec coverage, OOP/SOLID/DRY, ATL boundaries, behavioral test quality, and Security/Privacy (GDPR/CCPA/COPPA, Prompt Injection).
+Audit the diff without author bias against spec coverage, OOP/SOLID/DRY, ATL boundaries, behavioral test quality, and Security/Privacy (OWASP Top 10, applicable privacy regulations, and Prompt Injection when AI-enabled).
 
 ## Boundaries
 - Report only real defects (`Blocker | Major | Minor`) with `file:line`, plus explicit integer counts (`blockers`, `majors`, `minors`).
