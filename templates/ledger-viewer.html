@@ -8,7 +8,7 @@
     :root {
       --bg: #0b0f17; --surface: #131924; --surface2: #1b2333; --border: #263147;
       --text: #e6edf7; --muted: #8b9bb4; --accent: #5b9cf6;
-      --pass: #22c55e; --partial: #f59e0b; --gap: #ef4444;
+      --pass: #22c55e; --partial: #f59e0b; --gap: #ef4444; --purple: #a78bfa; --cyan: #22d3ee;
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
@@ -26,28 +26,47 @@
     .board { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 12px; overflow-x: auto; }
     .col { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; min-height: 420px; }
     .col h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); display: flex; justify-content: space-between; }
-    .card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; cursor: pointer; transition: border-color .15s; }
-    .card:hover { border-color: var(--accent); }
-    .card-top { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-    .card-title { font-size: 13px; font-weight: 600; line-height: 1.35; margin-bottom: 6px; }
+    .card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; cursor: pointer; transition: border-color .15s, transform .1s; }
+    .card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .card-top { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 5px; gap: 6px; }
+    .card-title { font-size: 13px; font-weight: 600; line-height: 1.35; margin-bottom: 8px; }
     .tags { display: flex; flex-wrap: wrap; gap: 4px; font-size: 11px; }
-    .tag { padding: 1px 6px; border-radius: 4px; background: rgba(91,156,246,.14); color: var(--accent); }
+    .tag { padding: 2px 7px; border-radius: 5px; background: rgba(91,156,246,.14); color: var(--accent); font-weight: 500; }
     .tag.pts { background: rgba(34,197,94,.14); color: var(--pass); }
     .tag.child { background: rgba(245,158,11,.14); color: var(--partial); }
+    .tag.epic { background: rgba(167,139,250,.15); color: var(--purple); }
+    .tag.sprint { background: rgba(34,211,238,.14); color: var(--cyan); }
+    .tag.type-bug { background: rgba(239,68,68,.15); color: var(--gap); }
+    .tag.type-audit { background: rgba(167,139,250,.15); color: var(--purple); }
     .tree-group { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
-    .tree-header { padding: 10px 14px; background: var(--surface2); font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; }
-    .tree-row { display: grid; grid-template-columns: 90px 1fr 90px 110px 70px 120px; gap: 10px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--border); font-size: 13px; cursor: pointer; }
+    .tree-header { padding: 10px 14px; background: var(--surface2); font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+    .tree-row { display: grid; grid-template-columns: 80px 1fr 80px 110px 70px 140px; gap: 10px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--border); font-size: 13px; cursor: pointer; }
     .tree-row:hover { background: rgba(255,255,255,.03); }
-    .indent { padding-left: 24px; color: var(--muted); }
+    .indent { padding-left: 22px; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .panel h3 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+    .progress-bar { height: 7px; background: var(--surface2); border-radius: 999px; overflow: hidden; margin: 10px 0; border: 1px solid var(--border); }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--pass)); }
     table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 18px; font-size: 13px; }
     th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
     th { background: var(--surface2); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
     .status-pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; display: inline-block; }
-    .PASS { background: rgba(34,197,94,.16); color: var(--pass); }
-    .PARTIAL { background: rgba(245,158,11,.16); color: var(--partial); }
+    .PASS, .DONE, .ACTIVE { background: rgba(34,197,94,.16); color: var(--pass); }
+    .PARTIAL, .IN_PROGRESS, .PLANNED, .IN_REVIEW { background: rgba(245,158,11,.16); color: var(--partial); }
+    .GAP, .BACKLOG, .TODO { background: rgba(91,156,246,.16); color: var(--accent); }
     .GAP { background: rgba(239,68,68,.16); color: var(--gap); }
-    dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; max-width: 680px; width: 92%; padding: 18px; }
-    dialog::backdrop { background: rgba(0,0,0,.65); }
+    dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; max-width: 780px; width: 94%; padding: 0; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+    dialog::backdrop { background: rgba(5,8,14,.75); backdrop-filter: blur(3px); }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border); background: var(--surface2); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .modal-body { padding: 18px 20px; max-height: 75vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+    .modal-section { background: rgba(255,255,255,.02); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+    .modal-section h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .file-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--cyan); }
+    .text-chip { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-size: 12px; color: var(--text); }
+    .cmd-chip { display: block; padding: 6px 10px; border-radius: 6px; background: #090d14; border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--pass); margin-bottom: 4px; }
+    .check-item { font-size: 13px; padding: 3px 0; display: flex; gap: 8px; align-items: flex-start; }
     .empty { padding: 40px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 10px; }
   </style>
 </head>
@@ -62,15 +81,16 @@
       <select id="epic-filter"><option value="ALL">All Epics</option></select>
       <button class="view-btn active" data-view="scrum">Scrum Board</button>
       <button class="view-btn" data-view="linear">Linear Tree</button>
+      <button class="view-btn" data-view="epics">Epics &amp; Sprints</button>
       <button class="view-btn" data-view="audit">Audit Scorecard</button>
-      <button id="reload-btn" title="Reload ledger.json">↻ Reload</button>
+      <button id="reload-btn" title="Reload ledger">↻ Reload</button>
       <label class="file-btn" style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="auto-refresh" style="display:inline;" />Auto (3s)</label>
       <label class="file-btn" id="pick-file-btn">Open ledger.json<input type="file" id="file-input" accept=".json" /></label>
     </div>
   </header>
   <main>
     <div class="stats" id="stats"></div>
-    <div id="content"><div class="empty">Loading <code>./ledger.json</code> or pick a local <code>ledger.json</code> file above.</div></div>
+    <div id="content"><div class="empty">Loading ledger...</div></div>
   </main>
   <dialog id="ticket-modal"></dialog>
 
@@ -79,6 +99,13 @@
     let state = { data: null, view: "scrum", sprint: "ALL", epic: "ALL", fileHandle: null, timer: null };
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const isFileLike = (s) => /[\/.]/.test(s) && !/\s{2,}/.test(s);
+    const renderItemChips = (items, emptyText = "None") => {
+      if (!items?.length) return `<span style="color:var(--muted);font-size:12px;">${emptyText}</span>`;
+      return `<div class="chip-list">${items.map((x) => isFileLike(x)
+        ? `<span class="file-chip">📄 ${esc(x)}</span>`
+        : `<span class="text-chip">${esc(x)}</span>`).join("")}</div>`;
+    };
 
     function loadJson(data) {
       state.data = data;
@@ -86,8 +113,10 @@
       document.getElementById("updated-at").textContent = data.updatedAt ? `Updated ${data.updatedAt.slice(0, 16).replace("T", " ")}` : "Loaded";
       const sf = document.getElementById("sprint-filter");
       sf.innerHTML = `<option value="ALL">All Sprints</option>` + (data.sprints || []).map((s) => `<option value="${esc(s.id)}">${esc(s.id)}: ${esc(s.name)}</option>`).join("");
+      sf.value = state.sprint;
       const ef = document.getElementById("epic-filter");
       ef.innerHTML = `<option value="ALL">All Epics</option>` + (data.epics || []).map((e) => `<option value="${esc(e.id)}">${esc(e.id)}: ${esc(e.title)}</option>`).join("");
+      ef.value = state.epic;
       render();
     }
 
@@ -100,25 +129,47 @@
       const t = (state.data?.tickets || []).find((x) => x.id === id);
       if (!t) return;
       const children = (state.data?.tickets || []).filter((x) => x.parentId === id);
+      const epic = (state.data?.epics || []).find((e) => e.id === t.epicId);
+      const sprint = (state.data?.sprints || []).find((s) => s.id === t.sprintId);
       const modal = document.getElementById("ticket-modal");
       modal.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <strong>${esc(t.id)} · ${esc(t.type?.toUpperCase())} · ${esc(t.status)} (${t.points ?? "?"} pts)</strong>
-          <button onclick="document.getElementById('ticket-modal').close()">Close</button>
+        <div class="modal-head">
+          <div>
+            <div class="tags" style="margin-bottom:8px;">
+              <span class="status-pill ${esc(t.status)}">${esc(t.status)}</span>
+              <span class="tag">${esc(t.id)}</span>
+              <span class="tag type-${esc(t.type)}">${esc(t.type?.toUpperCase())}</span>
+              <span class="tag pts">${t.points ?? "?"} pts</span>
+              ${t.modelTier ? `<span class="tag">${esc(t.modelTier)}</span>` : ""}
+              ${t.stream ? `<span class="tag">${esc(t.stream)}</span>` : ""}
+            </div>
+            <h2 style="margin:0;font-size:17px;line-height:1.35;">${esc(t.title)}</h2>
+            <div class="tags" style="margin-top:8px;">
+              ${sprint ? `<span class="tag sprint">🏃 ${esc(sprint.id)}: ${esc(sprint.name)}</span>` : `<span class="badge">Unscheduled Sprint</span>`}
+              ${epic ? `<span class="tag epic">◈ ${esc(epic.id)}: ${esc(epic.title)}</span>` : ""}
+              ${t.parentId ? `<span class="tag child" style="cursor:pointer;" onclick="openModal('${esc(t.parentId)}')">↳ Parent: ${esc(t.parentId)}</span>` : ""}
+            </div>
+          </div>
+          <button onclick="document.getElementById('ticket-modal').close()">✕</button>
         </div>
-        <h3 style="margin:0 0 8px;">${esc(t.title)}</h3>
-        <p style="color:var(--muted);font-size:13px;">Sprint: ${esc(t.sprintId || "-")} · Epic: ${esc(t.epicId || "-")} · Parent: ${esc(t.parentId || "none")} · Stream: ${esc(t.stream || "-")} · Model: ${esc(t.modelTier || "-")}</p>
-        <p style="font-size:13px;">${esc(t.description || "")}</p>
-        ${(t.scope?.length) ? `<h4>Scope</h4><ul style="font-size:13px;">${t.scope.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-        ${(t.outOfScope?.length) ? `<h4>Out of Scope</h4><ul style="font-size:13px;">${t.outOfScope.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-        ${(t.acceptanceCriteria?.length) ? `<h4>Acceptance Criteria</h4><ul style="font-size:13px;">${t.acceptanceCriteria.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-        ${(t.mandatoryGates?.length) ? `<h4>Mandatory Quality Gates</h4><ul style="font-size:13px;">${t.mandatoryGates.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-        ${(t.expectedArtifacts?.length) ? `<p style="font-size:12px;"><strong>Expected Artifacts:</strong> ${t.expectedArtifacts.map(esc).join(", ")}</p>` : ""}
-        ${(t.artifacts?.length) ? `<p style="font-size:12px;"><strong>Produced Artifacts:</strong> ${t.artifacts.map(esc).join(", ")}</p>` : ""}
-        ${t.handoff ? `<p style="font-size:12px;"><strong>Handoff:</strong> ${esc(t.handoff)}</p>` : ""}
-        ${children.length ? `<h4>Child Tickets (${children.length})</h4><ul style="font-size:13px;">${children.map((c) => `<li>${esc(c.id)} [${esc(c.status)}] ${esc(c.title)}</li>`).join("")}</ul>` : ""}
+        <div class="modal-body">
+          ${t.description ? `<div class="modal-section"><h4>Description</h4><div style="font-size:13px;line-height:1.5;">${esc(t.description)}</div></div>` : ""}
+          <div class="grid-2" style="margin:0;">
+            <div class="modal-section"><h4>Scope</h4>${renderItemChips(t.scope)}</div>
+            <div class="modal-section"><h4>Out of Scope</h4>${renderItemChips(t.outOfScope)}</div>
+          </div>
+          <div class="grid-2" style="margin:0;">
+            <div class="modal-section"><h4>Expected Artifacts</h4>${renderItemChips(t.expectedArtifacts)}</div>
+            <div class="modal-section"><h4>Produced Artifacts</h4>${renderItemChips(t.artifacts, "Pending execution")}</div>
+          </div>
+          ${t.acceptanceCriteria?.length ? `<div class="modal-section"><h4>Acceptance Criteria</h4>${t.acceptanceCriteria.map((x) => `<div class="check-item"><span style="color:var(--pass)">✓</span><span>${esc(x)}</span></div>`).join("")}</div>` : ""}
+          ${t.mandatoryGates?.length ? `<div class="modal-section"><h4>Mandatory Quality Gates</h4>${t.mandatoryGates.map((x) => `<div class="check-item"><span style="color:var(--accent)">◆</span><span>${esc(x)}</span></div>`).join("")}</div>` : ""}
+          ${t.verificationCommands?.length ? `<div class="modal-section"><h4>Verification Commands</h4>${t.verificationCommands.map((c) => `<code class="cmd-chip">$ ${esc(c)}</code>`).join("")}</div>` : ""}
+          ${t.handoff ? `<div class="modal-section"><h4>Role Handoff</h4><span class="text-chip">${esc(t.handoff)}</span></div>` : ""}
+          ${children.length ? `<div class="modal-section"><h4>Child Tickets (${children.length})</h4><div class="chip-list">${children.map((c) => `<span class="text-chip" style="cursor:pointer;" onclick="openModal('${esc(c.id)}')"><span class="status-pill ${esc(c.status)}" style="margin-right:6px;">${esc(c.status)}</span>${esc(c.id)}: ${esc(c.title)}</span>`).join("")}</div></div>` : ""}
+        </div>
       `;
-      modal.showModal();
+      if (!modal.open) modal.showModal();
     }
 
     function renderStats(tickets) {
@@ -126,6 +177,7 @@
       const donePts = tickets.filter((t) => t.status === "DONE").reduce((s, t) => s + (Number(t.points) || 0), 0);
       const gaps = (state.data?.findings || []).filter((f) => f.status === "GAP").length;
       document.getElementById("stats").innerHTML = `
+        <div class="stat">Sprints / Epics<strong>${(state.data?.sprints || []).length} / ${(state.data?.epics || []).length}</strong></div>
         <div class="stat">Tickets<strong>${tickets.length}</strong></div>
         <div class="stat">Story Points (Done / Total)<strong>${donePts} / ${totalPts}</strong></div>
         <div class="stat">Rules Matrix<strong>${(state.data?.rulesMatrix || []).length}</strong></div>
@@ -138,13 +190,13 @@
         const items = tickets.filter((t) => t.status === st);
         return `<div class="col"><h3><span>${st}</span><span>${items.length}</span></h3>${items.map((t) => `
           <div class="card" onclick="openModal('${esc(t.id)}')">
-            <div class="card-top"><span>${esc(t.id)} · ${esc(t.type)}</span><span>${esc(t.epicId || "")}</span></div>
+            <div class="card-top"><span>${esc(t.id)} · ${esc(t.type)}</span><span>${esc(t.sprintId || "backlog")}</span></div>
             <div class="card-title">${esc(t.title)}</div>
             <div class="tags">
               <span class="tag pts">${t.points ?? "?"} pt</span>
+              ${t.epicId ? `<span class="tag epic">${esc(t.epicId)}</span>` : ""}
               ${t.modelTier ? `<span class="tag">${esc(t.modelTier)}</span>` : ""}
               ${t.parentId ? `<span class="tag child">↳ ${esc(t.parentId)}</span>` : ""}
-              ${t.stream ? `<span class="tag">${esc(t.stream)}</span>` : ""}
             </div>
           </div>`).join("")}</div>`;
       }).join("")}</div>`;
@@ -156,26 +208,47 @@
         const epicTickets = tickets.filter((t) => (t.epicId || "UNASSIGNED") === epic.id);
         const parents = epicTickets.filter((t) => !t.parentId);
         const childrenByParent = {};
-        epicTickets.filter((t) => t.parentId).forEach((c) => {
-          (childrenByParent[c.parentId] ||= []).push(c);
-        });
+        epicTickets.filter((t) => t.parentId).forEach((c) => { (childrenByParent[c.parentId] ||= []).push(c); });
         const rows = [];
-        parents.forEach((p) => {
-          rows.push(p);
-          (childrenByParent[p.id] || []).forEach((c) => rows.push({ ...c, _isChild: true }));
-        });
+        parents.forEach((p) => { rows.push(p); (childrenByParent[p.id] || []).forEach((c) => rows.push({ ...c, _isChild: true })); });
         epicTickets.filter((t) => t.parentId && !parents.some((p) => p.id === t.parentId)).forEach((orphan) => rows.push(orphan));
         if (!rows.length) return "";
-        return `<div class="tree-group"><div class="tree-header"><span>${esc(epic.id)}: ${esc(epic.title)}</span><span>${rows.length} items</span></div>` +
+        return `<div class="tree-group"><div class="tree-header"><span>◈ ${esc(epic.id)}: ${esc(epic.title)}</span><span class="status-pill ${esc(epic.status || "BACKLOG")}">${esc(epic.status || "BACKLOG")} · ${rows.length} items</span></div>` +
           rows.map((t) => `<div class="tree-row" onclick="openModal('${esc(t.id)}')">
             <span>${esc(t.id)}</span>
             <span class="${t._isChild ? "indent" : ""}">${t._isChild ? "↳ " : ""}${esc(t.title)}</span>
-            <span>${esc(t.type)}</span>
-            <span>${esc(t.status)}</span>
+            <span>${esc(t.sprintId || "-")}</span>
+            <span><span class="status-pill ${esc(t.status)}">${esc(t.status)}</span></span>
             <span>${t.points ?? "?"} pt</span>
             <span>${esc(t.stream || "-")}</span>
           </div>`).join("") + `</div>`;
       }).join("") || `<div class="empty">No tickets match the current filter.</div>`;
+    }
+
+    function renderEpicsAndSprints() {
+      const allTickets = state.data?.tickets || [];
+      const sprints = state.data?.sprints || [];
+      const epics = state.data?.epics || [];
+      const progressCard = (title, id, status, sub, items) => {
+        const pts = items.reduce((s, t) => s + (Number(t.points) || 0), 0);
+        const done = items.filter((t) => t.status === "DONE").reduce((s, t) => s + (Number(t.points) || 0), 0);
+        const pct = pts ? Math.round((done / pts) * 100) : 0;
+        return `<div class="panel">
+          <h3><span>${esc(id)}: ${esc(title)}</span><span class="status-pill ${esc(status)}">${esc(status)}</span></h3>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${esc(sub || "")}</div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <div style="font-size:12px;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:10px;">
+            <span>${items.length} tickets</span><span>${done} / ${pts} pts (${pct}%)</span>
+          </div>
+          <div class="chip-list">${items.map((t) => `<span class="text-chip" style="cursor:pointer;" onclick="openModal('${esc(t.id)}')"><span class="status-pill ${esc(t.status)}" style="margin-right:6px;">${esc(t.status)}</span>${esc(t.id)} (${t.points ?? "?"}pt)</span>`).join("")}</div>
+        </div>`;
+      };
+      return `
+        <h3>Sprints</h3>
+        <div class="grid-2">${sprints.length ? sprints.map((s) => progressCard(s.name, s.id, s.status, s.goal, allTickets.filter((t) => t.sprintId === s.id))).join("") : `<div class="empty">No sprints defined yet.</div>`}</div>
+        <h3>Epics</h3>
+        <div class="grid-2">${epics.map((e) => progressCard(e.title, e.id, e.status, e.sprintId ? `Sprint: ${e.sprintId}` : "Backlog", allTickets.filter((t) => t.epicId === e.id))).join("")}</div>
+      `;
     }
 
     function renderAudit() {
@@ -185,7 +258,7 @@
         <h3>Rule Enforcement Matrix (Docs vs CI)</h3>
         <table><thead><tr><th>ID</th><th>Rule</th><th>Source</th><th>In CI?</th><th>Occurrences</th><th>Status</th><th>Ticket</th></tr></thead>
         <tbody>${rules.map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.rule)}</td><td>${esc(r.source)}</td><td>${r.enforcedInCi ? "Yes" : "No"}</td><td>${esc(r.occurrences)}</td><td><span class="status-pill ${esc(r.status)}">${esc(r.status)}</span></td><td>${esc(r.ticketId || "-")}</td></tr>`).join("")}</tbody></table>
-        <h3>Architecture, AI Pipeline & Security Findings</h3>
+        <h3>Architecture, AI Pipeline &amp; Security Findings</h3>
         <table><thead><tr><th>ID</th><th>Area</th><th>Finding</th><th>Occurrences</th><th>Horizon</th><th>Status</th><th>Ticket</th></tr></thead>
         <tbody>${findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.area)}</td><td>${esc(f.finding)}<br><small style="color:var(--muted)">${esc(f.location || "")}</small></td><td>${esc(f.occurrences)}</td><td>${esc(f.horizon)}</td><td><span class="status-pill ${esc(f.status)}">${esc(f.status)}</span></td><td>${esc(f.ticketId || "-")}</td></tr>`).join("")}</tbody></table>
       `;
@@ -198,6 +271,7 @@
       const el = document.getElementById("content");
       if (state.view === "scrum") el.innerHTML = renderScrum(tickets);
       else if (state.view === "linear") el.innerHTML = renderLinear(tickets);
+      else if (state.view === "epics") el.innerHTML = renderEpicsAndSprints();
       else el.innerHTML = renderAudit();
     }
 
@@ -210,10 +284,7 @@
       if (location.protocol !== "file:") {
         try {
           const res = await fetch(`./ledger.json?t=${Date.now()}`, { cache: "no-store" });
-          if (res.ok) {
-            loadJson(await res.json());
-            return true;
-          }
+          if (res.ok) { loadJson(await res.json()); return true; }
         } catch {}
       }
       return new Promise((resolve) => {
@@ -223,10 +294,7 @@
         const s = document.createElement("script");
         s.id = "ledger-data-script";
         s.src = `./ledger-data.js?t=${Date.now()}`;
-        s.onload = () => {
-          if (window.__LEDGER_DATA__) { loadJson(window.__LEDGER_DATA__); resolve(true); }
-          else resolve(false);
-        };
+        s.onload = () => { if (window.__LEDGER_DATA__) { loadJson(window.__LEDGER_DATA__); resolve(true); } else resolve(false); };
         s.onerror = () => resolve(false);
         document.body.appendChild(s);
       });
@@ -242,13 +310,7 @@
     });
     document.getElementById("sprint-filter").addEventListener("change", (e) => { state.sprint = e.target.value; render(); });
     document.getElementById("epic-filter").addEventListener("change", (e) => { state.epic = e.target.value; render(); });
-    document.getElementById("reload-btn").addEventListener("click", async () => {
-      const ok = await refreshLedger();
-      if (!ok && location.protocol === "file:" && window.showOpenFilePicker) {
-        const [handle] = await window.showOpenFilePicker({ types: [{ description: "JSON", accept: { "application/json": [".json"] } }] });
-        if (handle) { state.fileHandle = handle; await refreshLedger(); }
-      }
-    });
+    document.getElementById("reload-btn").addEventListener("click", refreshLedger);
     document.getElementById("auto-refresh").addEventListener("change", (e) => {
       clearInterval(state.timer);
       if (e.target.checked) state.timer = setInterval(refreshLedger, 3000);
@@ -262,8 +324,7 @@
     });
     document.getElementById("file-input").addEventListener("change", (e) => {
       const file = e.target.files?.[0];
-      if (!file) return;
-      file.text().then((txt) => loadJson(JSON.parse(txt)));
+      if (file) file.text().then((txt) => loadJson(JSON.parse(txt)));
     });
 
     refreshLedger();
