@@ -10,9 +10,11 @@ Convert audit findings (`docs/LEDGER.md`) and/or product specs (`docs/SPEC.md` +
 
 ## Step-by-Step Protocol
 
-### 1. PM Sprint Planning & Merging (`Now / Next / Later`)
+### 1. PM Sprint Planning, Gate-First Ordering & Atomicity (`Now / Next / Later`)
 - **Inputs:** existing audit tickets in `docs/ledger.json` + product `docs/SPEC.md` & `docs/ARCHITECTURE.md` + repo constraints (e.g., dependency limits) + **session goal & timebox** (e.g., 2-hour CTO interview).
 - **Epic vs. Sprint:** group product features into an **Epic** (`E-*`), and assemble the timeboxed execution batch into a **Sprint** (`S-*`).
+- **Gate-First Ordering (Prerequisite Phase 0):** before launching product builders, schedule `1 pt` Foundation/CI/ATL tickets first so the repo actively catches architectural, SOLID/DRY, and security violations on every new commit (if a linter/CI fix is deferred due to timebox, log an explicit ADR).
+- **Atomicity Rule (Mandatory):** every executable ticket assigned to a Builder must be **`1–2 pts`** (one module / one vertical slice / 1–3 files). Any **`3+ pt`** Story **must be split into atomic `1–2 pt` child tickets (`parentId`)** before execution.
 - **Cross-Reference & Merge:** identify overlaps between existing Audit tickets (e.g., AI pipeline decoupling, prompt isolation, guardrails, telemetry) and the new Product Epic — merge/link them instead of creating duplicate work.
 - **CTO Abstraction Trade-Off:** when timebox or repo dependency rules forbid heavy runtime infra, satisfy the architecture via **clean abstract ports/contracts + lean POC implementation**, deferring heavy adapters to `BACKLOG` (`Next / Later`).
 - **Timebox & Capacity:** assign Story Points (`1/2/3/5/8`), account for AI-assisted parallel speed, define the ordered **Sprint execution sequence** (parallel streams + dependencies), and **STOP for user approval** before launching builders.
@@ -35,14 +37,13 @@ Every ticket must specify:
 - **Contract:** reference to `docs/ARCHITECTURE.md` or `docs/ledger.json` findings.
 - **Acceptance Criteria + Verification Commands:** exact commands (`npm test`, `npm run build`, `pytest`, `mypy`, etc.).
 
-### 3. Parallel Execution (Orchestrator → Builders)
+### 3. Parallel Execution, Role Handoffs & Agent Self-Healing
+Follow `contracts/agent-self-healing.md` strictly for every ticket:
 1. **Freeze Contracts First:** orchestrator defines shared types/interfaces first.
-2. **Fan-Out (Parallel Builders):** launch parallel subagents (**Fast Coding** model class) on disjoint streams.
-3. **TDD Rule for Every Builder:**
-   - Behavioral tests ship with the implementation.
-   - Verify the test fails when the logic is reverted.
-   - Never modify files outside `Owned Files`.
-4. **Sync Checkpoint:** after each batch, orchestrator wires shared entry points, runs the **full** test suite + build/type-check, updates `docs/TICKETS.md`, and commits cleanly.
+2. **Fan-Out (Parallel Builders):** launch parallel subagents (**Fast Coding** model class) on disjoint streams of atomic `1–2 pt` tickets.
+3. **Role Pipeline per Ticket:** `Orchestrator → Builder (TDD + Mandatory Quality Gates) → Verifier (Verification Commands + ATL + Revert-Failure + Expected Artifacts check) → Independent Reviewer (cross-model)`.
+4. **Bounded Self-Healing (Max 3 Attempts):** on any test, ATL, SOLID/DRY, or review failure, fix root cause without weakening gates or adding new `LEGACY_ALLOWLIST` entries; escalate to HITL after 3 failed attempts.
+5. **Sync Checkpoint:** after each batch, orchestrator wires shared entry points, runs the **full** test suite + ATL + build/type-check, updates `docs/ledger.json`, and commits cleanly.
 
 ## Definition of Done
 - All `Now` tickets in `docs/TICKETS.md` are `DONE`.

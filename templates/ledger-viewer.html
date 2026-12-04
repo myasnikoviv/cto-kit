@@ -110,7 +110,9 @@
         ${(t.scope?.length) ? `<h4>Scope</h4><ul style="font-size:13px;">${t.scope.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
         ${(t.outOfScope?.length) ? `<h4>Out of Scope</h4><ul style="font-size:13px;">${t.outOfScope.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
         ${(t.acceptanceCriteria?.length) ? `<h4>Acceptance Criteria</h4><ul style="font-size:13px;">${t.acceptanceCriteria.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-        ${(t.artifacts?.length) ? `<p style="font-size:12px;"><strong>Artifacts:</strong> ${t.artifacts.map(esc).join(", ")}</p>` : ""}
+        ${(t.mandatoryGates?.length) ? `<h4>Mandatory Quality Gates</h4><ul style="font-size:13px;">${t.mandatoryGates.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+        ${(t.expectedArtifacts?.length) ? `<p style="font-size:12px;"><strong>Expected Artifacts:</strong> ${t.expectedArtifacts.map(esc).join(", ")}</p>` : ""}
+        ${(t.artifacts?.length) ? `<p style="font-size:12px;"><strong>Produced Artifacts:</strong> ${t.artifacts.map(esc).join(", ")}</p>` : ""}
         ${t.handoff ? `<p style="font-size:12px;"><strong>Handoff:</strong> ${esc(t.handoff)}</p>` : ""}
         ${children.length ? `<h4>Child Tickets (${children.length})</h4><ul style="font-size:13px;">${children.map((c) => `<li>${esc(c.id)} [${esc(c.status)}] ${esc(c.title)}</li>`).join("")}</ul>` : ""}
       `;

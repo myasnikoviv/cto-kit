@@ -32,10 +32,15 @@ Every target repository maintains `docs/ledger.json` (machine-readable, consumed
       "scope": ["..."],
       "outOfScope": ["..."],
       "acceptanceCriteria": ["..."],
+      "mandatoryGates": [
+        "Target repo invariants (CLAUDE.md / conventions.md) respected",
+        "OOP / SOLID / DRY & ATL boundary/security checks pass (no new LEGACY_ALLOWLIST)",
+        "Behavioral tests fail when core logic is reverted"
+      ],
       "verificationCommands": ["npm test", "npm run build"],
       "expectedArtifacts": ["docs/LEDGER.md", "src/architecture.test.ts"],
       "artifacts": ["docs/LEDGER.md", "src/architecture.test.ts"],
-      "handoff": "Orchestrator -> ticket-flow",
+      "handoff": "Orchestrator -> Builder -> Verifier -> Independent Reviewer -> Orchestrator",
       "findingIds": ["L-01", "L-02"]
     }
   ],

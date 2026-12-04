@@ -14,8 +14,13 @@
 - **Acceptance Criteria:**
   - [ ] `<observable behavior or invariant>`
   - [ ] Test fails when key logic is reverted
+- **Mandatory Quality Gates (Inherited by Every Ticket):**
+  - [ ] Target repo invariants respected (`CLAUDE.md` / `conventions.md`, e.g., behavior proven by tests, dependency policy, perf invariants)
+  - [ ] OOP / SOLID / DRY (`references/engineering/solid-oop-dry.md`) verified — no new God-files, cycles, or duplicated blocks
+  - [ ] ATL boundary, security & AI-separation checks pass without adding new `LEGACY_ALLOWLIST` entries
+  - [ ] Strict type-check / linter / build pass
 - **Verification Commands:** `<exact CLI commands>`
 - **Expected Artifacts:** `<files/docs/tests that MUST be produced>`
 - **Produced Artifacts:** `<verified existing files on disk before DONE>`
-- **Handoff:** `<from -> to + context>`
+- **Role Handoff Chain:** `Orchestrator -> Builder -> Verifier -> Independent Reviewer -> Orchestrator`
 ```

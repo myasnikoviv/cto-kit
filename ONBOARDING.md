@@ -22,7 +22,7 @@ Before executing any task in the target repository, the Orchestrator runs two ma
 
 ## 1. Canonical Lifecycle & Standard Pipeline
 
-All stages follow the **single Ticket & Ledger Lifecycle** defined in `contracts/ledger-contract.md` (do not duplicate lifecycle rules per skill). At Stage 0, if `docs/ledger.json` does not exist, initialize it with `templates/ledger-viewer.html` copied to `docs/ledger-viewer.html`, and open an `IN_PROGRESS` Audit Ticket immediately.
+All stages follow the **single Ticket & Ledger Lifecycle** defined in `contracts/ledger-contract.md` and the **Role Handoff & Self-Healing Protocol** in `contracts/agent-self-healing.md` (do not duplicate lifecycle rules per skill). At Stage 0, if `docs/ledger.json` does not exist, ask to initialize it with `templates/ledger-viewer.html` copied to `docs/ledger-viewer.html`, and open an `IN_PROGRESS` Audit Ticket immediately.
 
 | Stage | Skill | Input | Output in Target Repo |
 |---|---|---|---|
