@@ -25,7 +25,9 @@ const DRY_WINDOW = 8;
 const LEGACY_ALLOWLIST = new Set<string>([]);
 // Configured during repo-audit: adapter directories allowed to make direct external AI/HTTP calls
 const ADAPTER_DIRS = ["adapters", "infra", "transport", "server", "worker"];
-const EXTERNAL_AI_PATTERN = /fetch\(|openai|anthropic|@ai-sdk|langchain/i;
+// Comprehensive external AI, Voice, Orchestration & HTTP vendor pattern (never allowed in UI/domain directly)
+const EXTERNAL_AI_PATTERN =
+  /\bfetch\(|axios|got|undici|openai|anthropic|@anthropic-ai|@google\/genai|@google\/generative-ai|@aws-sdk\/client-bedrock|@azure\/openai|@ai-sdk|langchain|@langchain|langgraph|llamaindex|cohere|mistralai|groq-sdk|replicate|@huggingface|@elevenlabs|deepgram|assemblyai|cartesia|livekit|temporalio|bullmq/i;
 
 function listSourceFiles(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
@@ -137,7 +139,14 @@ MAX_FILE_LINES = 350
 DRY_WINDOW = 8
 LEGACY_ALLOWLIST: set[str] = set()
 ADAPTER_DIRS = ("adapters", "infra", "clients", "worker", "server")
-FORBIDDEN_OUTSIDE_ADAPTERS = ("httpx", "requests", "openai", "anthropic", "boto3")
+FORBIDDEN_OUTSIDE_ADAPTERS = (
+    "httpx", "requests", "aiohttp", "urllib3",
+    "openai", "anthropic", "google.genai", "google.generativeai", "vertexai", "boto3",
+    "cohere", "mistralai", "groq", "replicate", "huggingface_hub",
+    "langchain", "langgraph", "llama_index",
+    "elevenlabs", "deepgram", "assemblyai", "livekit",
+    "temporalio", "celery",
+)
 
 
 def iter_py_files() -> list[Path]:

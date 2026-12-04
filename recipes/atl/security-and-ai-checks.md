@@ -15,7 +15,8 @@ import path from "node:path";
 
 const CODE_ROOTS = ["src", "worker", "server", "scripts"];
 const DOMAIN_DIRS = ["domain", "core", "prompt", "guardrails"];
-const ORCHESTRATION_OR_INFRA = /(?:temporal|bullmq|langgraph|express|fastify|fetch\(|openai|anthropic)/i;
+const ORCHESTRATION_OR_INFRA =
+  /(?:temporalio|bullmq|langgraph|langchain|llamaindex|express|fastify|\bfetch\(|axios|openai|anthropic|@google\/genai|@aws-sdk\/client-bedrock|@ai-sdk|@elevenlabs|deepgram|livekit)/i;
 const SECRET_PATTERN = /(?:sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{25,})/;
 const UNSAFE_LOG_PATTERN = /console\.log\([^)]*(?:token|secret|password|apiKey|transcript)/i;
 
@@ -88,7 +89,9 @@ from pathlib import Path
 CODE_ROOTS = [Path("src"), Path("server"), Path("scripts")]
 DOMAIN_DIRS = ("domain", "core", "prompt", "guardrails")
 SECRET_RE = re.compile(r"(?:sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{25,})")
-ORCH_OR_INFRA_RE = re.compile(r"\b(?:temporalio|celery|langgraph|fastapi|httpx|requests|openai|anthropic)\b")
+ORCH_OR_INFRA_RE = re.compile(
+    r"\b(?:temporalio|celery|langgraph|langchain|llama_index|fastapi|httpx|requests|aiohttp|openai|anthropic|google\.genai|boto3|cohere|mistralai|groq|elevenlabs|deepgram|livekit)\b"
+)
 
 
 def iter_src() -> list[Path]:
