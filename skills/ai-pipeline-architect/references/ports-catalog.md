@@ -1,20 +1,29 @@
-# AI Pipeline Ports Catalog (Cohesive Stack Presets)
+# AI Pipeline Ports Catalog (Context-Derived & Vendor-Free)
 
-Design domain logic around provider-agnostic ports so a lean POC swaps cleanly to **one cohesive production stack** without mixing incompatible cloud ecosystems arbitrarily.
+Design domain logic around **vendor-free capability ports** so a lean POC swaps cleanly into a production architecture derived from the repository's real infrastructure, constraints, and current ecosystem — never from a frozen vendor menu.
 
-## 0. Choose ONE Cohesive Production Stack (Never Mix Without Rationale)
+## 0. Target Selection Framework (No Hardcoded Presets)
 
-| Production Stack Preset | Orchestration | Guardrails | Model Routing | Observability | When to Pick |
-|---|---|---|---|---|---|
-| **A. AWS-Native** | AWS Step Functions / Bedrock Flows | Amazon Bedrock Guardrails (`ApplyGuardrail`) | Bedrock `Converse` + Cross-Region | CloudWatch + LangFuse / OTel | Team is already on AWS / needs single-vendor IAM & compliance |
-| **B. Cloud-Agnostic / Multi-Cloud** | **Temporal** Workflows & Activities | NeMo Guardrails / Llama Guard / Policy Engine | OpenRouter / LiteLLM | LangFuse + OpenTelemetry | Multi-provider LLM strategy, complex durable sagas, zero cloud lock-in |
-| **C. Edge / Serverless** | Cloudflare Workflows / Vercel Workflows | Lightweight Edge Policy + LLM JSON Judge | AI Gateway / OpenRouter | OTel + Workers Logs / LangFuse | Existing Cloudflare/Vercel edge stack, low-latency web/voice apps |
+Before naming any concrete production technology, run this 4-step decision lens:
 
-*(Only combine across presets — e.g., Temporal + Bedrock `ApplyGuardrail` — if an explicit ADR justifies why both are needed.)*
+1. **Inventory Existing Stack Gravity:** inspect repo manifests (`wrangler.toml`, `vercel.json`, `Dockerfile`, `terraform/`, `cdk/`, `k8s/`, CI workflows, `package.json` / `pyproject.toml`) to identify the *incumbent platform, runtime, language, and data plane*.
+2. **Evaluate Against Workload Constraints:**
+
+| Decision Criterion | Questions to Answer Before Picking a Concrete Component |
+|---|---|
+| **Ecosystem Cohesion (Default Bias)** | Does the incumbent platform already offer a first-class service that avoids extra IAM, billing, and cross-cloud egress latency? |
+| **Latency & Real-Time SLA** | Is this on a synchronous hot path (e.g., voice/streaming `< 300ms`) or an async background path? |
+| **Durability & Statefulness** | Do tasks need crash-proof replay, multi-hour waits, or compensating sagas — or just simple queued retries? |
+| **Model Strategy & Lock-In** | Does the product require multi-provider model routing/fallbacks, or is single-cloud managed inference preferred? |
+| **Compliance & Data Residency** | Are there PII, GDPR/CCPA, COPPA/children, SOC2, or regional residency boundaries restricting where prompts/logs can flow? |
+| **Operational Surface** | Can the team operate self-hosted/cluster infrastructure, or should managed/serverless primitives be prioritized? |
+
+3. **Justify Exceptions Explicitly (ADR Rule):** mixing across cloud ecosystems or adding a specialized third-party tool is valid **only** when a concrete constraint above requires it — and every non-native choice must carry a 1-line **Why** in `docs/ARCHITECTURE.md` and `docs/LEDGER.md`.
+4. **Stay Current:** treat any specific product/library names as time-sensitive; research or verify current capabilities of the target ecosystem rather than assuming yesterday's defaults.
 
 ---
 
-## 1. Orchestration & Self-Healing (Temporal-Inspired)
+## 1. Orchestration & Self-Healing Patterns
 
 - **Workflow vs. Activity Separation:**
   - **Workflow (Orchestrator):** pure deterministic control flow (step ordering, branching, compensating actions). Never calls `fetch`, `Date.now()`, or random directly.
@@ -36,12 +45,13 @@ Separate token/cost governance from both HTTP proxies and business logic:
 
 ---
 
-## 3. Managed AI Capabilities (Bedrock-Inspired Ports)
+## 3. Core Vendor-Free Capability Ports
 
-| Capability | Bedrock Concept | Provider-Agnostic Port | POC Implementation | Production Swap |
-|---|---|---|---|---|
-| **Unified Model Call & Routing** | `Converse` + Cross-Region / Routing | `ModelRouter` (`invoke(taskClass, messages, schema)`) | Priority list + timeout + fallback | Bedrock Converse / OpenRouter / LiteLLM |
-| **Prompt Management** | Prompt Management (versioned templates) | `PromptBuilder` (`build(typedInput)` + `PROMPT_VERSION`) | Pure TS/Py template + delimiter isolation | Bedrock Prompts / LangFuse Prompts |
-| **Content & PII Safety** | `ApplyGuardrail` (Topics, PII, Prompt Attack, Grounding) | `GuardrailEngine` (`evaluate()` → `allow \| flag \| block`) | Tier-1 regex/PII + Tier-2 LLM JSON judge | Amazon Bedrock Guardrails / NeMo |
-| **Knowledge / RAG** | Knowledge Bases (`Retrieve` + citations) | `RetrieverPort` (`retrieve(query, topK)` → chunks + citations) | In-memory / SQLite FTS / local fixtures | Bedrock KB / pgvector / Qdrant |
-| **Observability** | Model Invocation Logs + Traces | `TelemetrySink` (`recordLlmCall(...)`) | Structured JSON logs (PII-scrubbed) | LangFuse + OpenTelemetry |
+| Capability | Provider-Agnostic Port | Lean POC Adapter | Production Swap Selection Criteria |
+|---|---|---|---|
+| **Durable Orchestration** | `WorkflowRunner` (`run(idempotencyKey, steps)`) | In-process async runner + idempotent local store | Match durability & latency SLA (managed queue, serverless workflows, or durable execution engine native to the target platform) |
+| **Model Routing** | `ModelRouter` (`invoke(taskClass, messages, schema)`) | Priority list + timeout + fallback over existing proxy/API | Unified multi-model gateway or cloud-native inference router supporting failover, structured output, and cost caps |
+| **Prompt Management** | `PromptBuilder` (`build(typedInput)` + `PROMPT_VERSION`) | Pure typed template + untrusted-data delimiter isolation | Versioned prompt registry with rollback, eval hooks, and zero raw string concatenation |
+| **Safety & Guardrails** | `GuardrailEngine` (`evaluate()` → `allow \| flag \| block`) | Tier-1 deterministic/PII pre-check + Tier-2 LLM JSON judge | Low-latency policy/PII/prompt-injection engine aligned with compliance boundary and fail-closed requirements |
+| **Knowledge / RAG** | `RetrieverPort` (`retrieve(query, topK)` → chunks + citations) | In-memory / local FTS / fixture index | Managed vector/hybrid search store co-located with existing data plane and tenant ACLs |
+| **Observability** | `TelemetrySink` (`recordLlmCall(...)`) | Structured JSON logs (PII-scrubbed) | OpenTelemetry-compatible tracing, token/cost FinOps metering, and offline/online eval pipeline |
