@@ -22,6 +22,7 @@ Executed by an independent agent (ideally from a different model family in a cle
 - [ ] Checked against `references/security/privacy-compliance.md`: no hardcoded secrets, tokens, or raw PII/transcript leaks in logs.
 - [ ] Inputs are validated; prompts are built with clear separation between system policy and untrusted user data.
 - [ ] External LLM calls have explicit timeouts, `max_tokens`, strict output schemas, and defined fail-modes.
+- [ ] All external HTTP/LLM calls enforce `max_tokens` and `client timeout > server outer timeout > sum(inner model timeouts)`; async writes guard against concurrent `DELETE/Reset` (`erasureEpoch`) and stale sessions (`disposed` / `sessionGeneration`); UI health banners reflect the latest probe (non-sticky).
 - [ ] Where sensitive user / PII data exists: full deletion (`Reset / Delete All`), role isolation (privileged/admin vs unprivileged/public), and prod gaps (GDPR / CCPA / COPPA as applicable) are logged in `.cto-memory/reports/ledger.json`.
 
 ## 5. Output Format

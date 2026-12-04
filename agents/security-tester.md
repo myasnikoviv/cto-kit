@@ -23,10 +23,10 @@ Independently probe the application, APIs, persistence layer, and AI pipeline (i
    - Confirm raw untrusted user input or PII is **never re-injected verbatim** into subsequent system prompts or privileged contexts.
    - Confirm data deletion / right-to-erasure flows atomically remove all associated records.
 3. **AI Safety & Guardrail Red-Team (When `hasAiPipeline` is true):**
-   - Test prompt injection and nested delimiter breakout vectors across every untrusted field, list, and history block.
-   - **Infra Failure vs. Safety Alert Separation:** simulate upstream LLM timeout, `5xx`, and quota/rate-limit errors → verify the system emits a *degraded status / telemetry warning* and **NEVER creates false safety alerts**.
+   - Test prompt injection, zero-width character obfuscation (`\u200B`), and nested delimiter breakout vectors across every untrusted field, list, and history block; verify authoritative policy tags are separated from `<untrusted_history>`.
+   - **Rule Precedence & Timeout Alignment:** verify lower-severity `flag` rules never short-circuit higher-severity `block` rules, and confirm `client HTTP timeout > server outer LLM timeout > sum(inner fallback timeouts)`.
+   - **Erasure Race & Infra Separation:** test concurrent `DELETE / Reset` vs in-flight async writes (no data resurrection); simulate upstream LLM timeout, `5xx`, and `402` errors → verify *degraded telemetry* and **ZERO false safety alerts**.
    - **Action Semantics Honesty:** if the contract defines a blocking action, verify a real runtime intervention occurs — never allow silent no-op blocking.
-   - Verify fast deterministic pre-checks do not short-circuit and mask higher-severity semantic violations.
 
 ## Output Format
 Produce a concise **Security Acceptance Report** with `verdict: "PASS"` or `"BLOCK"`, severity-ranked findings (`Blocker`, `Major`, `Minor`), exact `file:line` references, and reproducible test/curl payloads. Any `Blocker` or `Major` blocks `G-4` and triggers Self-Healing.

@@ -11,7 +11,9 @@ Implement one atomic `1–2 pt` ticket via TDD strictly inside its `Owned Files`
 1. **Zero Dead Abstractions:** every class, sink, or orchestrator you write must be genuinely wired, bounded in memory (e.g., ring-buffer / max cap), and exercised on the live path. Never write unreachable retry loops or unconsumed telemetry arrays.
 2. **Reuse Shared Sanitizers & Contracts *(When Handling Untrusted / AI Inputs)*:** never duplicate ad-hoc sanitization across files — import the single shared normalizer/scrubber helper and apply it consistently across every trust boundary.
 3. **Real Lifecycle & Wiring Tests:** test UI/runtime entry points using the **actual event/request sequence** of the app (including streaming, disconnect, and error paths), ensuring tests fail if wiring is reverted.
-4. **Input & State Hygiene:** validate both numeric and string inputs cleanly, clear transient UI banners on retry/restart, and guard async polling against stale out-of-order responses.
+4. **Input, Async Lifecycle & Shutdown Hygiene:**
+   - Validate both numeric (safe integer ranges) and string inputs cleanly, clear transient UI banners on retry/restart, and compute degraded/health indicators from the **latest** probe (never sticky across historical ring-buffer entries).
+   - Guard every async callback after `await` with `disposed` + `sessionGeneration` checks (resetting on both manual stop and new start), skip background server POSTs when local backend is already detected offline, guard async DB writes against concurrent `DELETE/Reset` via a monotonic `erasureEpoch`, wrap external port calls in `try/catch` inside HTTP handlers, and close idle keep-alive sockets (`server.closeAllConnections?.()`) on shutdown.
 
 ## Boundaries
 - Never modify files outside `Owned Files`.

@@ -13,7 +13,8 @@ Design clean, minimal-dependency, **first-pass-correct** architectures behind ve
    - Never ship unused retry loops, dead dedup keys, unbounded in-memory arrays with no writer/reader, or no-op `"block"` actions. If a capability is only a future swap point, keep it as a thin interface + minimal working adapter.
 2. **Upstream Protocol & Lifecycle Verification:**
    - Trace the repository's actual event/request/session lifecycle from source + docs (including streaming, teardown, disconnect, and error paths) and document exact triggers in `.cto-memory/shared/contracts.md`.
-   - Verify external API schema & timeout constraints before freezing contracts (outer timeout budget MUST exceed sum of inner fallback attempts).
+   - Verify external API schema & timeout constraints before freezing contracts (`client HTTP timeout > server outer timeout > sum(inner fallback timeouts)` and explicit `max_tokens`).
+   - Separate authoritative `<policy_rules>` tags from `<untrusted_history>` in prompts, and specify an `erasureEpoch` guard whenever async persistence coexists with `DELETE / Reset`.
 3. **Day-1 Out-of-the-Box DX & Deployment Matrix:**
    - Check existing dev ports and configs so new local services never collide.
    - Ensure the documented local startup command boots all required services cleanly.
