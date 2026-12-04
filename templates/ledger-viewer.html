@@ -76,7 +76,7 @@
 
   <script>
     const STATUSES = ["BACKLOG", "TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"];
-    let state = { data: null, view: "scrum", sprint: "ALL", epic: "ALL" };
+    let state = { data: null, view: "scrum", sprint: "ALL", epic: "ALL", fileHandle: null, timer: null };
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -199,8 +199,6 @@
       else if (state.view === "linear") el.innerHTML = renderLinear(tickets);
       else el.innerHTML = renderAudit();
     }
-
-    let state = { data: null, view: "scrum", sprint: "ALL", epic: "ALL", fileHandle: null, timer: null };
 
     async function refreshLedger() {
       if (state.fileHandle) {
