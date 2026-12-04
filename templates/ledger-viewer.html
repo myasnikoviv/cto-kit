@@ -215,7 +215,20 @@
           }
         } catch {}
       }
-      return false;
+      return new Promise((resolve) => {
+        const prev = document.getElementById("ledger-data-script");
+        if (prev) prev.remove();
+        window.__LEDGER_DATA__ = null;
+        const s = document.createElement("script");
+        s.id = "ledger-data-script";
+        s.src = `./ledger-data.js?t=${Date.now()}`;
+        s.onload = () => {
+          if (window.__LEDGER_DATA__) { loadJson(window.__LEDGER_DATA__); resolve(true); }
+          else resolve(false);
+        };
+        s.onerror = () => resolve(false);
+        document.body.appendChild(s);
+      });
     }
 
     document.querySelectorAll(".view-btn").forEach((btn) => {

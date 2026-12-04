@@ -2,9 +2,9 @@
 
 This contract is the **single source of truth** for task tracking, audit findings, and handoffs across all `cto-kit` skills. Skills reference this contract rather than duplicating workflow rules.
 
-## 1. Storage Format (`docs/ledger.json`)
+## 1. Storage Format (`docs/ledger.json` + `docs/ledger-data.js`)
 
-Every target repository maintains `docs/ledger.json` (machine-readable, consumed by `ledger-viewer.html`) alongside `docs/LEDGER.md` (optional human summary).
+Every target repository maintains `docs/ledger.json` (machine-readable, consumed by `ledger-viewer.html` over HTTP) **and** a 1-line companion `docs/ledger-data.js` (`window.__LEDGER_DATA__ = <json>;`) so `docs/ledger-viewer.html` auto-loads and reloads with zero file-picker prompts even when opened directly via `file://`.
 
 ```json
 {
