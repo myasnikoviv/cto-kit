@@ -25,7 +25,7 @@ const DRY_WINDOW = 8;
 const LEGACY_ALLOWLIST = new Set<string>([]);
 // Configured during repo-audit: adapter directories allowed to make direct external AI/HTTP calls
 const ADAPTER_DIRS = ["adapters", "infra", "transport", "server", "worker"];
-const EXTERNAL_AI_PATTERN = /fetch\(|openai|anthropic|@elevenlabs|deepgram/i;
+const EXTERNAL_AI_PATTERN = /fetch\(|openai|anthropic|@ai-sdk|langchain/i;
 
 function listSourceFiles(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
