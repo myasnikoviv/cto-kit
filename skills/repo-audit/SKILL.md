@@ -42,7 +42,9 @@ Target repository root directory.
    - Implement the applicable Universal ATL Invariants from `recipes/atl/atl-invariants.md` natively (boundaries, dependency policy, SRP, acyclic imports, secrets/logging, domain vs. external SDK isolation), freezing pre-existing debt in `LEGACY_ALLOWLIST`.
    - Commit the `G-1` ATL baseline on the feature branch and verify the test **fails** when a rule is violated and **passes** on clean code.
 6. **Finalize `G-1` Tickets, Run Gate & Handoff:**
+   - If the pre-existing baseline build/test suite on `main` is already red, log a dedicated Phase-0 remediation ticket (`gateId: "G-3"`, `status: "TODO"`) so pre-existing failures are tracked honestly.
    - Record verified `artifacts`, `executionLog`, and `handoffs[]` on each `G-1` ticket, run `node .cto-kit/scripts/sync-ledger.mjs`, and verify `node .cto-kit/scripts/check-gate.mjs G-1` exits `0`.
+   - Once `G-1` exits `0`, mark `gates[G-1].status = "PASSED"`, record `gates[G-1].baselineSha = "<git rev-parse HEAD>"`, and re-run `node .cto-kit/scripts/sync-ledger.mjs`.
    - Output the **Architecture & Engineering Scorecard** and **Findings Matrix**.
    - In **Strict Interactive Mode**: **STOP** and ask whether to convert findings into tickets via `ticket-flow`. In **Autonomous Timebox Mode**: proceed directly into `G-2` (for Track B) or `G-3` (for Track A).
 

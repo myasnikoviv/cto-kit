@@ -12,12 +12,13 @@ for arg in "$@"; do
   esac
 done
 
-KIT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+KIT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
 
 if ! TARGET_DIR="$(git rev-parse --show-toplevel 2>/dev/null)"; then
   echo "Error: run install.sh from inside a git repository." >&2
   exit 1
 fi
+TARGET_DIR="$(CDPATH= cd -- "$TARGET_DIR" && pwd -P)"
 
 if [ "$TARGET_DIR" = "$KIT_DIR" ]; then
   echo "Error: cannot run install.sh inside the cto-kit repository itself." >&2
@@ -53,42 +54,67 @@ append_exclude() {
   fi
 }
 
-# 1. Mount or copy cto-kit locally at .cto-kit (guard against existing non-symlink file or directory)
-if [ -e "$TARGET_DIR/.cto-kit" ] && [ ! -L "$TARGET_DIR/.cto-kit" ] && [ "$COPY_MODE" -eq 0 ]; then
-  echo "Error: $TARGET_DIR/.cto-kit exists as a real file/directory; remove it or pass --copy." >&2
-  exit 1
+# 1. Mount or copy cto-kit locally at .cto-kit (never wipe an unmanaged user directory)
+MANAGED_MANIFEST="$TARGET_DIR/.cto-kit/.managed-entries"
+PREV_MANAGED=""
+if [ -f "$MANAGED_MANIFEST" ]; then
+  PREV_MANAGED="$(cat "$MANAGED_MANIFEST")"
+fi
+
+if [ -e "$TARGET_DIR/.cto-kit" ] && [ ! -L "$TARGET_DIR/.cto-kit" ]; then
+  if [ "$COPY_MODE" -eq 0 ]; then
+    echo "Error: $TARGET_DIR/.cto-kit exists as a real file/directory; remove it or pass --copy." >&2
+    exit 1
+  elif [ ! -f "$TARGET_DIR/.cto-kit/.cto-kit-managed" ]; then
+    echo "Error: $TARGET_DIR/.cto-kit exists and is not managed by cto-kit; refusing to overwrite." >&2
+    exit 1
+  fi
 fi
 
 if [ "$COPY_MODE" -eq 1 ]; then
   rm -rf "$TARGET_DIR/.cto-kit"
   cp -R "$KIT_DIR" "$TARGET_DIR/.cto-kit"
   rm -rf "$TARGET_DIR/.cto-kit/.git"
+  find "$TARGET_DIR/.cto-kit" -name ".DS_Store" -delete 2>/dev/null || true
+  touch "$TARGET_DIR/.cto-kit/.cto-kit-managed"
+  printf "%s\n" "$PREV_MANAGED" > "$MANAGED_MANIFEST"
 else
   ln -sfn "$KIT_DIR" "$TARGET_DIR/.cto-kit"
 fi
-append_exclude ".cto-kit"
+append_exclude "/.cto-kit"
 
-# 2. Register all skills in .agents/skills/ (and .claude/skills/ + .claude/agents/ if .claude exists), never clobbering real user files/dirs
+# 2. Register all skills in .agents/skills/ (and .claude/skills/ + .claude/agents/ if .claude exists), never clobbering unmanaged files/dirs
+is_managed_copy() {
+  [ "$COPY_MODE" -eq 1 ] && [ -f "$MANAGED_MANIFEST" ] && grep -qxF "$1" "$MANAGED_MANIFEST"
+}
+
+record_managed() {
+  if [ "$COPY_MODE" -eq 1 ]; then
+    touch "$MANAGED_MANIFEST"
+    grep -qxF "$1" "$MANAGED_MANIFEST" || printf "%s\n" "$1" >> "$MANAGED_MANIFEST"
+  fi
+}
+
 install_entry() {
   src="$1"
   dst="$2"
   exclude_rel="$3"
   if [ -e "$dst" ] && [ ! -L "$dst" ]; then
-    if [ "$COPY_MODE" -eq 1 ] && [ -f "$dst/.cto-kit-managed" ]; then
+    if is_managed_copy "$exclude_rel"; then
       rm -rf "$dst"
     else
-      echo "Warning: skipping $dst (existing non-symlink file/directory)." >&2
+      echo "Warning: skipping $dst (existing unmanaged file/directory)." >&2
       return 0
     fi
   fi
   if [ "$COPY_MODE" -eq 1 ]; then
     rm -rf "$dst"
     cp -R "$src" "$dst"
-    if [ -d "$dst" ]; then touch "$dst/.cto-kit-managed"; fi
+    record_managed "$exclude_rel"
   else
     ln -sfn "$src" "$dst"
   fi
-  append_exclude "$exclude_rel"
+  append_exclude "/$exclude_rel"
 }
 
 mkdir -p "$TARGET_DIR/.agents/skills"
@@ -122,7 +148,7 @@ mkdir -p "$TARGET_DIR/.cto-memory/reports/screenshots" \
   "$TARGET_DIR/.cto-memory/agents/verifier" \
   "$TARGET_DIR/.cto-memory/agents/security-tester" \
   "$TARGET_DIR/.cto-memory/agents/reviewer"
-append_exclude ".cto-memory/"
+append_exclude "/.cto-memory/"
 
 if [ -f "$KIT_DIR/templates/ledger-viewer.html" ]; then
   cp "$KIT_DIR/templates/ledger-viewer.html" "$TARGET_DIR/.cto-memory/reports/ledger-viewer.html"
@@ -136,7 +162,7 @@ else
 fi
 echo "  - Local reports & viewer ready: .cto-memory/reports/ledger-viewer.html"
 echo "  - Local git exclude updated ($EXCLUDE_FILE) — working tree stays clean."
-echo "  - Note: if ESLint/Docker scans hidden directories, ignore .cto-kit/ and .cto-memory/ in your tool config."
+echo "  - Note: if ESLint/Docker scans hidden directories, ignore .cto-kit/ and .cto-memory/ in your tool config / .dockerignore."
 echo ""
 echo "Next prompt for your agent:"
 echo '  "Read .cto-kit/ONBOARDING.md and run G-1 onboarding."'

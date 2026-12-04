@@ -19,7 +19,7 @@ Design clean, minimal-dependency, **first-pass-correct** architectures behind ve
    - Ensure the documented local startup command boots all required services cleanly.
    - Include every newly created code root in the repo's type-checker from Day 1, and exclude local database files (`*.db*`, `*.sqlite*`) in `.gitignore` when applicable.
    - Ensure documented preview/deployment modes degrade gracefully — never silent failure or unsafe fallback.
-4. **Single Trust-Boundary Sanitizer & Fail-Safe Defaults:**
+4. **Single Trust-Boundary Sanitizer & Fail-Safe Defaults *(When Handling Untrusted / AI Inputs)*:**
    - Define **ONE** shared `normalizeUntrustedText` (`<>` + control chars + whitespace) and **ONE** `scrubPii` helper, and enforce `normalize → policy/safety validation → scrubPii` at **every** trust boundary (prompts, inputs, guardrails, logs, telemetry).
    - On storage/config failure, fall back to a **fail-safe default policy**, never an unrestricted fallback.
 5. **Honest Domain vs. Adapter Boundaries:**

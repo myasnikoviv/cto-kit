@@ -24,7 +24,7 @@
   - [ ] Strict type-check / linter / build pass
 - **Verification Commands:** `<exact CLI commands>`
 - **Expected Artifacts:** `<files/docs/tests that MUST be produced>`
-- **Produced Artifacts:** `<verified existing files on disk before DONE>`
+- **Produced Artifacts (`artifacts[]`):** `<verified existing files on disk before DONE>`
 - **Execution Log (Filled on Completion):**
   - `durationMin`: `<minutes>` · `attempts`: `<1-3>`
   - `issuesHit`: `<what broke or slowed execution>`

@@ -19,12 +19,13 @@ if [ -z "$BASE" ] || ! git rev-parse --verify "$BASE" >/dev/null 2>&1; then
     if git rev-parse --verify "$cand" >/dev/null 2>&1; then BASE="$cand"; break; fi
   done
 fi
+[ -n "$BASE" ] || { echo "Set BASE=<base-branch> (e.g. BASE=production) and re-run."; exit 1; }
 git diff -z --name-only "${BASE}...HEAD" | xargs -0 -I{} sh -c '
   f="$1"
   case "$f" in
     *lock*|*.d.ts|*.g.dart|*.freezed.dart|*.test.*|*.spec.*|*_test.*|*/test_*.py|test_*.py) exit 0 ;;
+    *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.py|*.go|*.rs|*.dart|*.java|*.kt|*.cs|*.rb) test -f "$f" && wc -l "$f" ;;
   esac
-  test -f "$f" && wc -l "$f"
 ' _ {} | awk '$1 > 350 {print "WARN SRP/size:", $0}'
 ```
 
