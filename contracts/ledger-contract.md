@@ -41,8 +41,27 @@ Every target repository maintains `docs/ledger.json` (machine-readable, consumed
       "verificationCommands": ["npm test", "npm run build"],
       "expectedArtifacts": ["docs/LEDGER.md", "src/architecture.test.ts"],
       "artifacts": ["docs/LEDGER.md", "src/architecture.test.ts"],
+      "executionLog": {
+        "durationMin": 4,
+        "attempts": 1,
+        "issuesHit": [],
+        "resolutions": [],
+        "systemicFix": null
+      },
       "handoff": "Orchestrator -> Builder -> Verifier -> Independent Reviewer -> Orchestrator",
       "findingIds": ["L-01", "L-02"]
+    }
+  ],
+  "gates": [
+    {
+      "id": "G-1",
+      "name": "Stage 0 Audit & ATL Gate",
+      "milestone": "Onboarding",
+      "status": "PASSED",
+      "checkedAt": "2026-12-03T20:10:00Z",
+      "ticketIds": ["T-001"],
+      "selfHealingTicketId": null,
+      "evidence": "9/9 ATL tests, baseline build & tests green"
     }
   ],
   "rulesMatrix": [

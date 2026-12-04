@@ -28,6 +28,8 @@ Then tell your agent:
   - [`ai-pipeline-architect`](./skills/ai-pipeline-architect/SKILL.md) — domain vs. orchestration separation, ports, and `references/` (orchestration matrix, guardrails, observability).
   - [`ticket-flow`](./skills/ticket-flow/SKILL.md) — PM prioritization (`Now / Next / Later`), `TICKETS.md`, parallel builders, and TDD sync checkpoints.
   - [`independent-review`](./skills/independent-review/SKILL.md) — cross-model diff review in a clean context against `REVIEW_GATE.md`.
+  - [`final-verify`](./skills/final-verify/SKILL.md) — Final Milestone Gate (`G-4`): spec, repo invariants, deps, ATL, tests, build & retrospective.
+  - [`cto-summary`](./skills/cto-summary/SKILL.md) — executive CTO HTML dashboard (`docs/cto-summary.html`) with Before/After maturity & scalability roadmap.
 - `recipes/atl/` — zero-dependency Architecture Test Layer (ATL) recipes for TypeScript, Python, and Dart.
 - `references/` — engineering standards (OOP/SOLID/DRY), stack guides (TS, Python, Dart), and privacy/compliance (GDPR, CCPA, COPPA).
 - `templates/` — `LEDGER.md`, `SPEC.md`, `TICKETS.md`, `REVIEW_GATE.md`.

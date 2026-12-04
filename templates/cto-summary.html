@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CTO Executive Engineering Summary</title>
+  <style>
+    :root {
+      --bg: #080c14; --surface: #111827; --surface2: #192234; --border: #26334d;
+      --text: #eef3fb; --muted: #8fa1bd; --accent: #60a5fa;
+      --pass: #22c55e; --partial: #f59e0b; --purple: #a78bfa; --cyan: #22d3ee;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .hero { background: linear-gradient(135deg, #0f172a 0%, #172554 60%, #1e1b4b 100%); border-bottom: 1px solid var(--border); padding: 28px 24px; }
+    .hero-inner { max-width: 1280px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
+    .eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--cyan); font-weight: 700; margin-bottom: 6px; }
+    h1 { margin: 0 0 6px; font-size: 26px; }
+    .subtitle { margin: 0; color: #cbd5e1; font-size: 14px; max-width: 720px; }
+    .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(34,197,94,.18); color: var(--pass); border: 1px solid rgba(34,197,94,.35); }
+    main { max-width: 1280px; margin: 0 auto; padding: 22px 24px 48px; display: flex; flex-direction: column; gap: 22px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    .kpi-val { font-size: 24px; font-weight: 700; margin-top: 4px; color: var(--text); }
+    .kpi-sub { font-size: 12px; color: var(--pass); margin-top: 2px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
+    .card h2 { margin: 0 0 14px; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--cyan); display: flex; justify-content: space-between; align-items: center; }
+    .axis { margin-bottom: 14px; }
+    .axis-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+    .bar-track { position: relative; height: 10px; background: var(--surface2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .bar-before { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(148,163,184,.45); border-radius: 999px; }
+    .bar-after { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, var(--accent), var(--pass)); border-radius: 999px; opacity: .9; }
+    .axis-note { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    .list li { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+    .list li strong { color: var(--text); }
+    .list li small { display: block; color: var(--muted); margin-top: 2px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 600; background: rgba(96,165,250,.16); color: var(--accent); }
+    .tag.pass { background: rgba(34,197,94,.16); color: var(--pass); }
+    .tag.warn { background: rgba(245,158,11,.16); color: var(--partial); }
+    .tag.purple { background: rgba(167,139,250,.16); color: var(--purple); }
+    .gates { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+    .gate { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <section class="hero">
+    <div class="hero-inner">
+      <div>
+        <div class="eyebrow" id="eyebrow">CTO Executive Engineering Summary</div>
+        <h1 id="title">Loading summary...</h1>
+        <p class="subtitle" id="subtitle"></p>
+      </div>
+      <div id="hero-badge"></div>
+    </div>
+  </section>
+  <main id="root"></main>
+  <script src="./cto-summary-data.js"></script>
+  <script>
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const d = window.__CTO_SUMMARY__;
+    if (!d) {
+      document.getElementById("root").innerHTML = `<div class="card">Could not load <code>./cto-summary-data.js</code>.</div>`;
+    } else {
+      document.getElementById("eyebrow").textContent = d.eyebrow || "CTO Executive Engineering Summary";
+      document.getElementById("title").textContent = d.title;
+      document.getElementById("subtitle").textContent = d.subtitle;
+      document.getElementById("hero-badge").innerHTML = `<span class="pill">${esc(d.verdict || "G-4 FINAL GATE PASSED")}</span>`;
+
+      document.getElementById("root").innerHTML = `
+        <div class="kpis">
+          ${(d.kpis || []).map((k) => `<div class="kpi"><div class="kpi-label">${esc(k.label)}</div><div class="kpi-val">${esc(k.value)}</div><div class="kpi-sub">${esc(k.delta || "")}</div></div>`).join("")}
+        </div>
+
+        <div class="card">
+          <h2><span>Architectural Maturity — Before vs. After</span><span style="font-size:11px;color:var(--muted);text-transform:none;">Grey = Baseline · Gradient = Post-Sprint</span></h2>
+          ${(d.maturity || []).map((m) => `
+            <div class="axis">
+              <div class="axis-head"><span>${esc(m.axis)}</span><span>${m.before}% → <strong style="color:var(--pass)">${m.after}%</strong></span></div>
+              <div class="bar-track">
+                <div class="bar-after" style="width:${m.after}%"></div>
+                <div class="bar-before" style="width:${m.before}%"></div>
+              </div>
+              <div class="axis-note">${esc(m.evidence)}</div>
+            </div>`).join("")}
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>Core Stakeholder Scope Delivered</h2>
+            <ul class="list">${(d.delivered || []).map((x) => `<li><strong>${esc(x.title)}</strong><small>${esc(x.detail)}</small></li>`).join("")}</ul>
+          </div>
+          <div class="card">
+            <h2>CTO Above &amp; Beyond (Engineering Leadership)</h2>
+            <ul class="list">${(d.aboveAndBeyond || []).map((x) => `<li><strong>${esc(x.title)}</strong><small>${esc(x.detail)}</small></li>`).join("")}</ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Cloud, High-Load &amp; Distributed Scalability Roadmap (Port-Swap Architecture)</h2>
+          <table>
+            <thead><tr><th>Layer</th><th>2h POC (Delivered Now)</th><th>Production / High-Load Target</th><th>Migration Effort</th></tr></thead>
+            <tbody>${(d.roadmap || []).map((r) => `<tr><td><strong>${esc(r.layer)}</strong></td><td>${esc(r.poc)}</td><td>${esc(r.target)}</td><td><span class="tag purple">${esc(r.effort)}</span></td></tr>`).join("")}</tbody>
+          </table>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>Deliberate Trade-Offs &amp; Deferred Backlog</h2>
+            <ul class="list">${(d.deferred || []).map((x) => `<li><span class="tag warn" style="margin-right:6px;">${esc(x.horizon)}</span><strong>${esc(x.title)}</strong><small>${esc(x.rationale)}</small></li>`).join("")}</ul>
+          </div>
+          <div class="card">
+            <h2>Milestone Gates &amp; Agent Self-Healing Retrospective</h2>
+            <div class="gates">${(d.gates || []).map((g) => `<div class="gate"><span class="tag pass">${esc(g.status)}</span> <strong>${esc(g.id)}: ${esc(g.name)}</strong><div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(g.evidence)}</div></div>`).join("")}</div>
+            ${d.retrospective?.length ? `<ul class="list" style="margin-top:12px;">${d.retrospective.map((r) => `<li><strong>Self-Healing Learning:</strong> ${esc(r)}</li>`).join("")}</ul>` : ""}
+          </div>
+        </div>
+      `;
+    }
+  </script>
+</body>
+</html>

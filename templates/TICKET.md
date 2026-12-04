@@ -23,5 +23,10 @@
 - **Verification Commands:** `<exact CLI commands>`
 - **Expected Artifacts:** `<files/docs/tests that MUST be produced>`
 - **Produced Artifacts:** `<verified existing files on disk before DONE>`
+- **Execution Log (Filled on Completion):**
+  - `durationMin`: `<minutes>` · `attempts`: `<1-3>`
+  - `issuesHit`: `<what broke or slowed execution>`
+  - `resolutions`: `<how it was fixed>`
+  - `systemicFix`: `<optional agent/skill/ATL improvement for Milestone Self-Healing>`
 - **Role Handoff Chain:** `Orchestrator -> Builder -> Verifier -> Independent Reviewer -> Orchestrator`
 ```

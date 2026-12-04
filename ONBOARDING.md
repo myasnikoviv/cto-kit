@@ -32,7 +32,8 @@ All stages follow `contracts/ledger-contract.md` (Ticket & Ledger), `contracts/a
 | **1. Discovery** | `skills/spec-intake/SKILL.md` | Product brief / prompt | `docs/SPEC.md` (after intake answers) |
 | **2. Architecture** | `skills/ai-pipeline-architect/SKILL.md` | `SPEC.md` + `docs/ledger.json` | `docs/ARCHITECTURE.md` (POC + Target Prod) |
 | **3. Planning & Build** | `skills/ticket-flow/SKILL.md` | `SPEC.md` + `ARCHITECTURE.md` + `docs/ledger.json` | Hierarchical tickets (`Sprint`/`Epic`/`Parent`/`Child`) + code + tests (TDD) |
-| **4. Review** | `skills/independent-review/SKILL.md` | `git diff` + `SPEC.md` + `REVIEW_GATE.md` | Review artifact + child tickets in `docs/ledger.json` + fixes |
+| **4. Review** | `skills/independent-review/SKILL.md` | `git diff` + `SPEC.md` + `REVIEW_GATE.md` | Review artifact + child tickets in `docs/ledger.json` + Self-Healing fixes |
+| **5. Final Gate & CTO Demo** | `skills/final-verify/SKILL.md` → `skills/cto-summary/SKILL.md` | Full repo + `docs/ledger.json` + `executionLog`s | Milestone Retrospective + `G-4 PASSED` + `docs/cto-summary.html` |
 
 ---
 

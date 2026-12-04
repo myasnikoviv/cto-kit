@@ -38,5 +38,6 @@ Whenever Verifier or Independent Reviewer detects a failure (failing test, ATL b
 3. **Bounded Repair (Circuit Breaker = max 2–3 attempts):**
    - Apply minimal targeted fix → re-run **all** `verificationCommands` + ATL suite.
    - If still failing after **3 attempts**, **STOP immediately**: record the failure reason as a `Blocker` in `docs/ledger.json` and escalate to the user (HITL) to avoid wasting timebox/context.
-4. **Retrospective / Learning Log:**
-   - Record recurring failure modes in `docs/ledger.json` (`findings`) so future tickets (and `cto-kit` itself) prevent the same class of mistake.
+4. **Milestone Self-Healing Ticket (Gate-Level Retrospective):**
+   - Every completed ticket records its `executionLog` (`durationMin`, `attempts`, `issuesHit`, `resolutions`, `systemicFix`).
+   - At each **Milestone Gate** (`gates[]` in `docs/ledger.json`, e.g., end of Batch / Sprint / Epic), the Orchestrator/Project Manager creates a dedicated **`retrospective` ticket** (`type: "retrospective"`, linked via `gate.selfHealingTicketId`) that aggregates all `executionLog` entries across completed tickets and applies systemic improvements to agent instructions, ATL checks, or repo docs so recurring issues are eliminated permanently.
