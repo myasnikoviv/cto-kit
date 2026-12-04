@@ -112,6 +112,20 @@
     .adr-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
     .adr-why { font-size: 12px; color: var(--muted); }
 
+    /* Primitive: time-budget */
+    .tb-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .tb-stat { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; }
+    .tb-stat-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+    .tb-stat-val { font-size: 19px; font-weight: 800; margin-top: 3px; color: var(--text); }
+    .tb-stat-sub { font-size: 11px; color: var(--accent); margin-top: 2px; }
+    .tb-stack { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: #0b1120; border: 1px solid var(--border); margin-bottom: 14px; }
+    .tb-seg { height: 100%; transition: opacity .15s; }
+    .tb-seg:hover { opacity: .82; }
+    .tb-rows { display: flex; flex-direction: column; gap: 8px; }
+    .tb-row { display: grid; grid-template-columns: 12px minmax(180px, 1.5fr) auto auto auto; align-items: center; gap: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; font-size: 12.5px; }
+    @media (max-width: 720px) { .tb-row { grid-template-columns: 10px 1fr auto; } .tb-hide-sm { display: none; } }
+    .tb-dot { width: 10px; height: 10px; border-radius: 999px; }
+
     /* Inspector Modal */
     .modal-backdrop { position: fixed; inset: 0; background: rgba(4,7,14,.74); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 999; }
     .modal-backdrop.open { display: flex; }
@@ -299,17 +313,54 @@
         return `<div class="card fade">${head}
           <div class="phase-grid">${(sec.phases || []).map((p) => `
             <div class="phase-col">
-              <div class="phase-head"><span class="phase-title">${esc(p.title)}</span><span class="chip ${esc(p.tone || "accent")}">${esc(p.horizon)}</span></div>
+              <div class="phase-head">
+                <div>
+                  <div class="phase-title">${esc(p.title)}</div>
+                  ${p.estimate ? `<div style="font-size:11px;color:var(--accent);margin-top:2px;font-weight:600;">${esc(p.estimate)}</div>` : ""}
+                </div>
+                <span class="chip ${esc(p.tone || "accent")}">${esc(p.horizon)}</span>
+              </div>
               ${(p.items || []).map((item) => {
                 const id = registerInfo(item.info);
                 return `<div class="phase-item ${id >= 0 ? "clickable" : ""}" ${id >= 0 ? `data-info="${id}"` : ""}>
                   <div class="phase-item-top"><span>${esc(item.title)}</span>${id >= 0 ? `<span class="info-dot">i</span>` : ""}</div>
                   ${item.current && item.target ? `<div class="phase-meta"><span>${esc(item.current)}</span><span>➜</span><span style="color:#ddd6fe;font-weight:600;">${esc(item.target)}</span></div>` : ""}
-                  <div class="phase-meta">${item.trigger ? `<span class="chip warn">${esc(item.trigger)}</span>` : ""}${item.impact ? `<span class="chip pass">${esc(item.impact)}</span>` : ""}</div>
+                  <div class="phase-meta">${item.estimate ? `<span class="chip accent">${esc(item.estimate)}</span>` : ""}${item.trigger ? `<span class="chip warn">${esc(item.trigger)}</span>` : ""}${item.impact ? `<span class="chip pass">${esc(item.impact)}</span>` : ""}</div>
                 </div>`;
               }).join("")}
             </div>`).join("")}
           </div>
+        </div>`;
+      }
+
+      if (sec.type === "time-budget") {
+        const palette = ["#38bdf8", "#6366f1", "#22c55e", "#f59e0b", "#a78bfa", "#ec4899"];
+        const rows = sec.breakdown || [];
+        const total = rows.reduce((acc, r) => acc + (Number(r.minutes) || 0), 0) || 1;
+        return `<div class="card fade">${head}
+          <div class="tb-summary">${(sec.stats || []).map((s) => {
+            const id = registerInfo(s.info);
+            return `<div class="tb-stat ${id >= 0 ? "clickable" : ""}" ${id >= 0 ? `data-info="${id}"` : ""}>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span class="tb-stat-label">${esc(s.label)}</span>${id >= 0 ? `<span class="info-dot">i</span>` : ""}</div>
+              <div class="tb-stat-val">${esc(s.value)}</div>
+              <div class="tb-stat-sub">${esc(s.sub || "")}</div>
+            </div>`;
+          }).join("")}</div>
+          <div class="tb-stack">${rows.map((r, i) => {
+            const pct = Math.max(2, Math.round(((Number(r.minutes) || 0) / total) * 100));
+            return `<div class="tb-seg" style="width:${pct}%;background:${palette[i % palette.length]};" title="${esc(r.phase)}: ${esc(r.duration)}"></div>`;
+          }).join("")}</div>
+          <div class="tb-rows">${rows.map((r, i) => {
+            const id = registerInfo(r.info);
+            const pct = Math.round(((Number(r.minutes) || 0) / total) * 100);
+            return `<div class="tb-row ${id >= 0 ? "clickable" : ""}" ${id >= 0 ? `data-info="${id}"` : ""}>
+              <span class="tb-dot" style="background:${palette[i % palette.length]};"></span>
+              <span style="font-weight:600;">${esc(r.phase)}</span>
+              <span class="chip tb-hide-sm">${esc(r.points || "")}</span>
+              <span style="font-weight:700;color:var(--accent);">${esc(r.duration)} (${pct}%)</span>
+              ${id >= 0 ? `<span class="info-dot">i</span>` : `<span></span>`}
+            </div>`;
+          }).join("")}</div>
         </div>`;
       }
 

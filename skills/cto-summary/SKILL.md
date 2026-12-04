@@ -31,7 +31,8 @@ description: Compose a visual, interactive CTO Executive Dashboard using the det
 - `kpi-strip`: `{ type: "kpi-strip", items: [{ label, value, delta, info }] }`
 - `radar-scorecard`: `{ type: "radar-scorecard", title, subtitle, badge, axes: [{ label, axis, before, after, summary, info }] }` (use full readable labels; SVG `viewBox` prevents clipping)
 - `mermaid-tabs`: `{ type: "mermaid-tabs", title, subtitle, defaultTab, tabs: [{ id, label, code, commentary: [{ heading, bullets }] }] }`
-- `roadmap-phases`: `{ type: "roadmap-phases", title, subtitle, badge, phases: [{ title, horizon, tone, items: [{ title, current, target, trigger, impact, info }] }] }`
+- `roadmap-phases`: `{ type: "roadmap-phases", title, subtitle, badge, phases: [{ title, horizon, estimate, tone, items: [{ title, current, target, estimate, trigger, impact, info }] }] }` — always calibrate `estimate` (story points + projected time) against actual observed sprint velocity when available.
+- `time-budget`: `{ type: "time-budget", title, subtitle, badge, stats: [{ label, value, sub, info }], breakdown: [{ phase, minutes, duration, points, info }] }` — derives actual time spent per phase/ticket from `git log` timestamps and `ledger.json` `executionLog.durationMin`, computes empirical `min/pt` velocity, and forecasts effort for the Target Architecture roadmap.
 - `swimlanes`: `{ type: "swimlanes", title, subtitle, badge, lanes: [{ title, tone, items: [{ icon, title, tag, info }] }] }`
 - `pipeline`: `{ type: "pipeline", title, subtitle, badge, steps: [{ id, name, summary, info }] }`
 - `decision-log`: `{ type: "decision-log", title, subtitle, items: [{ title, summary, info }] }`
