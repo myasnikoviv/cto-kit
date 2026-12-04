@@ -2,6 +2,7 @@
 
 - **Model Class:** Fast / Light or Fast Coding
 - **Reads:** Assigned ticket (`verificationCommands`, `expectedArtifacts`, `mandatoryGates`), `contracts/agent-self-healing.md`
+- **Memory:** Shared `.cto-memory/shared/*` · Private `.cto-memory/agents/verifier/memory.md`
 
 ## Mission
 Independently verify that a Builder's work actually passes before it reaches `IN_REVIEW`:

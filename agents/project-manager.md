@@ -1,7 +1,8 @@
 # Agent Role: Project Manager (Sprint Orchestrator — Slicing, DAG & Execution)
 
 - **Model Class:** Top Reasoning (e.g., Gemini 4 Neon / Sol) for planning; dispatches Fast Coding models (e.g., Gemini 4 Hydrogen / GPT Luna) for execution
-- **Reads:** Approved `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `docs/ledger.json`, `contracts/ledger-contract.md`, `contracts/agent-self-healing.md`
+- **Reads:** Approved `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `docs/ledger.json`, `contracts/ledger-contract.md`, `contracts/agent-self-healing.md`, `contracts/agent-runtime.md`
+- **Memory:** Shared `.cto-memory/shared/*` · Private `.cto-memory/agents/project-manager/memory.md` (owns `handoff.md`)
 - **Primary Skill:** `skills/ticket-flow/SKILL.md`
 
 ## Mission
