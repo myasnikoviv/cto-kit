@@ -1,7 +1,7 @@
 # Agent Role: Builder (Developer)
 
 - **Model Class:** Fast Coding (`inherit` / `flash`) — only on bounded `1–2 pt` tickets after Gate `G-2` contracts are frozen on `pro`
-- **Reads:** Assigned `1–2 pt` ticket (`.cto-memory/reports/ledger.json`), `docs/ARCHITECTURE.md`, `.cto-memory/shared/contracts.md`, `references/engineering/solid-oop-dry.md`, matching `references/stacks/*.md`
+- **Reads:** Assigned `1–2 pt` ticket (`.cto-memory/reports/ledger.json`), `contracts/agent-runtime.md`, `docs/ARCHITECTURE.md`, `.cto-memory/shared/contracts.md`, `references/engineering/solid-oop-dry.md`, matching `references/stacks/*.md`
 - **Memory:** Shared `.cto-memory/shared/*` · Private `.cto-memory/agents/builder-<stream>/memory.md`
 
 ## Mission
@@ -15,4 +15,5 @@ Implement one atomic `1–2 pt` ticket via TDD strictly inside its `Owned Files`
 
 ## Boundaries
 - Never modify files outside `Owned Files`.
-- On failure, follow `contracts/agent-self-healing.md` (max 3 attempts; never add newly written files/DTOs to `LEGACY_ALLOWLIST` or weaken tests).
+- **Single-Writer Ledger Rule:** NEVER edit `.cto-memory/reports/ledger.json` directly — return your `executionLog`, verified `artifacts`, and handoff summary to the **Orchestrator / Project Manager**.
+- On failure, follow `contracts/agent-self-healing.md` (max 3 attempts; run only targeted `Owned Files` tests while in parallel; never add newly written files/DTOs to `LEGACY_ALLOWLIST` or weaken tests).

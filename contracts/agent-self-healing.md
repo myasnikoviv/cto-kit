@@ -36,7 +36,7 @@ Whenever Verifier or Independent Reviewer detects a failure (failing test, ATL b
    - **NEVER** silence a failing check by adding newly written files or new DTO duplication to `LEGACY_ALLOWLIST` (or `LEGACY_DRY_ALLOWLIST`), obfuscating vendor strings (`"open" + "ai"`), disabling tests, loosening compiler flags, or weakening assertions.
    - **NEVER** leave newly created backend/worker directories excluded from `tsconfig.json` / type-checking.
 3. **Bounded Repair (Circuit Breaker = max 2–3 attempts):**
-   - Apply minimal targeted fix → re-run **all** `verificationCommands` + ATL suite.
+   - Apply minimal targeted fix → re-run targeted `Owned Files` unit tests if running as a parallel Builder (per `contracts/agent-runtime.md`), or re-run **all** `verificationCommands` + ATL suite sequentially at the Sync Checkpoint / Verifier pass.
    - If still failing after **3 attempts**, **STOP immediately**: record the failure reason as a `Blocker` in `.cto-memory/reports/ledger.json` and escalate to the user (HITL) to avoid wasting timebox/context.
 4. **Milestone Self-Healing Ticket (Gate-Level Retrospective):**
    - Every completed ticket MUST record its `executionLog` (`durationMin`, `attempts`, `issuesHit`, `resolutions`, `systemicFix`) and structured `handoffs[]` before transitioning to `DONE`.

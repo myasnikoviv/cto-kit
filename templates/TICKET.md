@@ -6,9 +6,9 @@
 - **Gate:** `G-1 | G-2 | G-3 | G-4 | G-5`
 - **Status:** `BACKLOG | TODO | IN_PROGRESS | IN_REVIEW | DONE`
 - **Hierarchy:** `Sprint: <S-X>` · `Epic: <E-X>` · `Parent: <T-YYY | null>`
-- **Model Tier:** `top-reasoning (pro)` | `fast-coding` | `light-fast` | `zero-context-bar-raiser (pro)`
+- **Model Tier:** `top-reasoning` | `fast-coding` | `light-fast` | `cross-model-review`
 - **Verdict (for security/bar-raiser tickets):** `PASS | APPROVE | CONDITIONAL | REJECT | BLOCK` (`blockers: 0, majors: 0`)
-- **Stream & Parallelism:** `<Stream A>` (parallel with: `<T-ZZZ | none>`)
+- **Stream & Parallel Batch:** `<Stream A>` · `parallelGroup: <batch-1 | null>` (disjoint `ownedFiles` enforced by `check-gate.mjs G-3` & `sync-ledger.mjs`)
 - **Blast Radius:** `<occurrences / file count>`
 - **Owned Files:** `<disjoint list of files/dirs>`
 - **Description:** `<what and why>`

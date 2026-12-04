@@ -27,7 +27,7 @@ Assess how well the target repository's documentation equips both engineers and 
 3. **Log gaps into `.cto-memory/reports/ledger.json`:**
    - Add each documentation/context gap to `findings` (`area: "Documentation & Context"`).
    - Explicitly flag if an existing **AI pipeline is undocumented or documented without domain-vs-orchestration separation, guardrails, routing, and telemetry**.
-   - Spawn child tickets (`parentId: T-001`, typically `1–2 pts`) for: (a) fixing/rewriting architecture documentation when missing or misleading, and (b) adding a review/refactor ticket when code violates documented architecture.
+   - Spawn child tickets (`parentId: <docsAuditTicketId>`, typically `1–2 pts`) for: (a) fixing/rewriting architecture documentation when missing or misleading, and (b) adding a review/refactor ticket when code violates documented architecture.
 4. **Optional Fast Remediation (if `Now`):** generate a lean `.cto-memory/shared/context-map.md` for internal agent memory (**NEVER** link git-excluded `.cto-memory/*` paths from tracked `CLAUDE.md` or `README.md`!).
 5. **Emit Context Coverage Summary** in the Stage 0 Audit Report.
 

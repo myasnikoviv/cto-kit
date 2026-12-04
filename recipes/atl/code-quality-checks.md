@@ -14,8 +14,18 @@ Run against new/modified files during review or CI (thresholds adapt to repo bas
 ```sh
 RAW_BASE=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || true)
 BASE="${RAW_BASE#origin/}"
-[ -n "$BASE" ] || BASE="main"
-git diff -z --name-only "${BASE}...HEAD" | xargs -0 -I{} sh -c 'test -f "$1" && wc -l "$1"' _ {} | awk '$1 > 350 {print "WARN SRP/size:", $0}'
+if [ -z "$BASE" ] || ! git rev-parse --verify "$BASE" >/dev/null 2>&1; then
+  for cand in main master develop trunk; do
+    if git rev-parse --verify "$cand" >/dev/null 2>&1; then BASE="$cand"; break; fi
+  done
+fi
+git diff -z --name-only "${BASE}...HEAD" | xargs -0 -I{} sh -c '
+  f="$1"
+  case "$f" in
+    *lock*|*.d.ts|*.g.dart|*.freezed.dart|*.test.*|*.spec.*|*_test.*|*/test_*.py|test_*.py) exit 0 ;;
+  esac
+  test -f "$f" && wc -l "$f"
+' _ {} | awk '$1 > 350 {print "WARN SRP/size:", $0}'
 ```
 
 ## 3. DRY / SOLID Diff Review Checklist

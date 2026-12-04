@@ -28,4 +28,4 @@ Every stage is decomposed into atomic `1–2 pt` tickets in `.cto-memory/reports
 - **9 Agent Profiles (`agents/`):** `orchestrator`, `product-manager`, `project-manager`, `architect`, `builder`, `verifier`, `security-tester`, `reviewer`, `bar-raiser`.
 - **9 Skills (`skills/`):** `repo-audit`, `doc-audit`, `spec-intake`, `ai-pipeline-architect`, `ticket-flow`, `independent-review`, `final-verify`, `bar-raiser-review`, `cto-summary`.
 - **Standards & Principle-Driven ATL (`references/`, `recipes/atl/`):** CTO 6-pillar framework, SOLID/OOP/DRY, AppSec/privacy, stack guides, and `recipes/atl/atl-invariants.md` (synthesizes idiomatic ATL tests natively in the target repo's own language and test runner).
-- **Templates (`templates/`):** `SPEC.md`, `TICKET.md`, `REVIEW_GATE.md`, `ledger-viewer.html`, `cto-summary.html`.
+- **Templates (`templates/`):** `SPEC.md`, `ARCHITECTURE.md`, `TICKET.md`, `REVIEW_GATE.md`, `ledger-viewer.html`, `cto-summary.html`.

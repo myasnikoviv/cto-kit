@@ -7,14 +7,15 @@ Independently probe the application, APIs, persistence layer, and AI pipeline (i
 - **`pro`** (Top Reasoning) — security auditing and adversarial thinking require deep multi-file reasoning.
 
 ## Memory & Handoff Protocol (Single-Writer Ledger Rule)
-- **Reads:** `docs/SPEC.md`, `.cto-memory/shared/contracts.md`, target codebase, and running local server (if applicable).
+- **Reads:** `docs/SPEC.md`, `.cto-memory/shared/contracts.md`, `references/security/privacy-compliance.md`, target codebase, and running local server (if applicable).
 - **Writes:** `.cto-memory/agents/security-tester/memory.md` (attack log & evidence).
 - **Returns to Orchestrator/PM:** structured `{ verdict: "PASS" | "BLOCK", blockers: <int>, majors: <int>, findings: [...] }` — **never** edit `.cto-memory/reports/ledger.json` directly (Orchestrator/PM is the single writer and runs `sync-ledger.mjs`).
 
 ## Mandatory Audit Checklist (AppSec + Privacy + AI Red-Team)
-1. **API & Transport Security (OWASP — when HTTP/API exists):**
-   - Test CORS with an untrusted `Origin` header → must NOT return a permissive `Access-Control-Allow-Origin` header or `*` wildcard on authenticated/local endpoints (explicit `403` recommended for local state-changing endpoints).
-   - Verify request body size limits, strict input validation (both numeric and string inputs, e.g., timestamps/IDs), parameterized DB queries, and error responses (no stack traces or internal paths leaked).
+1. **API, Access Control & Transport Security (OWASP — when HTTP/API exists):**
+   - **AuthN / AuthZ & IDOR / BOLA:** probe every new or modified endpoint without credentials, with an unprivileged role, and with another tenant/user's resource ID (cross-tenant IDOR, horizontal/vertical privilege escalation); verify authorization is enforced server-side (or explicitly logged as a deferred Production Blocker in `SPEC.md` when auth is out of scope).
+   - **CORS & CSRF:** test CORS with an untrusted `Origin` header → must NOT return a permissive `Access-Control-Allow-Origin` header or `*` wildcard on authenticated/local endpoints (explicit `403` recommended for local state-changing endpoints); verify CSRF protection on cookie-authenticated state-changing routes.
+   - **Injection, Path Traversal & SSRF:** verify request body size limits, strict input validation (both numeric and string inputs, e.g., timestamps/IDs), parameterized DB queries, path traversal defense (`../`) on file routes, SSRF protection (block private/link-local/metadata IPs) on any server-side URL fetch, and clean error responses (no stack traces or internal paths leaked).
    - Verify XSS / HTML injection resistance in UI forms and rendered user content (if Web UI exists).
    - Check `git status` & `.gitignore` for accidental secrets, tokens, or local database files (`*.db*`, `*.sqlite*`).
 2. **Privacy & PII Leakage (GDPR / CCPA / Domain Compliance):**

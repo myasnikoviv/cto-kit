@@ -21,6 +21,12 @@ function detectRepoRoot(cwd) {
   }
 }
 
+function pathsOverlap(a, b) {
+  const na = String(a).replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/$/, "");
+  const nb = String(b).replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/$/, "");
+  return na === nb || na.startsWith(`${nb}/`) || nb.startsWith(`${na}/`);
+}
+
 const args = process.argv.slice(2);
 const repoIdx = args.indexOf("--repo");
 const repoRoot = repoIdx >= 0 && args[repoIdx + 1] ? path.resolve(args[repoIdx + 1]) : detectRepoRoot(process.cwd());
@@ -50,6 +56,14 @@ const errors = [];
 const seenIds = new Set();
 const parentIds = new Set(parsed.tickets.map((t) => t.parentId).filter(Boolean));
 
+const profile = parsed.projectProfile || {};
+if (profile.hasWebUi !== undefined && typeof profile.hasWebUi !== "boolean") {
+  errors.push("projectProfile.hasWebUi must be a boolean");
+}
+if (profile.hasAiPipeline !== undefined && typeof profile.hasAiPipeline !== "boolean") {
+  errors.push("projectProfile.hasAiPipeline must be a boolean");
+}
+
 for (const t of parsed.tickets) {
   if (!t.id || typeof t.id !== "string") {
     errors.push("Ticket missing string id");
@@ -75,6 +89,20 @@ for (const t of parsed.tickets) {
 for (const t of parsed.tickets) {
   if (t.parentId && !seenIds.has(t.parentId)) {
     errors.push(`${t.id}: parentId "${t.parentId}" does not exist in tickets[]`);
+  }
+}
+
+// Prevent overlapping ownedFiles among concurrent IN_PROGRESS tickets
+const activeTickets = parsed.tickets.filter((t) => t.status === "IN_PROGRESS" && Array.isArray(t.ownedFiles) && t.ownedFiles.length > 0);
+for (let i = 0; i < activeTickets.length; i++) {
+  for (let j = i + 1; j < activeTickets.length; j++) {
+    for (const fa of activeTickets[i].ownedFiles) {
+      for (const fb of activeTickets[j].ownedFiles) {
+        if (pathsOverlap(fa, fb)) {
+          errors.push(`Concurrent IN_PROGRESS ownedFiles overlap: ${activeTickets[i].id}(${fa}) <-> ${activeTickets[j].id}(${fb})`);
+        }
+      }
+    }
   }
 }
 

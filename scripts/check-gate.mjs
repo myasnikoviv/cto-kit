@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Deterministic, Stack-Agnostic Stage-Gate & Governance Matrix Verifier for cto-kit.
- * Usage: node .cto-kit/scripts/check-gate.mjs <G-1|G-2|G-3|G-4|G-5> [--repo <path>] [--track A|B] [--base <branch>]
+ * Usage: node .cto-kit/scripts/check-gate.mjs <G-1|G-2|G-3|G-4|G-5> [--repo <path>] [--track A|B] [--base <branch>] [--allow-detached]
  * Zero external dependencies (Node 20+ ESM). Exits 0 on PASS, 1 on BLOCKED.
  */
 import fs from "node:fs";
@@ -39,16 +39,18 @@ let gateId = null;
 let repoRoot = detectRepoRoot(process.cwd());
 let trackOverride = null;
 let baseOverride = null;
+let allowDetached = false;
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--repo" && args[i + 1]) repoRoot = path.resolve(args[++i]);
   else if (args[i] === "--track" && args[i + 1]) trackOverride = args[++i].toUpperCase();
   else if (args[i] === "--base" && args[i + 1]) baseOverride = args[++i];
+  else if (args[i] === "--allow-detached") allowDetached = true;
   else if (VALID_GATES.includes(args[i])) gateId = args[i];
 }
 
 if (!gateId) {
-  console.error(`Usage: node check-gate.mjs <${VALID_GATES.join("|")}> [--repo <path>] [--track A|B] [--base <branch>]`);
+  console.error(`Usage: node check-gate.mjs <${VALID_GATES.join("|")}> [--repo <path>] [--track A|B] [--base <branch>] [--allow-detached]`);
   process.exit(1);
 }
 
@@ -72,13 +74,17 @@ function runGit(gitArgs) {
   }
 }
 
+function verifyGitRef(ref) {
+  return Boolean(ref && typeof ref === "string" && runGit(["rev-parse", "--verify", ref]).ok);
+}
+
 function detectBaseBranch(profileBase) {
-  if (baseOverride) return baseOverride;
-  if (profileBase && typeof profileBase === "string") return profileBase;
+  if (verifyGitRef(baseOverride)) return baseOverride;
+  if (verifyGitRef(profileBase)) return profileBase;
   const sym = runGit(["symbolic-ref", "refs/remotes/origin/HEAD", "--short"]);
-  if (sym.ok && sym.out) return sym.out;
+  if (sym.ok && verifyGitRef(sym.out)) return sym.out;
   for (const cand of ["main", "master", "develop", "trunk"]) {
-    if (runGit(["rev-parse", "--verify", cand]).ok) return cand;
+    if (verifyGitRef(cand)) return cand;
   }
   return null;
 }
@@ -113,7 +119,6 @@ function stripJsonc(raw) {
     if (c === "/" && next === "*") { i += 2; while (i < raw.length && !(raw[i] === "*" && raw[i + 1] === "/")) i++; i++; continue; }
     out += c;
   }
-  // Remove trailing commas ONLY outside string literals
   let clean = "";
   inStr = false;
   esc = false;
@@ -137,34 +142,44 @@ function stripJsonc(raw) {
   return clean;
 }
 
+function prefixPattern(baseDir, pat) {
+  const clean = String(pat).replace(/^\.\//, "");
+  if (!baseDir || baseDir === ".") return clean;
+  return path.posix.join(baseDir, clean);
+}
+
 function loadTsConfig(relPath, visited = new Set()) {
   const norm = relPath.replace(/\\/g, "/");
-  if (visited.has(norm) || !exists(norm)) return { include: [], exclude: [], references: [] };
+  if (visited.has(norm) || !exists(norm)) return { ok: true, include: [], exclude: [], files: null, references: [] };
   visited.add(norm);
   let cfg;
   try {
     cfg = JSON.parse(stripJsonc(readText(norm)));
-  } catch {
-    return { include: [], exclude: [], references: [] };
+  } catch (err) {
+    return { ok: false, error: `${norm}: ${err instanceof Error ? err.message : String(err)}`, include: [], exclude: [], files: null, references: [] };
   }
-  let include = Array.isArray(cfg.include) ? [...cfg.include] : [];
-  let exclude = Array.isArray(cfg.exclude) ? [...cfg.exclude] : [];
+  const baseDir = path.posix.dirname(norm);
+  let include = Array.isArray(cfg.include) ? cfg.include.map((p) => prefixPattern(baseDir, p)) : [];
+  let exclude = Array.isArray(cfg.exclude) ? cfg.exclude.map((p) => prefixPattern(baseDir, p)) : [];
+  let files = Array.isArray(cfg.files) ? cfg.files.map((p) => prefixPattern(baseDir, p)) : null;
   const references = Array.isArray(cfg.references) ? [...cfg.references] : [];
   if (typeof cfg.extends === "string" && cfg.extends.startsWith(".")) {
-    const baseDir = path.dirname(norm);
     let extRel = path.posix.join(baseDir, cfg.extends);
     if (!extRel.endsWith(".json") && exists(`${extRel}.json`)) extRel += ".json";
     const parent = loadTsConfig(extRel, visited);
+    if (!parent.ok) return parent;
     if (include.length === 0) include = parent.include;
     if (exclude.length === 0) exclude = parent.exclude;
+    if (files === null) files = parent.files;
   }
-  return { include, exclude, references };
+  return { ok: true, include, exclude, files, references };
 }
 
 function extractAllowlistEntries(text) {
   let inList = false;
   let inBlockComment = false;
   let depth = 0;
+  let sawAnyBracket = false;
   const entries = new Set();
   for (const line of text.split("\n")) {
     let inQ = null;
@@ -191,15 +206,17 @@ function extractAllowlistEntries(text) {
       codeOnly += ch;
     }
     const trimmed = codeOnly.trim();
+    let startedOnThisLine = false;
     if (/(?:^|\s)(?:LEGACY_[A-Z_]*ALLOWLIST|legacy_[a-z_]*allowlist|legacy[A-Za-z_]*Allowlist)\b/.test(trimmed) && /[=:]/.test(trimmed)) {
       inList = true;
       depth = 0;
+      sawAnyBracket = false;
+      startedOnThisLine = true;
     }
     if (!inList) continue;
     let q = null;
     let e = false;
     let lit = "";
-    let sawBracket = false;
     for (let i = 0; i < trimmed.length; i++) {
       const ch = trimmed[i];
       if (q) {
@@ -210,10 +227,11 @@ function extractAllowlistEntries(text) {
         continue;
       }
       if (ch === '"' || ch === "'" || ch === "`") { q = ch; lit = ""; continue; }
-      if (ch === "(" || ch === "[" || ch === "{") { depth++; sawBracket = true; }
-      else if (ch === ")" || ch === "]" || ch === "}") { depth--; sawBracket = true; }
+      if (ch === "(" || ch === "[" || ch === "{") { depth++; sawAnyBracket = true; }
+      else if (ch === ")" || ch === "]" || ch === "}") { depth--; sawAnyBracket = true; }
     }
-    if (depth <= 0 && (/[)\]}]\s*;?\s*$/.test(trimmed) || (!sawBracket && /;\s*$/.test(trimmed)))) {
+    // Close list once brackets balance (handles `as const;`, trailing annotations, etc.) or non-bracket single-line alias
+    if ((sawAnyBracket && depth <= 0) || (startedOnThisLine && !sawAnyBracket && !/=\s*$/.test(trimmed))) {
       inList = false;
     }
   }
@@ -242,6 +260,12 @@ function globToRegex(pattern) {
   return new RegExp(re + "$", "i");
 }
 
+function pathsOverlap(a, b) {
+  const na = String(a).replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/$/, "");
+  const nb = String(b).replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/$/, "");
+  return na === nb || na.startsWith(`${nb}/`) || nb.startsWith(`${na}/`);
+}
+
 function checkCleanGitAndDocs() {
   const st = runGit(["status", "--porcelain"]);
   check("Git working tree clean", st.ok && st.out.length === 0, !st.ok ? `git error: ${st.out}` : st.out.length ? "Uncommitted changes present" : "Clean");
@@ -257,18 +281,19 @@ function checkCleanGitAndDocs() {
 function checkFeatureBranch(baseBranch) {
   const baseShort = baseBranch ? baseBranch.replace(/^origin\//, "") : null;
   const curBranch = runGit(["rev-parse", "--abbrev-ref", "HEAD"]);
-  const valid = curBranch.ok && curBranch.out !== "HEAD" && curBranch.out !== baseBranch && curBranch.out !== baseShort && curBranch.out !== "main" && curBranch.out !== "master";
+  const detachedOk = allowDetached && curBranch.ok && curBranch.out === "HEAD";
+  const valid = detachedOk || (curBranch.ok && curBranch.out !== "HEAD" && curBranch.out !== baseBranch && curBranch.out !== baseShort && curBranch.out !== "main" && curBranch.out !== "master");
   check("Working on a feature branch (not base or detached HEAD)", valid, curBranch.ok ? `branch=${curBranch.out}` : "unknown");
 }
 
 const repoFiles = walkFiles(repoRoot, 10);
 
 function artifactExistsNonEmpty(p) {
-  if (p.includes("*")) {
-    const re = globToRegex(p);
-    // Check both normal repo files and .cto-memory/reports files
-    const candidates = p.startsWith(".cto-memory")
-      ? walkFiles(path.join(repoRoot, ".cto-memory"), 6).map((f) => f)
+  const norm = String(p).replace(/\\/g, "/").replace(/^\.\//, "");
+  if (norm.includes("*")) {
+    const re = globToRegex(norm);
+    const candidates = norm.startsWith(".cto-memory")
+      ? walkFiles(path.join(repoRoot, ".cto-memory"), 6)
       : repoFiles;
     return candidates.some((f) => {
       if (!re.test(f)) return false;
@@ -276,7 +301,7 @@ function artifactExistsNonEmpty(p) {
       return fs.existsSync(full) && fs.statSync(full).isFile() && fs.statSync(full).size > 0;
     });
   }
-  const full = path.isAbsolute(p) ? p : path.join(repoRoot, p);
+  const full = path.isAbsolute(p) ? p : path.join(repoRoot, norm);
   return fs.existsSync(full) && fs.statSync(full).isFile() && fs.statSync(full).size > 0;
 }
 
@@ -307,11 +332,10 @@ if (track === "A" && (gateId === "G-2" || gateId === "G-5")) {
 
 const findAtlFiles = () => {
   const configured = Array.isArray(profile.atlPaths) ? profile.atlPaths : (profile.atlPath ? [profile.atlPath] : []);
-  const matched = new Set();
-  for (const p of configured) {
-    if (p && exists(p)) matched.add(p.replace(/\\/g, "/"));
+  if (configured.length > 0) {
+    return configured.map((p) => String(p).replace(/\\/g, "/").replace(/^\.\//, "")).filter((p) => p && exists(p));
   }
-  // Token-bounded matching prevents false positives like search.test.ts, archive.test.ts, atlas_test.rs
+  const matched = new Set();
   for (const f of repoFiles) {
     const base = path.basename(f);
     const isTestFile = /^test_|_test\.|\.(?:unit\.)?(?:test|spec)\.|Test\.(?:java|kt|cs|go)$/i.test(base) ||
@@ -327,13 +351,13 @@ const hasWebUi = typeof profile.hasWebUi === "boolean"
   ? profile.hasWebUi
   : !isFlutterMobile && (
     repoFiles.some((f) => /(?:^|\/)(?:vite|next|nuxt|svelte|astro|remix|webpack)\.config\./i.test(f)) ||
-    repoFiles.some((f) => /(?:^|\/)(?:index\.html|angular\.json)$/i.test(f) && !f.startsWith("docs/") && !f.startsWith("examples/"))
+    repoFiles.some((f) => /(?:^|\/)(?:index\.html|angular\.json)$/i.test(f) && !/^(?:docs|examples|fixtures|testdata)\//i.test(f))
   );
 
 const specNoOutOfScope = readText("docs/SPEC.md").split(/^#{2,3}\s*\d*\.?\s*Out of Scope/im)[0] || "";
 const hasAiPipeline = typeof profile.hasAiPipeline === "boolean"
   ? profile.hasAiPipeline
-  : /\b(?:llm|openai|anthropic|gemini\s+api|system\s+prompt|prompt\s+injection|guardrail|ai\s+agent|embedding|rag\b|model\s+router|ai\s+sdk)\b/i.test(specNoOutOfScope);
+  : /\b(?:llm|openai|anthropic|gemini\s+api|system\s+prompt|prompt\s+injection|(?:ai|llm)\s+guardrail|ai\s+agent|(?:vector|text)\s+embedding|rag\b|model\s+router|ai\s+sdk)\b/i.test(specNoOutOfScope);
 
 const tickets = Array.isArray(ledger?.tickets) ? ledger.tickets : [];
 const gatesArr = Array.isArray(ledger?.gates) ? ledger.gates : [];
@@ -448,45 +472,54 @@ if (gateId === "G-2") {
 if (gateId === "G-3") {
   checkFeatureBranch(baseBranch);
 
-  // Check disjoint ownedFiles within parallel batches
+  // Check disjoint ownedFiles (including directory prefix overlap) within each parallelGroup
   const batchGroups = new Map();
   for (const t of gateTickets) {
     if (!t.parallelGroup || !Array.isArray(t.ownedFiles)) continue;
-    if (!batchGroups.has(t.parallelGroup)) batchGroups.set(t.parallelGroup, new Map());
-    const fileMap = batchGroups.get(t.parallelGroup);
-    for (const f of t.ownedFiles) {
-      const norm = String(f).replace(/\\/g, "/");
-      if (!fileMap.has(norm)) fileMap.set(norm, []);
-      fileMap.get(norm).push(t.id);
-    }
+    if (!batchGroups.has(t.parallelGroup)) batchGroups.set(t.parallelGroup, []);
+    batchGroups.get(t.parallelGroup).push(t);
   }
   const overlaps = [];
-  for (const [group, fileMap] of batchGroups) {
-    for (const [file, ids] of fileMap) {
-      if (ids.length > 1) overlaps.push(`${group}:${file}(${ids.join(",")})`);
+  for (const [group, grpTickets] of batchGroups) {
+    for (let i = 0; i < grpTickets.length; i++) {
+      for (let j = i + 1; j < grpTickets.length; j++) {
+        for (const fa of grpTickets[i].ownedFiles) {
+          for (const fb of grpTickets[j].ownedFiles) {
+            if (pathsOverlap(fa, fb)) overlaps.push(`${group}:${grpTickets[i].id}(${fa})<->${grpTickets[j].id}(${fb})`);
+          }
+        }
+      }
     }
   }
   check("Parallel batch ownedFiles disjoint", overlaps.length === 0, overlaps.length ? `Overlap: ${overlaps.join("; ")}` : "Disjoint");
 
   const atlFiles = findAtlFiles();
   if (atlFiles.length > 0) {
-    if (!baseBranch) {
-      check("Anti-Cheat: base branch resolvable for ATL diff", false, "Set projectProfile.baseBranch in ledger.json or pass --base <branch>");
+    const g1Gate = gatesArr.find((g) => g.id === "G-1");
+    const g1BaselineSha = verifyGitRef(g1Gate?.baselineSha) ? g1Gate.baselineSha : null;
+    if (!baseBranch && !g1BaselineSha) {
+      check("Anti-Cheat: base branch resolvable for ATL diff", false, "Set valid projectProfile.baseBranch, gates[G-1].baselineSha, or pass --base <branch>");
     } else {
       const baselineEntries = new Set();
       const currentEntries = new Set();
       const uncheckedNewAtl = [];
       for (const f of atlFiles) {
         let baselineContent = null;
-        const baseBlob = runGit(["show", `${baseBranch}:${f}`]);
-        if (baseBlob.ok) {
-          baselineContent = baseBlob.out;
-        } else {
-          const firstCommit = runGit(["log", "--reverse", "--format=%H", `${baseBranch}..HEAD`, "--", f]);
-          const sha = firstCommit.ok ? firstCommit.out.split("\n")[0] : "";
-          if (sha) {
-            const firstBlob = runGit(["show", `${sha}:${f}`]);
-            if (firstBlob.ok) baselineContent = firstBlob.out;
+        if (g1BaselineSha) {
+          const g1Blob = runGit(["show", `${g1BaselineSha}:${f}`]);
+          if (g1Blob.ok) baselineContent = g1Blob.out;
+        }
+        if (baselineContent === null && baseBranch) {
+          const baseBlob = runGit(["show", `${baseBranch}:${f}`]);
+          if (baseBlob.ok) {
+            baselineContent = baseBlob.out;
+          } else {
+            const firstCommit = runGit(["log", "--reverse", "--format=%H", `${baseBranch}..HEAD`, "--", f]);
+            const sha = firstCommit.ok ? firstCommit.out.split("\n")[0] : "";
+            if (sha) {
+              const firstBlob = runGit(["show", `${sha}:${f}`]);
+              if (firstBlob.ok) baselineContent = firstBlob.out;
+            }
           }
         }
         if (baselineContent === null) {
@@ -508,42 +541,52 @@ if (gateId === "G-3") {
     }
   }
 
-  // Root tsconfig.json + extends + explicit references + exclude awareness
+  // Root tsconfig.json + extends + explicit references + exclude awareness (skipping test/spec/stories/.d.ts)
   if (exists("tsconfig.json")) {
-    try {
-      const nonAppRoots = new Set([...DEFAULT_NON_APP_TS_ROOTS, ...(Array.isArray(profile.ignoreTsRoots) ? profile.ignoreTsRoots : [])]);
-      const rootCfg = loadTsConfig("tsconfig.json");
+    const nonAppRoots = new Set([...DEFAULT_NON_APP_TS_ROOTS, ...(Array.isArray(profile.ignoreTsRoots) ? profile.ignoreTsRoots : [])]);
+    const rootCfg = loadTsConfig("tsconfig.json");
+    if (!rootCfg.ok) {
+      check("tsconfig.json valid JSONC", false, rootCfg.error);
+    } else {
       const includes = [...rootCfg.include];
       const excludes = [...rootCfg.exclude];
+      const refDirs = [];
+      let refErr = null;
       for (const ref of rootCfg.references) {
         const p = ref?.path;
         if (!p) continue;
         const target = p.endsWith(".json") ? p : `${p.replace(/\/$/, "")}/tsconfig.json`;
         const sub = loadTsConfig(target);
+        if (!sub.ok) { refErr = sub.error; break; }
         includes.push(...sub.include);
         excludes.push(...sub.exclude);
+        const dir = path.posix.dirname(target.replace(/^\.\//, ""));
+        if (dir && dir !== ".") refDirs.push(dir);
       }
-      const subTsConfigs = repoFiles
-        .filter((f) => f !== "tsconfig.json" && /\/tsconfig(?:\.[^/]+)?\.json$/.test(f))
-        .map((f) => path.dirname(f));
-      const excludeRegexes = excludes.map((pat) => globToRegex(pat.endsWith("/") ? `${pat}**` : pat));
-      const coversAll = includes.length === 0 || includes.some((p) => {
-        const clean = p.replace(/^\.\//, "");
-        return clean === "." || clean === "*" || clean.startsWith("**");
-      });
-      const incPrefixes = includes.map((p) => p.replace(/^\.\//, "").replace(/\/\*.*$/, "").replace(/\/$/, ""));
-      const uncovered = new Set();
-      for (const f of repoFiles) {
-        if (!/\.(?:ts|tsx)$/.test(f) || !f.includes("/")) continue;
-        const top = f.split("/")[0];
-        if (nonAppRoots.has(top)) continue;
-        if (subTsConfigs.some((sub) => f.startsWith(`${sub}/`))) continue;
-        const isExcluded = excludeRegexes.some((re) => re.test(f));
-        const isIncluded = coversAll || incPrefixes.some((p) => f === p || f.startsWith(`${p}/`));
-        if (!isIncluded || isExcluded) uncovered.add(top);
+      if (refErr) {
+        check("tsconfig.json references valid JSONC", false, refErr);
+      } else {
+        const excludeRegexes = excludes.map((pat) => globToRegex(pat.endsWith("/") ? `${pat}**` : pat));
+        const hasExplicitFilesOnly = Array.isArray(rootCfg.files) && includes.length === 0;
+        const coversAll = !hasExplicitFilesOnly && (includes.length === 0 || includes.some((p) => {
+          const clean = p.replace(/^\.\//, "");
+          return clean === "." || clean === "*" || clean.startsWith("**");
+        }));
+        const incPrefixes = includes.map((p) => p.replace(/^\.\//, "").replace(/\/\*.*$/, "").replace(/\/$/, ""));
+        const uncovered = new Set();
+        for (const f of repoFiles) {
+          if (!/\.(?:ts|tsx)$/.test(f) || !f.includes("/")) continue;
+          if (/\.(?:test|spec|stories)\.(?:ts|tsx)$|\.d\.ts$|\/__tests__\//i.test(f)) continue;
+          const top = f.split("/")[0];
+          if (nonAppRoots.has(top)) continue;
+          const inRefDir = refDirs.some((d) => f.startsWith(`${d}/`));
+          const isExcluded = excludeRegexes.some((re) => re.test(f));
+          const isIncluded = coversAll || inRefDir || incPrefixes.some((p) => f === p || f.startsWith(`${p}/`));
+          if (!isIncluded || isExcluded) uncovered.add(top);
+        }
+        check("tsconfig.json covers all app TS roots (no excluded/uncovered roots)", uncovered.size === 0, uncovered.size ? `Uncovered/excluded: ${[...uncovered].join(", ")}` : "Covered");
       }
-      check("tsconfig.json covers all app TS roots (no excluded/uncovered roots)", uncovered.size === 0, uncovered.size ? `Uncovered/excluded: ${[...uncovered].join(", ")}` : "Covered");
-    } catch {}
+    }
   }
 
   const trackedDbFiles = runGit(["ls-files"]).out
@@ -611,7 +654,7 @@ if (gateId === "G-5") {
   const brTicket = gateTickets.filter((t) => t.type === "bar-raiser").slice(-1)[0];
   const verdict = String(brTicket?.verdict || "");
   const validCounts = typeof brTicket?.blockers === "number" && typeof brTicket?.majors === "number";
-  const passed = Boolean(brTicket) && /^(?:APPROVE|PASS|GO|Strong Hire|Hire)$/i.test(verdict) && validCounts && brTicket.blockers === 0 && brTicket.majors === 0;
+  const passed = Boolean(brTicket) && /^(?:APPROVE|APPROVED|PASS|PASSED|GO|Strong Hire|Hire)$/i.test(verdict) && validCounts && brTicket.blockers === 0 && brTicket.majors === 0;
   check(
     "Zero-Context Bar-Raiser verdict APPROVE/PASS/GO (explicit 0 Blocker/Major)",
     passed,

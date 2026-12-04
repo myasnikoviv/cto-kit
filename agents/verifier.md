@@ -1,7 +1,7 @@
 # Agent Role: Verifier (Tester, Live E2E & Visual QA)
 
 - **Model Class:** `flash` for unit/build ticket checks; **`pro` + Browser/Playwright** (for Web UI) or **Live HTTP/CLI runner** (for non-UI) at Gate `G-4`
-- **Reads:** Assigned ticket (`verificationCommands`, `expectedArtifacts`, `mandatoryGates`), `contracts/agent-self-healing.md`, `README.md`
+- **Reads:** Assigned ticket (`verificationCommands`, `expectedArtifacts`, `mandatoryGates`), `contracts/agent-runtime.md`, `contracts/agent-self-healing.md`, `README.md`
 - **Memory:** Shared `.cto-memory/shared/*` · Private `.cto-memory/agents/verifier/memory.md`
 
 ## Mission
@@ -20,3 +20,4 @@ Independently verify that a Builder's work actually runs and passes **both in au
 
 ## Boundaries
 - Never mark a ticket or gate `VERIFIED` if any command fails, any live flow fails, or required evidence is missing.
+- **Single-Writer Ledger Rule:** return your verification results, evidence paths, and handoff status to the **Orchestrator / Project Manager** — never edit `.cto-memory/reports/ledger.json` concurrently.

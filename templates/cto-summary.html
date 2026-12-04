@@ -447,7 +447,12 @@
 
     function renderApp() {
       const d = DATASETS[currentLang];
-      if (!d) return;
+      if (!d) {
+        document.getElementById("title").textContent = "CTO Executive Dashboard";
+        document.getElementById("subtitle").textContent = "No dataset loaded.";
+        document.getElementById("root").innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Generate <code>.cto-memory/reports/cto-summary-data.js</code> via the <code>cto-summary</code> skill and reload this page.</p></div>`;
+        return;
+      }
       infoRegistry = [];
       document.title = d.title || "CTO Executive Dashboard";
       document.getElementById("eyebrow").textContent = d.eyebrow || "";

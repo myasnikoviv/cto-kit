@@ -45,6 +45,7 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
       "majors": 0,
       "modelTier": "fast-coding",
       "stream": "Orchestrator",
+      "parallelGroup": "batch-1",
       "description": "...",
       "ownedFiles": ["src/architecture.test.ts"],
       "scope": ["..."],
@@ -80,6 +81,7 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
       "name": "Stage 0 Audit & ATL Gate",
       "milestone": "Onboarding",
       "status": "PASSED",
+      "baselineSha": "<git-sha-of-G-1-ATL-commit>",
       "checkedAt": "2026-12-03T20:10:00Z",
       "ticketIds": ["T-001"],
       "selfHealingTicketId": null,
@@ -133,7 +135,7 @@ To keep the target repository's `docs/` directory 100% pure (containing ONLY con
      1. Every file in `expectedArtifacts` exists on disk (recorded in `artifacts`),
      2. `executionLog` is populated (`durationMin`, `attempts`, `issuesHit`, `resolutions`),
      3. `handoffs[]` records every actual role transition (`from`, `to`, `at`, `status`, `evidence`),
-     4. All `verificationCommands` pass and all `Now` child tickets are `DONE`.
+     4. All `verificationCommands` pass and all `Now` child tickets within the same `gateId` are `DONE`.
 4. **Milestone Acceptance & Bar-Raiser (`G-4` → `G-5`):**
    - **Track B** sprints close with `Live E2E`, `Security Red-Team` (`PASS`), `Cross-Model Review` (`0 Blocker/Major`), `Milestone Retrospective` (`G-4`), and **Zero-Context Bar-Raiser (`G-5`, `Model: "pro"`)**.
    - **Track A** scoped bugfixes/refactors close at `G-4` (`Cross-Model Review`, `Retrospective`, clean git) with `G-2` and `G-5` marked `SKIPPED`.
