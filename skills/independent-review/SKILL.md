@@ -10,7 +10,7 @@ Catch defects, blind spots, boundary violations, and weak tests before finalizin
 
 ## Input
 - `git diff` (against the repository's base branch — `main`/`master`/default)
-- `docs/SPEC.md` & `docs/ARCHITECTURE.md`
+- `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `.cto-memory/shared/contracts.md`, and `.cto-memory/reports/mockups/*.html` (when Web UI changed)
 - Target repository conventions (`CLAUDE.md` / `docs/conventions.md`)
 - `templates/REVIEW_GATE.md`
 
@@ -18,7 +18,7 @@ Catch defects, blind spots, boundary violations, and weak tests before finalizin
 1. **Run review in a clean context** (subagent or separate session on a **different** model that did not write the code).
 2. **Run deterministic quality checks** from `recipes/atl/code-quality-checks.md` (strict type-check/analyzer, file-size SRP check, ATL boundary tests).
 3. **Audit against the 5 axes of `REVIEW_GATE.md` and `references/engineering/solid-oop-dry.md`:**
-   - Coverage of `FR` and `AC` in `docs/SPEC.md`.
+   - Coverage of `FR`, `UC-*` user journeys, and `AC` in `docs/SPEC.md`, plus UI & Design-System compliance (mockup parity, audited tokens/stylesheets, zero forbidden inline styles).
    - **OOP / SOLID / DRY** and stack guides (`references/stacks/`): encapsulation, SRP, DIP, zero duplicated blocks.
    - Target repo conventions (module boundaries, runtime dependencies, performance invariants).
    - Test quality: behavioral assertions, revert-failure check.

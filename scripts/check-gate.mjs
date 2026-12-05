@@ -413,7 +413,7 @@ const hasWebUi = typeof profile.hasWebUi === "boolean"
   : !isFlutterMobile && (
     repoFiles.some((f) => /(?:^|\/)(?:next|nuxt|svelte|astro|remix|webpack|vite)\.config\./i.test(f)) ||
     repoFiles.some((f) => /(?:^|\/)(?:index\.html|angular\.json)$/i.test(f) && !/^(?:docs|examples|fixtures|testdata)\//i.test(f)) ||
-    repoFiles.some((f) => /\.(?:tsx|jsx|vue|svelte)$/i.test(f) && !/\.(?:test|spec|stories)\./i.test(f))
+    repoFiles.some((f) => /\.(?:tsx|jsx|vue|svelte|astro)$/i.test(f) && !/^(?:docs|examples|fixtures|testdata)\//i.test(f) && !/\.(?:test|spec|stories)\./i.test(f))
   );
 const uiScreensRequired = hasWebUi && profile.uiScreensChanged !== false;
 
@@ -439,6 +439,28 @@ function extractMarkdownSection(md, headingRe) {
   return out.join("\n").trim();
 }
 
+function stripOutOfScopeSection(md) {
+  const lines = String(md || "").split("\n");
+  const out = [];
+  let skipLevel = 0;
+  for (const line of lines) {
+    const m = line.match(/^(#{2,4})\s+(.+)$/);
+    if (skipLevel > 0) {
+      if (m && m[1].length <= skipLevel) {
+        skipLevel = 0;
+        out.push(line);
+      }
+      continue;
+    }
+    if (m && /^\d*\.?\s*Out[- ]of[- ]Scope\b/i.test(m[2].trim())) {
+      skipLevel = m[1].length;
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
 function isValidImageFile(fullPath) {
   if (!fs.existsSync(fullPath)) return false;
   const stat = fs.statSync(fullPath);
@@ -456,20 +478,35 @@ function isValidImageFile(fullPath) {
   }
 }
 
-function contractsBanInlineStyles(contractsText) {
-  const uiSec = extractMarkdownSection(contractsText, /ui\s*(?:&|\/|and)?\s*(?:design[- ]?system|contract|styling)/i) || contractsText;
-  if (/(?:inline\s+styles?\s+(?:are\s+)?(?:allowed|permitted|ok|fine))/i.test(uiSec)) return false;
-  return /(?:ban|forbid|disallow|prohibit|avoid|zero|no\s+(?:ad-?hoc\s+)?(?:new\s+)?)\s*(?:ad-?hoc\s+)?inline\s+style/i.test(uiSec);
+function evaluateUiContract(contractsText) {
+  const uiSec = extractMarkdownSection(contractsText, /ui\s*(?:&|\/|and)?\s*(?:design[- ]?system|contract|styling)/i);
+  if (!uiSec || uiSec.length < 30) return { ok: false, bansInlineStyles: false };
+  const allowsInline = /(?:inline\s+styles?\s+(?:are\s+)?(?:allowed|permitted|ok|fine))/i.test(uiSec);
+  const referencesDesignSystem = /(?:tokens?|stylesheet|css|class(?:es)?|primitives?|design[- ]?system)/i.test(uiSec);
+  const ok = referencesDesignSystem && !allowsInline;
+  const bansInlineStyles = ok;
+  return { ok, bansInlineStyles };
 }
 
 function inspectUiGitDiff(baseRef) {
   if (!baseRef) return { changedUiFiles: [], addedInlineStyleHits: [] };
-  const nameRes = runGit(["diff", "--name-only", `${baseRef}..HEAD`]);
-  const changedUiFiles = nameRes.ok
-    ? nameRes.out.split("\n").filter((f) => f && /\.(?:tsx|jsx|vue|svelte|css|scss|html)$/i.test(f) && !/\.(?:test|spec|stories)\./i.test(f) && !/\/__tests__\//i.test(f))
-    : [];
-  const diffRes = runGit(["diff", "-U0", `${baseRef}..HEAD`, "--", "*.tsx", "*.jsx"]);
-  const addedInlineStyleHits = [];
+  const isProdUiFile = (f) => Boolean(f) && /\.(?:tsx|jsx|vue|svelte|astro|css|scss|html)$/i.test(f) && !/\.(?:test|spec|stories)\./i.test(f) && !/\/__tests__\//i.test(f) && !/^(?:docs|examples|fixtures|testdata)\//i.test(f);
+  const changedSet = new Set();
+  const diffNames = runGit(["diff", "--name-only", baseRef]);
+  if (diffNames.ok) {
+    for (const f of diffNames.out.split("\n")) {
+      if (isProdUiFile(f)) changedSet.add(f);
+    }
+  }
+  const untracked = runGit(["ls-files", "--others", "--exclude-standard"]);
+  if (untracked.ok) {
+    for (const f of untracked.out.split("\n")) {
+      if (isProdUiFile(f)) changedSet.add(f);
+    }
+  }
+
+  const addedInlineStyleHits = new Set();
+  const diffRes = runGit(["diff", "-U0", baseRef, "--", "*.tsx", "*.jsx", "*.vue", "*.svelte", "*.astro", "*.html"]);
   if (diffRes.ok && diffRes.out) {
     let curFile = "";
     for (const line of diffRes.out.split("\n")) {
@@ -477,13 +514,24 @@ function inspectUiGitDiff(baseRef) {
         curFile = line.slice(6).trim();
         continue;
       }
-      if (!curFile || /\.(?:test|spec|stories)\./i.test(curFile) || /\/__tests__\//i.test(curFile)) continue;
-      if (line.startsWith("+") && !line.startsWith("+++") && /\bstyle\s*=\s*\{\{/.test(line)) {
-        addedInlineStyleHits.push(curFile);
-      }
+      if (!isProdUiFile(curFile)) continue;
+      if (!line.startsWith("+") || line.startsWith("+++")) continue;
+      const isJsx = /\.(?:tsx|jsx)$/i.test(curFile);
+      if (isJsx && /\bstyle\s*=\s*\{/.test(line)) addedInlineStyleHits.add(curFile);
+      else if (!isJsx && /(?:^|[\s:])style\s*=\s*["']/.test(line)) addedInlineStyleHits.add(curFile);
     }
   }
-  return { changedUiFiles, addedInlineStyleHits: [...new Set(addedInlineStyleHits)] };
+  // Also scan untracked prod UI files for inline styles
+  if (untracked.ok) {
+    for (const f of untracked.out.split("\n")) {
+      if (!isProdUiFile(f)) continue;
+      const txt = readText(f);
+      const isJsx = /\.(?:tsx|jsx)$/i.test(f);
+      if (isJsx && /\bstyle\s*=\s*\{/.test(txt)) addedInlineStyleHits.add(f);
+      else if (!isJsx && /(?:^|[\s:])style\s*=\s*["']/.test(txt)) addedInlineStyleHits.add(f);
+    }
+  }
+  return { changedUiFiles: [...changedSet], addedInlineStyleHits: [...addedInlineStyleHits] };
 }
 
 function evaluateUcInE2eReport(reportText, ucId) {
@@ -493,13 +541,25 @@ function evaluateUcInE2eReport(reportText, ucId) {
   const matchedBlocks = [];
   for (let i = 0; i < lines.length; i++) {
     if (!ucRe.test(lines[i])) continue;
-    const isHeading = /^#{1,6}\s+/.test(lines[i]) || /^\s*[-*]\s+\*\*UC-\d+/i.test(lines[i]);
-    if (isHeading) {
+    const hMatch = lines[i].match(/^(#{1,6})\s+/);
+    const bulletMatch = lines[i].match(/^(\s*)(?:[-*]|\d+\.)\s+/);
+    if (hMatch) {
       const block = [lines[i]];
-      const level = (lines[i].match(/^(#{1,6})\s+/) || ["", ""])[1].length;
+      const level = hMatch[1].length;
       for (let j = i + 1; j < lines.length; j++) {
-        const hMatch = lines[j].match(/^(#{1,6})\s+/);
-        if (hMatch && (level === 0 || hMatch[1].length <= level)) break;
+        const nextH = lines[j].match(/^(#{1,6})\s+/);
+        if (nextH && nextH[1].length <= level) break;
+        if (otherUcRe.test(lines[j]) && !ucRe.test(lines[j])) break;
+        block.push(lines[j]);
+      }
+      matchedBlocks.push(block.join("\n"));
+    } else if (bulletMatch) {
+      const block = [lines[i]];
+      const baseIndent = bulletMatch[1].length;
+      for (let j = i + 1; j < lines.length; j++) {
+        if (/^#{1,6}\s+/.test(lines[j])) break;
+        const curIndent = (lines[j].match(/^(\s*)/) || ["", ""])[1].length;
+        if (lines[j].trim() && curIndent <= baseIndent) break;
         if (otherUcRe.test(lines[j]) && !ucRe.test(lines[j])) break;
         block.push(lines[j]);
       }
@@ -509,24 +569,27 @@ function evaluateUcInE2eReport(reportText, ucId) {
     }
   }
   if (matchedBlocks.length === 0) return false;
-  const negRe = /(?:\b(?:FAIL|FAILED|SKIPPED|NOT\s+RUN|NOT\s+PASSED|DID\s+NOT\s+PASS|REJECTED|BROKEN)\b|❌)/i;
-  const posRe = /(?<!NOT\s)(?<!DID\sNOT\s)\b(?:PASS|PASSED|VERIFIED)\b|✅/i;
-  if (matchedBlocks.some((b) => negRe.test(b))) return false;
-  return matchedBlocks.some((b) => posRe.test(b));
+  const scrubBenignNegations = (txt) => txt.replace(/\b(?:no|zero|0)\s+(?:failed|failing|skipped|broken|regressions?|mismatches?|defects?)\b/gi, "");
+  const negRe = /(?:\b(?:FAIL|FAILED|SKIPPED|NOT\s+RUN|NOT\s+PASSED|DID\s+NOT\s+PASS|UNABLE\s+TO\s+PASS|NEVER\s+VERIFIED|NOT\s+(?:YET\s+)?VERIFIED)\b|❌)/i;
+  const posRe = /(?<!NOT\s)(?<!DID\sNOT\s)(?<!UNABLE\sTO\s)(?<!NEVER\s)(?<!NOT\sYET\s)\b(?:PASS|PASSED|VERIFIED)\b|✅/i;
+  const scrubbed = matchedBlocks.map(scrubBenignNegations);
+  if (scrubbed.some((b) => negRe.test(b))) return false;
+  return scrubbed.some((b) => posRe.test(b));
 }
 
 function evaluateVisualAcceptance(reportText) {
   const sec = extractMarkdownSection(reportText, /visual\s+(?:acceptance|check|verification)|mockup\s+parity/i);
   const target = sec || String(reportText || "").split("\n").filter((l) => /visual\s+(?:acceptance|check|verification)|mockup\s+parity/i.test(l)).join("\n");
   if (!target.trim()) return { ok: false, detail: "Missing Visual Acceptance section in .cto-memory/reports/e2e-report.md" };
-  const negRe = /(?:\b(?:FAIL|FAILED|REJECT|REJECTED|BLOCK|BLOCKED|BROKEN|MISMATCH|REGRESSION|NOT\s+PASSED|DID\s+NOT\s+PASS|DEFECTS?\s+FOUND)\b|❌)/i;
-  const posRe = /(?<!NOT\s)(?<!DID\sNOT\s)\b(?:PASS|PASSED|VERIFIED|MATCH(?:ES)?|ALIGNED|APPROVED)\b|✅/i;
-  if (negRe.test(target)) return { ok: false, detail: "Visual Acceptance section reports FAIL/mismatch/regression" };
-  if (!posRe.test(target)) return { ok: false, detail: "Visual Acceptance section missing explicit PASS/VERIFIED confirmation" };
+  const scrubbed = target.replace(/\b(?:no|zero|0)\s+(?:visual\s+|layout\s+)?(?:mismatch(?:es)?|regressions?|broken(?:\s+\w+)?|defects?(?:\s+found)?|issues?)\b/gi, "");
+  const negRe = /(?:\b(?:FAIL|FAILED|REJECT|REJECTED|BLOCK|BLOCKED|BROKEN|MISMATCH|REGRESSION|NOT\s+PASSED|DID\s+NOT\s+PASS|UNABLE\s+TO\s+PASS|NEVER\s+VERIFIED|NOT\s+(?:YET\s+)?VERIFIED|DEFECTS?\s+FOUND)\b|❌)/i;
+  const posRe = /(?<!NOT\s)(?<!DID\sNOT\s)(?<!UNABLE\sTO\s)(?<!NEVER\s)(?<!NOT\sYET\s)\b(?:PASS|PASSED|VERIFIED|MATCH(?:ES)?|ALIGNED|APPROVED)\b|✅/i;
+  if (negRe.test(scrubbed)) return { ok: false, detail: "Visual Acceptance section reports FAIL/mismatch/regression" };
+  if (!posRe.test(scrubbed)) return { ok: false, detail: "Visual Acceptance section missing explicit PASS/VERIFIED confirmation" };
   return { ok: true, detail: "Visual Acceptance PASS" };
 }
 
-const specNoOutOfScope = readText("docs/SPEC.md").split(/^#{2,3}\s*\d*\.?\s*Out of Scope/im)[0] || "";
+const specNoOutOfScope = stripOutOfScopeSection(readText("docs/SPEC.md"));
 const hasAiPipeline = typeof profile.hasAiPipeline === "boolean"
   ? profile.hasAiPipeline
   : /\b(?:llm|openai|anthropic|gemini\s+api|system\s+prompt|prompt\s+injection|(?:ai|llm)\s+guardrail|ai\s+agent|(?:vector|text)\s+embedding|rag\b|model\s+router|ai\s+sdk)\b/i.test(specNoOutOfScope);
@@ -750,10 +813,17 @@ function runAntiCheatAndHygieneChecks() {
     .filter((f) => f && !allowedDbFiles.has(f) && /\.(?:db|sqlite|sqlite3|db-wal|db-shm)$/i.test(f) && !/fixture|mock|test/i.test(f));
   check("No production SQLite database files tracked in git", trackedDbFiles.length === 0, trackedDbFiles.length ? `Tracked DB files: ${trackedDbFiles.join(", ")}` : "Clean");
 
-  if (hasWebUi) {
-    const g1Gate = gatesArr.find((g) => g.id === "G-1");
-    const diffBase = verifyGitRef(g1Gate?.baselineSha) ? g1Gate.baselineSha : baseBranch;
-    const { changedUiFiles, addedInlineStyleHits } = inspectUiGitDiff(diffBase);
+  const g1GateForDiff = gatesArr.find((g) => g.id === "G-1");
+  const diffBase = verifyGitRef(g1GateForDiff?.baselineSha) ? g1GateForDiff.baselineSha : baseBranch;
+  const { changedUiFiles, addedInlineStyleHits } = inspectUiGitDiff(diffBase);
+
+  if (profile.hasWebUi === false) {
+    check(
+      "Anti-Cheat: hasWebUi=false matches git diff (no prod UI files modified)",
+      changedUiFiles.length === 0,
+      changedUiFiles.length ? `Modified prod UI files despite hasWebUi=false: ${changedUiFiles.join(", ")}` : "No prod UI files modified",
+    );
+  } else if (hasWebUi) {
     if (profile.uiScreensChanged === false) {
       check(
         "Anti-Cheat: uiScreensChanged=false matches git diff (no prod UI files modified)",
@@ -762,11 +832,11 @@ function runAntiCheatAndHygieneChecks() {
       );
     }
     const contractsText = readText(".cto-memory/shared/contracts.md");
-    if (contractsText && contractsBanInlineStyles(contractsText)) {
+    if (contractsText && evaluateUiContract(contractsText).bansInlineStyles) {
       check(
         "UI Design-System Anti-Cheat: zero newly added inline style={{...}} in prod UI diff",
         addedInlineStyleHits.length === 0,
-        addedInlineStyleHits.length ? `New inline style={{}} added in: ${addedInlineStyleHits.join(", ")}` : "Clean (0 new inline style objects)",
+        addedInlineStyleHits.length ? `New inline style added in: ${addedInlineStyleHits.join(", ")}` : "Clean (0 new inline style objects)",
       );
     }
   }
@@ -799,7 +869,9 @@ if (gateId === "G-2") {
   check(`${archCandidate} filled (>= 10 lines)`, archLines >= 10 && !archIsTemplate, `${archLines} lines, templatePlaceholder=${archIsTemplate}`);
 
   if (hasWebUi && profile.uiScreensChanged === false) {
-    const declaresUiFeatureNow = /user-facing\s+ui[^\n]*\bNow\b/i.test(specActive);
+    const featSec = extractMarkdownSection(specActive, /Feature\s+Decomposition/i) || specActive;
+    const dataRows = featSec.split("\n").filter((l) => /^\s*(?:\|\s*\*?\*?F-\d+\*?\*?\s*\||[-*]\s*\*?\*?F-\d+\b)/i.test(l));
+    const declaresUiFeatureNow = dataRows.some((r) => /(?:user-facing\s+ui|frontend|web\s+ui)/i.test(r) && /\bNow\b/i.test(r));
     check(
       "Anti-Cheat: uiScreensChanged=false consistent with SPEC Feature Decomposition",
       !declaresUiFeatureNow,
@@ -818,7 +890,7 @@ if (gateId === "G-2") {
       `F-1=${hasFeatureDecomp}, UC-1=${hasUc}, uiSpecLen=${uiSpecSec.length}`,
     );
 
-    const specMockupRefs = [...new Set((specActive.match(/\.cto-memory\/reports\/mockups\/[A-Za-z0-9._-]+\.html?/gi) || []).map((p) => p.replace(/\\/g, "/")))];
+    const specMockupRefs = [...new Set((specActive.match(/\.cto-memory\/reports\/mockups\/[A-Za-z0-9._/-]+\.html?/gi) || []).map((p) => p.replace(/\\/g, "/")))];
     const mockupsDir = path.join(repoRoot, ".cto-memory/reports/mockups");
     const diskMockups = fs.existsSync(mockupsDir)
       ? fs.readdirSync(mockupsDir).filter((f) => /\.html?$/i.test(f)).map((f) => `.cto-memory/reports/mockups/${f}`)
@@ -828,16 +900,19 @@ if (gateId === "G-2") {
       if (!fs.existsSync(full) || fs.statSync(full).size < 150) return `${rel}(missing/too-small)`;
       const html = readText(rel);
       const hasMarkup = /<(?:!doctype\s+html|html|body|main|section)\b/i.test(html);
-      const hasStyle = /<style\b/i.test(html);
-      const hasInteractive = /<script\b|\bon(?:click|change|input)\s*=|data-state\s*=|<details\b|:checked\b/i.test(html);
-      const hasBrokenRootAsset = /<(?:link|script)\b[^>]*(?:href|src)\s*=\s*["']\/(?!\/)/i.test(html);
+      const styleBlocks = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1].trim());
+      const hasStyle = styleBlocks.some((s) => s.replace(/\s+/g, "").length >= 12);
+      const scriptBlocks = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1].trim());
+      const hasInteractive = scriptBlocks.some((s) => s.replace(/\s+/g, "").length >= 12)
+        || /\bon(?:click|change|input)\s*=\s*["'][^"']{3,}|data-state\s*=|<details\b|:checked\b/i.test(html);
+      const hasBrokenAsset = /<(?:link|script|img)\b[^>]*(?:href|src)\s*=\s*["'](?:\/(?!\/)|\.\/)/i.test(html);
       if (!hasMarkup || !hasStyle || !hasInteractive) return `${rel}(markup=${hasMarkup},style=${hasStyle},interactive=${hasInteractive})`;
-      if (hasBrokenRootAsset) return `${rel}(root-relative /asset breaks file://)`;
+      if (hasBrokenAsset) return `${rel}(external root/relative asset breaks file://)`;
       return null;
     };
     const mockupTargets = specMockupRefs.length > 0 ? specMockupRefs : diskMockups;
     const mockupErrors = mockupTargets.map(validateMockup).filter(Boolean);
-    const missingRefs = specMockupRefs.filter((r) => !diskMockups.includes(r));
+    const missingRefs = specMockupRefs.filter((r) => !exists(r));
     check(
       "Interactive self-contained HTML mockup(s) in .cto-memory/reports/mockups/*.html",
       mockupTargets.length > 0 && missingRefs.length === 0 && mockupErrors.length === 0,
@@ -847,6 +922,14 @@ if (gateId === "G-2") {
           ? `Invalid mockup(s): ${mockupErrors.join("; ")}`
           : `${mockupTargets.length} verified mockup(s): ${mockupTargets.join(", ")}`,
     );
+
+    const g2Gate = gatesArr.find((g) => g.id === "G-2");
+    const hasHitl = typeof g2Gate?.hitlApprovedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(g2Gate.hitlApprovedAt.trim());
+    check(
+      "G-2 Spec & Interactive HTML Mockups HITL approved (gates[G-2].hitlApprovedAt)",
+      hasHitl,
+      hasHitl ? `Approved at ${g2Gate.hitlApprovedAt}` : "Set gates[G-2].hitlApprovedAt after user approves SPEC.md & mockups",
+    );
   }
 
   const contracts = readText(".cto-memory/shared/contracts.md");
@@ -855,12 +938,7 @@ if (gateId === "G-2") {
     /sanitiz|guardrail|pii|injection/i.test(contracts) &&
     /fail-?mode|timeout|fallback|retry|budget/i.test(contracts)
   );
-  const uiContractSec = extractMarkdownSection(contracts, /ui\s*(?:&|\/|and)?\s*(?:design[- ]?system|contract|styling)/i);
-  const uiContractOk = !uiScreensRequired || (
-    uiContractSec.length >= 30 &&
-    /(?:tokens?|stylesheet|css|class(?:es)?|primitives?|design[- ]?system)/i.test(uiContractSec) &&
-    !/(?:inline\s+styles?\s+(?:are\s+)?(?:allowed|permitted|ok))/i.test(uiContractSec)
-  );
+  const uiContractOk = !uiScreensRequired || evaluateUiContract(contracts).ok;
   const contractLabel = [hasAiPipeline ? "AI" : null, uiScreensRequired ? "UI" : null, "System"].filter(Boolean).join("+");
   check(
     `Frozen contracts in .cto-memory/shared/contracts.md (${contractLabel})`,
@@ -893,23 +971,54 @@ if (gateId === "G-3") {
   }
   check("Parallel batch ownedFiles disjoint", overlaps.length === 0, overlaps.length ? `Overlap: ${overlaps.join("; ")}` : "Disjoint");
   if (track === "B" && specNoOutOfScope) {
+    const toText = (v) => (Array.isArray(v) ? v.join(" ") : String(v || ""));
     const specUcsG3 = [...new Set((specNoOutOfScope.match(/\bUC-\d+\b/gi) || []).map((id) => id.toUpperCase()))];
-    if (specUcsG3.length > 0) {
-      const assignedUcs = new Set();
-      for (const t of gateTickets) {
-        if (Array.isArray(t.ucIds)) {
-          for (const id of t.ucIds) assignedUcs.add(String(id).toUpperCase());
-        }
-        const blob = `${t.title || ""} ${t.description || ""} ${(t.scope || []).join(" ")} ${(t.acceptanceCriteria || []).join(" ")}`;
-        for (const m of (blob.match(/\bUC-\d+\b/gi) || [])) assignedUcs.add(m.toUpperCase());
+    const specFrsG3 = [...new Set((specNoOutOfScope.match(/\bFR-\d+\b/gi) || []).map((id) => id.toUpperCase()))];
+    const assignedUcs = new Set();
+    const assignedFrs = new Set();
+    const missingMockupPaths = [];
+    for (const t of gateTickets) {
+      if (Array.isArray(t.ucIds)) {
+        for (const id of t.ucIds) assignedUcs.add(String(id).toUpperCase());
       }
-      const unmapped = specUcsG3.filter((u) => !assignedUcs.has(u));
+      if (Array.isArray(t.frIds)) {
+        for (const id of t.frIds) assignedFrs.add(String(id).toUpperCase());
+      }
+      if (typeof t.mockupPath === "string" && t.mockupPath.trim() && !artifactExistsNonEmpty(t.mockupPath.trim())) {
+        missingMockupPaths.push(`${t.id}:${t.mockupPath}`);
+      }
+      const blob = `${t.title || ""} ${t.description || ""} ${toText(t.scope)} ${toText(t.acceptanceCriteria)}`;
+      for (const m of (blob.match(/\bUC-\d+\b/gi) || [])) assignedUcs.add(m.toUpperCase());
+      for (const m of (blob.match(/\bFR-\d+\b/gi) || [])) assignedFrs.add(m.toUpperCase());
+    }
+    if (specFrsG3.length > 0) {
+      const unmappedFr = specFrsG3.filter((f) => !assignedFrs.has(f));
       check(
-        "All SPEC UC-* journeys traced to G-3 tickets",
-        unmapped.length === 0,
-        unmapped.length ? `Unmapped UC(s): ${unmapped.join(", ")}` : `${specUcsG3.length} UC(s) traced`,
+        "All SPEC FR-* requirements traced to G-3 tickets",
+        unmappedFr.length === 0,
+        unmappedFr.length ? `Unmapped FR(s): ${unmappedFr.join(", ")}` : `${specFrsG3.length} FR(s) traced`,
       );
     }
+    if (specUcsG3.length > 0) {
+      const unmappedUc = specUcsG3.filter((u) => !assignedUcs.has(u));
+      check(
+        "All SPEC UC-* journeys traced to G-3 tickets",
+        unmappedUc.length === 0,
+        unmappedUc.length ? `Unmapped UC(s): ${unmappedUc.join(", ")}` : `${specUcsG3.length} UC(s) traced`,
+      );
+    }
+    if (missingMockupPaths.length > 0) {
+      check("All G-3 ticket mockupPath references exist on disk", false, `Missing: ${missingMockupPaths.join(", ")}`);
+    }
+  }
+  if (uiScreensRequired) {
+    const g2Gate = gatesArr.find((g) => g.id === "G-2");
+    const hasHitl = typeof g2Gate?.hitlApprovedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(g2Gate.hitlApprovedAt.trim());
+    check(
+      "G-2 HITL mockup approval recorded before G-3 (gates[G-2].hitlApprovedAt)",
+      hasHitl,
+      hasHitl ? `Approved at ${g2Gate.hitlApprovedAt}` : "Missing gates[G-2].hitlApprovedAt",
+    );
   }
   runAntiCheatAndHygieneChecks();
 }

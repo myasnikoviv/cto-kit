@@ -96,6 +96,12 @@ for (const t of parsed.tickets) {
   if (t.mockupPath !== undefined && t.mockupPath !== null && typeof t.mockupPath !== "string") {
     errors.push(`${t.id}: mockupPath must be a string or null`);
   }
+  if (t.scope !== undefined && !Array.isArray(t.scope)) {
+    errors.push(`${t.id}: scope must be an array of strings`);
+  }
+  if (t.acceptanceCriteria !== undefined && !Array.isArray(t.acceptanceCriteria)) {
+    errors.push(`${t.id}: acceptanceCriteria must be an array of strings`);
+  }
 }
 
 for (const t of parsed.tickets) {
@@ -121,6 +127,9 @@ for (let i = 0; i < activeTickets.length; i++) {
 for (const g of parsed.gates) {
   if (!g || !ALLOWED_GATES.has(g.id)) errors.push(`gates[]: invalid gate id "${g?.id}"`);
   if (!g || !ALLOWED_GATE_STATUSES.has(g.status)) errors.push(`gates[${g?.id}]: invalid gate status "${g?.status}"`);
+  if (g?.hitlApprovedAt !== undefined && g.hitlApprovedAt !== null && (typeof g.hitlApprovedAt !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(g.hitlApprovedAt.trim()))) {
+    errors.push(`gates[${g?.id}]: hitlApprovedAt must be an ISO date/timestamp string or null`);
+  }
 }
 
 if (errors.length) {

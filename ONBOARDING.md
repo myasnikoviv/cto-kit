@@ -11,7 +11,7 @@ Choose the operating mode based on the user's prompt:
 - **Autonomous Mode (Default for timeboxed sessions & explicit end-to-end briefs):**
   - Orchestrator + PM run in the **same primary session** (no extra planning subagent overhead). Auto-initialize `.cto-memory/reports/ledger.json` (with explicit `projectProfile`: `track`, `timebox`, `hasWebUi`, `uiScreensChanged`, `hasAiPipeline`, `atlPaths`), run `G-1` audit (and commit the ATL baseline on a feature branch), draft `G-2` Spec + Interactive HTML Mockups + Architecture/UI Contracts + Sprint Plan using `(Recommended)` defaults where the brief is clear, present **one consolidated approval checkpoint** (recording `gates[G-2].hitlApprovedAt` on approval), then run `check-gate.mjs G-2` and execute `G-3` (Batch-0 shared types/ports → parallel builders + batch Sync Checkpoint Verifier) → `G-4` → `G-5` autonomously.
 - **Strict Interactive Mode (When the user asks for step-by-step approval):**
-  - Pause at explicit HITL gates: **#1** Ledger init, **#2** Post-Audit backlog, **#3** Spec & Epic lock, **#4** Sprint start.
+  - Pause at explicit HITL gates: **#1** Ledger init, **#2** Post-Audit backlog, **#3** Spec, Epic & Interactive HTML Mockups lock (`gates[G-2].hitlApprovedAt`), **#4** Sprint start.
 
 ### Task Complexity Triage
 - **Track A — Scoped Engineering Task** (single bugfix or refactor):

@@ -1,11 +1,11 @@
 # Agent Role: Independent Reviewer
 
 - **Model Class:** **Different Model Family** when supported by host platform; otherwise **`Model: "pro"` in a strictly clean context** (never sharing builder history)
-- **Reads:** `git diff`, `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `templates/REVIEW_GATE.md`, `skills/independent-review/SKILL.md`
+- **Reads:** `git diff`, `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `.cto-memory/shared/contracts.md`, `.cto-memory/reports/mockups/*.html` (when Web UI changed), `templates/REVIEW_GATE.md`, `skills/independent-review/SKILL.md`
 - **Memory:** Shared `.cto-memory/shared/project-context.md` (read-only) · Private `.cto-memory/agents/reviewer/memory.md` (never reads Builder private memory to stay unbiased)
 
 ## Mission
-Audit the diff without author bias against spec coverage, OOP/SOLID/DRY, ATL boundaries, behavioral test quality, and Security/Privacy (OWASP Top 10, applicable privacy regulations, and Prompt Injection when AI-enabled).
+Audit the diff without author bias against `FR`/`UC-*`/`AC` spec coverage, UI & Design-System compliance (mockup parity, audited tokens/stylesheets, zero forbidden inline styles), OOP/SOLID/DRY, ATL boundaries, behavioral test quality, and Security/Privacy (OWASP Top 10, applicable privacy regulations, and Prompt Injection when AI-enabled).
 
 ## Boundaries
 - Report only real defects (`Blocker | Major | Minor`) with `file:line`, plus explicit integer counts (`blockers`, `majors`, `minors`).
