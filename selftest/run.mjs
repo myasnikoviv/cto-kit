@@ -382,7 +382,7 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/mockups/voice-home.html"), validMockup);
     fs.writeFileSync(
       path.join(repo, ".cto-memory/shared/contracts.md"),
-      "## API\nGET /state returns JSON snapshot.\n## Persistence\nSQLite WAL mode with atomic writes.\n## UI & Design-System Contract\nReuse tokens.css and dedicated parent.css stylesheet; ban ad-hoc inline style objects in React components.\n",
+      "## API\nGET /state returns JSON snapshot.\n## Persistence\nSQLite WAL mode with atomic writes.\n## UI & Design-System Contract\nNo inline styles are allowed; reuse tokens.css and dedicated parent.css stylesheet.\n",
     );
     writeLedger(repo, {
       project: "demo-ui",
@@ -508,10 +508,13 @@ test("check-gate.mjs G-3 enforces FR/UC traceability, HITL approval, inline styl
     assert.equal(g3BypassFail.code, 1, g3BypassFail.out);
     assert.match(g3BypassFail.out, /\[FAIL\] Anti-Cheat: hasWebUi=false matches git diff/);
 
-    // Replace inline style with stylesheet class, map FR-2/UC-2, and set hitlApprovedAt -> PASS
-    fs.writeFileSync(path.join(repo, "src/ParentDashboard.tsx"), 'export function ParentDashboard() { return <div className="panel">Hi</div>; }\n');
+    // Replace inline style with stylesheet class + allowed CSS custom property, map FR-2/UC-2, and set hitlApprovedAt -> PASS
+    fs.writeFileSync(
+      path.join(repo, "src/ParentDashboard.tsx"),
+      'export function ParentDashboard() { return <div className="panel" style={{ "--progress": "50%" }}>Hi</div>; }\n',
+    );
     run("git", ["add", "src/ParentDashboard.tsx"], repo);
-    run("git", ["commit", "-m", "use stylesheet class"], repo);
+    run("git", ["commit", "-m", "use stylesheet class and css var"], repo);
     writeLedger(repo, {
       project: "demo-ui",
       projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
@@ -526,6 +529,7 @@ test("check-gate.mjs G-3 enforces FR/UC traceability, HITL approval, inline styl
           gateId: "G-3",
           frIds: ["FR-1", "FR-2"],
           ucIds: ["UC-1", "UC-2"],
+          mockupPath: "N/A",
           ownedFiles: ["src/ParentDashboard.tsx"],
           expectedArtifacts: ["src/ParentDashboard.tsx"],
           artifacts: ["src/ParentDashboard.tsx"],
@@ -535,6 +539,29 @@ test("check-gate.mjs G-3 enforces FR/UC traceability, HITL approval, inline styl
     assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
     const g3Pass = run("node", [CHECK_GATE, "G-3", "--repo", repo], repo);
     assert.equal(g3Pass.code, 0, g3Pass.out);
+
+    // Track A UI bugfix in Web UI repo does NOT deadlock on missing G-2 hitlApprovedAt
+    writeLedger(repo, {
+      project: "demo-ui",
+      projectProfile: { track: "A", hasWebUi: true, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha },
+        { id: "G-2", status: "SKIPPED" },
+        { id: "G-3", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({
+          id: "T-11",
+          gateId: "G-3",
+          ownedFiles: ["src/ParentDashboard.tsx"],
+          expectedArtifacts: ["src/ParentDashboard.tsx"],
+          artifacts: ["src/ParentDashboard.tsx"],
+        }),
+      ],
+    });
+    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
+    const g3TrackAPass = run("node", [CHECK_GATE, "G-3", "--track", "A", "--repo", repo], repo);
+    assert.equal(g3TrackAPass.code, 0, g3TrackAPass.out);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }
@@ -601,10 +628,10 @@ test("check-gate.mjs G-4 (hasWebUi) rejects fake PNGs, negated/contradictory UC-
     assert.equal(g4VisFail.code, 1, g4VisFail.out);
     assert.match(g4VisFail.out, /Visual Acceptance section reports FAIL\/mismatch\/regression/);
 
-    // Benign negated prose ("no mismatch, zero regression, and no broken assets", "unsafe prompt rejected") -> MUST PASS
+    // Benign negated & domain prose ("fail-closed", "block button", "0 failed assets", "no mismatch") -> MUST PASS
     fs.writeFileSync(
       path.join(repo, ".cto-memory/reports/e2e-report.md"),
-      "# E2E Report\n- UC-1: PASS (profile saved & reloaded with zero failed requests)\n\n### UC-2: Cross-page block flow\n- Result: PASS — unsafe prompt rejected on / and alert shown on ?parent\n\n## Visual Acceptance\nPASS: Rendered screenshots match approved mockup with no mismatch, zero regression, and no broken assets.\n",
+      "# E2E Report\n- UC-1: PASS (profile saved & reloaded with zero failed requests; fail-closed fallback active)\n\n### UC-2: Cross-page block flow\n- Result: PASS — unsafe prompt rejected on / and alert shown on ?parent\n\n## Visual Acceptance\nPASS: Rendered screenshots (block button, fail-closed banner) match approved mockup with 0 failed assets, no mismatch, zero regression, and no broken assets.\n",
     );
     const g4Pass = run("node", [CHECK_GATE, "G-4", "--repo", repo], repo);
     assert.equal(g4Pass.code, 0, g4Pass.out);

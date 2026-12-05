@@ -96,10 +96,10 @@ for (const t of parsed.tickets) {
   if (t.mockupPath !== undefined && t.mockupPath !== null && typeof t.mockupPath !== "string") {
     errors.push(`${t.id}: mockupPath must be a string or null`);
   }
-  if (t.scope !== undefined && !Array.isArray(t.scope)) {
+  if (t.scope !== undefined && (!Array.isArray(t.scope) || !t.scope.every((x) => typeof x === "string"))) {
     errors.push(`${t.id}: scope must be an array of strings`);
   }
-  if (t.acceptanceCriteria !== undefined && !Array.isArray(t.acceptanceCriteria)) {
+  if (t.acceptanceCriteria !== undefined && (!Array.isArray(t.acceptanceCriteria) || !t.acceptanceCriteria.every((x) => typeof x === "string"))) {
     errors.push(`${t.id}: acceptanceCriteria must be an array of strings`);
   }
 }
