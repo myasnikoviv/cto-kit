@@ -115,7 +115,7 @@ test("check-gate.mjs G-1 rejects false-positive search.test.ts and passes commit
     writeLedger(repo, {
       project: "demo",
       projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false },
-      gates: [{ id: "G-1", status: "PENDING", hitlApprovedAt: "2026-12-05T12:00:00Z" }],
+      gates: [{ id: "G-1", status: "PENDING", initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T12:00:00Z" }],
       tickets: [makeTicket({ expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] })],
     });
     assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
@@ -313,14 +313,15 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
     const g1Fail = run("node", [CHECK_GATE, "G-1", "--repo", repo], repo);
     assert.equal(g1Fail.code, 1, g1Fail.out);
     assert.match(g1Fail.out, /\[FAIL\] UI & Design-System audit section recorded in project-context\.md/);
+    assert.match(g1Fail.out, /\[FAIL\] G-1 Ledger Init HITL approved/);
     assert.match(g1Fail.out, /\[FAIL\] G-1 Audit & Backlog HITL approved/);
 
-    // Add substantive ## UI & Design System section + G-1 hitlApprovedAt -> G-1 PASS
+    // Add substantive ## UI & Design System section + G-1 initApprovedAt & hitlApprovedAt -> G-1 PASS
     fs.appendFileSync(path.join(repo, ".cto-memory/shared/project-context.md"), "\n## UI & Design System\nUses src/scene/tokens.css variables and dedicated route stylesheets (like admin.css); zero inline styles.\n");
     writeLedger(repo, {
       project: "demo-ui",
       projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
-      gates: [{ id: "G-1", status: "PENDING", hitlApprovedAt: "2026-12-05T11:55:00Z" }, { id: "G-2", status: "PENDING" }],
+      gates: [{ id: "G-1", status: "PENDING", initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T11:55:00Z" }, { id: "G-2", status: "PENDING" }],
       tickets: [
         makeTicket({ id: "T-01", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
         makeTicket({ id: "T-02", gateId: "G-2", expectedArtifacts: ["docs/SPEC.md", "docs/ARCHITECTURE.md"], artifacts: ["docs/SPEC.md", "docs/ARCHITECTURE.md"] }),

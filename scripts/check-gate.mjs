@@ -727,11 +727,17 @@ if (gateId === "G-1") {
     );
   }
   const g1Gate = gatesArr.find((g) => g.id === "G-1");
+  const g1InitHitl = typeof g1Gate?.initApprovedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(g1Gate.initApprovedAt.trim());
+  check(
+    "G-1 Ledger Init HITL approved (gates[G-1].initApprovedAt)",
+    g1InitHitl,
+    g1InitHitl ? `Init approved at ${g1Gate.initApprovedAt}` : "Pause before initializing ledger.json and set gates[G-1].initApprovedAt",
+  );
   const g1Hitl = typeof g1Gate?.hitlApprovedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(g1Gate.hitlApprovedAt.trim());
   check(
     "G-1 Audit & Backlog HITL approved (gates[G-1].hitlApprovedAt)",
     g1Hitl,
-    g1Hitl ? `Approved at ${g1Gate.hitlApprovedAt}` : "Pause for user/PO confirmation and set gates[G-1].hitlApprovedAt",
+    g1Hitl ? `Approved at ${g1Gate.hitlApprovedAt}` : "Pause after presenting audit links and set gates[G-1].hitlApprovedAt",
   );
 }
 

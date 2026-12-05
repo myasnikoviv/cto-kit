@@ -17,9 +17,9 @@ Target repository root directory.
 
 0. **Initialize Ledger, `projectProfile` & `G-1` Atomic Audit Tickets:**
    - Ensure you are on a feature branch (never `main`/`master`).
+   - **In Strict Interactive Mode (Default):** if `.cto-memory/reports/ledger.json` does not exist yet, **STOP first** — report the detected stack/roots and ask the user for permission to initialize `.cto-memory/reports/ledger.json` and create the `G-1` research/audit tickets (`T-001..T-003`). Record `gates[G-1].initApprovedAt` once approved.
    - Populate `projectProfile` (`track`, `timebox`, `hasWebUi`, `uiScreensChanged`, `hasAiPipeline`, `atlPaths[]`) explicitly in `.cto-memory/reports/ledger.json`.
    - Open the 3 atomic `1 pt` `G-1` tickets per `contracts/governance-matrix.md` with canonical `expectedArtifacts` (ATL test file, `.cto-memory/shared/project-context.md`, `.cto-memory/reports/audit-security.md`), commit the ATL baseline on the feature branch, and run `node .cto-kit/scripts/sync-ledger.mjs`.
-   - In **Strict Interactive Mode**: pause first to ask the user before initializing `.cto-memory/reports/ledger.json`.
 1. **Collect repo contracts, code roots, and CI gates:**
    - Docs: `README.md`, `CLAUDE.md` / `AGENTS.md`, `docs/*`.
    - **All code roots** (never scan `src/` alone): detect `src/`, `worker/`, `server/`, `api/`, `scripts/`, `app/`, `lib/`, etc.
