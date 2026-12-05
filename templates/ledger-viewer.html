@@ -160,6 +160,7 @@
         </div>
         <div class="modal-body">
           ${t.description ? `<div class="modal-section"><h4>Description</h4><div style="font-size:13px;line-height:1.5;">${esc(t.description)}</div></div>` : ""}
+          ${(t.frIds?.length || t.ucIds?.length || (t.mockupPath && !/^(?:n\/a|none)$/i.test(t.mockupPath))) ? `<div class="modal-section"><h4>Spec Traceability</h4><div class="tags">${(t.frIds || []).map((f) => `<span class="tag">${esc(f)}</span>`).join("")}${(t.ucIds || []).map((u) => `<span class="tag epic">${esc(u)}</span>`).join("")}${t.mockupPath && !/^(?:n\/a|none)$/i.test(t.mockupPath) ? `<span class="tag child">Mockup: ${esc(t.mockupPath)}</span>` : ""}</div></div>` : ""}
           <div class="grid-2" style="margin:0;">
             <div class="modal-section"><h4>Scope</h4>${renderItemChips(t.scope)}</div>
             <div class="modal-section"><h4>Out of Scope</h4>${renderItemChips(t.outOfScope)}</div>
