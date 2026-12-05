@@ -87,6 +87,20 @@ for (const t of parsed.tickets) {
   if (isLeafGateTicket && (typeof t.points !== "number" || t.points > 2)) {
     errors.push(`${t.id}: executable gate ticket must be 1–2 pts (got ${t.points})`);
   }
+  if (isLeafGateTicket) {
+    if (typeof t.description !== "string" || t.description.trim().length < 10) {
+      errors.push(`${t.id}: executable gate ticket missing non-empty description (>= 10 chars)`);
+    }
+    if (!Array.isArray(t.scope) || t.scope.length === 0) {
+      errors.push(`${t.id}: executable gate ticket missing non-empty scope[]`);
+    }
+    if (!Array.isArray(t.acceptanceCriteria) || t.acceptanceCriteria.length === 0) {
+      errors.push(`${t.id}: executable gate ticket missing non-empty acceptanceCriteria[]`);
+    }
+    if (!Array.isArray(t.verificationCommands) || t.verificationCommands.length === 0) {
+      errors.push(`${t.id}: executable gate ticket missing non-empty verificationCommands[]`);
+    }
+  }
   if (t.frIds !== undefined && (!Array.isArray(t.frIds) || !t.frIds.every((x) => typeof x === "string" && x.trim()))) {
     errors.push(`${t.id}: frIds must be an array of non-empty strings`);
   }

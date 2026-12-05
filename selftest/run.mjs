@@ -48,6 +48,11 @@ function makeTicket(overrides = {}) {
     points: 1,
     gateId: "G-1",
     parentId: null,
+    description: "Sample executable ticket description for deterministic test.",
+    scope: ["Sample scope item"],
+    outOfScope: ["Unrelated changes"],
+    acceptanceCriteria: ["Sample acceptance criterion"],
+    verificationCommands: ["npm test"],
     expectedArtifacts: ["src/architecture.test.ts"],
     artifacts: ["src/architecture.test.ts"],
     executionLog: { durationMin: 2, attempts: 1, issuesHit: [], resolutions: [] },
@@ -90,12 +95,16 @@ test("sync-ledger.mjs rejects duplicate IDs, oversized gate tickets, and concurr
       gates: [{ id: "G-3", status: "PENDING" }],
       tickets: [
         makeTicket({ id: "T-1", gateId: "G-3", status: "IN_PROGRESS", points: 1, ownedFiles: ["src/api"] }),
-        makeTicket({ id: "T-2", gateId: "G-3", status: "IN_PROGRESS", points: 3, ownedFiles: ["src/api/users.ts"] }),
+        makeTicket({ id: "T-2", gateId: "G-3", status: "IN_PROGRESS", points: 3, ownedFiles: ["src/api/users.ts"], description: "", scope: [], acceptanceCriteria: [], verificationCommands: [] }),
       ],
     });
     const res = run("node", [SYNC_LEDGER, "--repo", repo], repo);
     assert.equal(res.code, 1);
     assert.match(res.out, /executable gate ticket must be 1–2 pts/);
+    assert.match(res.out, /executable gate ticket missing non-empty description/);
+    assert.match(res.out, /executable gate ticket missing non-empty scope\[\]/);
+    assert.match(res.out, /executable gate ticket missing non-empty acceptanceCriteria\[\]/);
+    assert.match(res.out, /executable gate ticket missing non-empty verificationCommands\[\]/);
     assert.match(res.out, /Concurrent IN_PROGRESS ownedFiles overlap/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
