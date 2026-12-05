@@ -9,7 +9,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 
 const ALLOWED_STATUSES = new Set(["BACKLOG", "TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"]);
-const ALLOWED_TYPES = new Set(["audit", "epic", "story", "task", "bug", "review", "security", "e2e", "retrospective", "self-healing", "bar-raiser"]);
+const ALLOWED_TYPES = new Set(["audit", "intake", "epic", "story", "task", "bug", "review", "security", "e2e", "retrospective", "self-healing", "bar-raiser"]);
 const ALLOWED_GATES = new Set(["G-1", "G-2", "G-3", "G-4", "G-5"]);
 const ALLOWED_GATE_STATUSES = new Set(["PENDING", "PASSED", "FAILED", "SKIPPED"]);
 

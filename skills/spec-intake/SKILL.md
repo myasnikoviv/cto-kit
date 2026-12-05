@@ -12,18 +12,23 @@ Eliminate hidden product, UX, and architectural assumptions before coding starts
 Product brief / stakeholder request + `.cto-memory/reports/ledger.json` + `.cto-memory/shared/project-context.md` (including the audited `UI & Design System` contract when `hasWebUi: true`).
 
 ## Step-by-Step Protocol
-1. **No implementation code before the spec (and UI mockups, if applicable) are locked.**
+1. **No implementation code, `docs/SPEC.md`, or UI mockups before the `product-owner` / user answers the Intake Q&A.**
+   - Open an atomic `1 pt` `type: "intake"` ticket in `.cto-memory/reports/ledger.json` (`gateId: "G-2"`, `expectedArtifacts: [".cto-memory/reports/intake-qa.md"]`).
 2. **Multi-Feature Decomposition (Mandatory for Complex Briefs):**
    - Break the brief into discrete features (`F-1`, `F-2`, `F-3`, ...) and classify each as **`backend/infra`** (e.g., API server, storage, worker) or **`user-facing UI`** (e.g., dashboard, settings screen, interactive flow).
    - Run intake **per feature** so user-facing screens and cross-screen journeys are never buried inside backend tickets.
-3. **Per-Feature Clarifying Questionnaire (Max 5–7 Targeted Questions Total, with `(Recommended)` Defaults):**
-   - Ask **only** unresolved ambiguities across features (never spam 15+ redundant questions); pre-fill clear items with `(Recommended)` defaults:
-   - **Feature Scope & Roles:** who are the actors for each feature and what is strictly `Now` vs `Out of Scope`?
-   - **User Journeys & Use Cases (`UC-1..UC-n`):** for every user-facing feature, what are the end-to-end actor flows (including cross-page interactions, e.g., *configure rule on Screen A -> return to Screen B -> trigger rule -> observe block & alert on Screen A*)? Clarify any unspecified flow.
-   - **UI & Screen Specification *(for `user-facing UI` features)*:** what screens/routes, layout sections, controls, and UI states (`loading`, `empty`, `error`, `offline`, `degraded`, `destructive confirm`) are required? Clarify any unspecified UI element or interaction.
-   - **Data, Persistence & Privacy:** what is stored, retention/TTL, is full deletion (`Reset / Delete All`) required (GDPR/COPPA)?
-   - **AI / Guardrails / Fail-Mode *(if applicable)*:** sync vs async, timeout budget, and `fail-open` vs `fail-closed` on LLM/API failure?
-   - **Security, Access & NFRs:** auth/role isolation, latency/performance budgets, accessibility & theme parity.
+3. **Interactive Clarifying Questionnaire & `product-owner` Handoff (Max 5–7 Targeted Questions, with `(Recommended)` Defaults):**
+   - **Never** dump a giant unstructured wall of text or pre-fill unconfirmed answers from memory or prior runs.
+   - **Interactive Sessions:** use the host's structured multiple-choice question UI (`ask_question` tool — one clear topic/question group at a time with `(Recommended)` options) so the user can select answers directly.
+   - **Async / Production Issue Trackers:** post the structured questions as a comment on the `type: "intake"` ticket and reassign the ticket to `product-owner` (`status: "IN_REVIEW"`).
+   - Cover unresolved items across:
+     - **Feature Scope & Roles:** who are the actors for each feature and what is strictly `Now` vs `Out of Scope`?
+     - **User Journeys & Use Cases (`UC-1..UC-n`):** end-to-end actor flows (including cross-page interactions, e.g., *configure rule on Screen A -> return to Screen B -> trigger rule -> observe block & alert on Screen A*).
+     - **UI & Screen Specification *(for `user-facing UI` features)*:** routes, layout sections, controls, and UI states (`loading`, `empty`, `error`, `offline`, `degraded`, `confirm-delete`).
+     - **Data, Persistence & Privacy:** retention/TTL and full deletion (`Reset / Delete All`) requirements (GDPR/COPPA).
+     - **AI / Guardrails / Fail-Mode *(if applicable)*:** sync vs async, timeout budget, `fail-open` vs `fail-closed`.
+     - **Security, Access & NFRs:** auth/role isolation, latency budgets, accessibility & theme parity.
+   - Save all questions, options, and final answers in `.cto-memory/reports/intake-qa.md` and record `handoffs[]` (`product-manager -> product-owner -> product-manager`, `status: "ANSWERED"`) on the `type: "intake"` ticket **before** Step 4.
 4. **Interactive HTML Mockup & HITL Approval *(Mandatory when `hasWebUi: true` unless `projectProfile.uiScreensChanged === false`)*:**
    - Read the target repo's `## UI & Design System` section in `.cto-memory/shared/project-context.md` (existing CSS tokens, stylesheets, reference screens, component primitives).
    - Generate a **self-contained** interactive HTML mockup for each new or changed screen in `.cto-memory/reports/mockups/<screen>.html` (inlining CSS tokens/styles inside `<style>` — no broken root-relative `/...` asset paths — and including interactive `<script>` / state toggles for `default / loading / empty / error / offline / confirm` so the user can click through states directly via `file://`).
@@ -42,8 +47,8 @@ Product brief / stakeholder request + `.cto-memory/reports/ledger.json` + `.cto-
    - Create the feature Epic (`E-*`) and Parent Stories in `.cto-memory/reports/ledger.json` (`status: "TODO"`).
 
 ## Definition of Done
+- `type: "intake"` ticket `DONE` with `.cto-memory/reports/intake-qa.md` recording all questions, `product-owner` / user answers, and `product-manager -> product-owner -> product-manager` handoff.
 - Complex brief decomposed into discrete features with per-feature FR, NFR, and User Journeys (`UC-*`).
-- All ambiguities in use cases and UI screens resolved and approach agreed.
-- For Web UI screens: interactive HTML mockup(s) saved in `.cto-memory/reports/mockups/*.html`, UI Design Contract frozen in `.cto-memory/shared/contracts.md`, and mockup approved at HITL.
+- For Web UI screens: interactive HTML mockup(s) saved in `.cto-memory/reports/mockups/*.html`, UI Design Contract frozen in `.cto-memory/shared/contracts.md`, and `gates[G-2].hitlApprovedAt` recorded after user/PO approval.
 - `docs/SPEC.md` saved with `FR-*`, `NFR`, `UC-*`, `UI / Screen Specification` (when Web UI), and `AC-*` (`Given / When / Then`).
 - Feature Epic/Stories and deferred items recorded in `.cto-memory/reports/ledger.json`.

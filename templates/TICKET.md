@@ -2,7 +2,7 @@
 
 ```markdown
 ### <T-XXX>: <Imperative Title> `[<1|2> pt]`
-- **Type:** `audit | epic | story | task | bug | review | security | e2e | retrospective | self-healing | bar-raiser`
+- **Type:** `audit | intake | epic | story | task | bug | review | security | e2e | retrospective | self-healing | bar-raiser`
 - **Gate:** `G-1 | G-2 | G-3 | G-4 | G-5`
 - **Status:** `BACKLOG | TODO | IN_PROGRESS | IN_REVIEW | DONE`
 - **Hierarchy:** `Sprint: <S-X>` · `Epic: <E-X>` · `Parent: <T-YYY | null>`

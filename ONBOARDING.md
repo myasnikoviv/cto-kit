@@ -5,13 +5,16 @@
 
 ---
 
-## 0. Execution Modes, Triage & HITL Gates
+## 0. Execution Modes, Triage & Mandatory HITL Stops
 
-Choose the operating mode based on the user's prompt:
-- **Autonomous Mode (Default for timeboxed sessions & explicit end-to-end briefs):**
-  - Orchestrator + PM run in the **same primary session** (no extra planning subagent overhead). Auto-initialize `.cto-memory/reports/ledger.json` (with explicit `projectProfile`: `track`, `timebox`, `hasWebUi`, `uiScreensChanged`, `hasAiPipeline`, `atlPaths`), run `G-1` audit (and commit the ATL baseline on a feature branch), draft `G-2` Spec + Interactive HTML Mockups + Architecture/UI Contracts + Sprint Plan using `(Recommended)` defaults where the brief is clear, present **one consolidated approval checkpoint** (recording `gates[G-2].hitlApprovedAt` on approval), then run `check-gate.mjs G-2` and execute `G-3` (Batch-0 shared types/ports → parallel builders + batch Sync Checkpoint Verifier) → `G-4` → `G-5` autonomously.
-- **Strict Interactive Mode (When the user asks for step-by-step approval):**
-  - Pause at explicit HITL gates: **#1** Ledger init, **#2** Post-Audit backlog, **#3** Spec, Epic & Interactive HTML Mockups lock (`gates[G-2].hitlApprovedAt`), **#4** Sprint start.
+Choose the operating mode based on the user's prompt (**Strict Interactive Mode is the default**; never assume prior-branch context or skip HITL stops in A/B or simulated runs):
+- **Strict Interactive Mode (Default — Mandatory HITL Stops):**
+  - Never guess requirements, never copy answers from prior runs, and never advance past a HITL stop without explicit user / `product-owner` confirmation recorded in `ledger.json` (`hitlApprovedAt` + `intake-qa.md`):
+    1. **HITL #1 (`G-1` Audit & Backlog Sign-off):** After `repo-audit` + `doc-audit`, present the findings, ATL baseline, and `UI & Design System` audit; **STOP** for user / `product-owner` confirmation and record `gates[G-1].hitlApprovedAt` before closing `G-1`.
+    2. **HITL #2 (`G-2` Interactive Intake Q&A):** Decompose the brief into features (`F-*`) and run the **interactive multiple-choice questionnaire** (`ask_question` UI in chat, or ticket comment + reassign to `product-owner` in async trackers). **STOP** until the user / `product-owner` answers, save `.cto-memory/reports/intake-qa.md`, and close the `type: "intake"` ticket (`product-manager -> product-owner -> product-manager` handoff) **before** drafting `docs/SPEC.md` or mockups.
+    3. **HITL #3 (`G-2` Spec, Interactive HTML Mockups & Architecture Lock):** Present `docs/SPEC.md`, `.cto-memory/reports/mockups/*.html`, `docs/ARCHITECTURE.md`, `.cto-memory/shared/contracts.md`, and the sliced `G-3` Sprint Plan; **STOP** for approval and record `gates[G-2].hitlApprovedAt` before running `check-gate.mjs G-2` or starting `G-3`.
+- **Autonomous Mode (ONLY when the user explicitly requests unattended end-to-end execution):**
+  - Still runs `G-1 -> G-2 -> G-3 -> G-4 -> G-5` with all deterministic checks (`intake-qa.md`, `SPEC.md`, HTML mockups, `contracts.md`, `check-gate.mjs`), pausing for the consolidated `G-2` approval checkpoint before `G-3` unless explicitly waived.
 
 ### Task Complexity Triage
 - **Track A — Scoped Engineering Task** (single bugfix or refactor):
@@ -27,8 +30,8 @@ All stages follow `contracts/governance-matrix.md` (atomic `1–2 pt` tickets pe
 
 | Gate / Stage | Skill | Atomic Tickets (`1–2 pts`) | Deterministic Gate Command |
 |---|---|---|---|
-| **`G-1` · Audit & Baseline** | `repo-audit` + `doc-audit` | Code/CI/ATL (`1 pt`), Docs/DX/UI System/Deploy (`1 pt`), Security/AI (`1 pt`) | `node .cto-kit/scripts/check-gate.mjs G-1` |
-| **`G-2` · Spec, Mockups & Arch (`Pro`)** | `spec-intake` + `ai-pipeline-architect` | Multi-Feature Spec + `UC-*` + Interactive HTML Mockups (`1 pt` → `.cto-memory/reports/mockups/*.html`), Architecture & UI Contract Lock (`1 pt` in `contracts.md`) | `node .cto-kit/scripts/check-gate.mjs G-2` |
+| **`G-1` · Audit & Baseline** | `repo-audit` + `doc-audit` | Code/CI/ATL (`1 pt`), Docs/DX/UI System/Deploy (`1 pt`), Security/AI (`1 pt`) + `G-1` HITL sign-off | `node .cto-kit/scripts/check-gate.mjs G-1` |
+| **`G-2` · Intake Q&A, Spec, Mockups & Arch (`Pro`)** | `spec-intake` + `ai-pipeline-architect` | Interactive Intake Q&A (`1 pt`, `type: "intake"` → `.cto-memory/reports/intake-qa.md`), Multi-Feature Spec + `UC-*` + Interactive HTML Mockups (`1 pt` → `docs/SPEC.md` + `.cto-memory/reports/mockups/*.html`), Architecture & UI Contract Lock (`1 pt` → `docs/ARCHITECTURE.md` + `contracts.md`) + `G-2` HITL sign-off | `node .cto-kit/scripts/check-gate.mjs G-2` |
 | **`G-3` · Sprint Build** | `ticket-flow` | Parallel `1–2 pt` builders linked to `FR-*`/`UC-*` (`handoffs[]` + `executionLog` + wiring tests) | `node .cto-kit/scripts/check-gate.mjs G-3` |
 | **`G-4` · Live Acceptance** | `final-verify` + `independent-review` | Live E2E (`1 pt`, all `UC-*` flows + Visual Acceptance in `e2e-report.md` + screenshots if Web UI), Security Red-Team (`1 pt`, `Pro`), Cross-Model Review (`1 pt`, `Pro`), Milestone Retrospective (`1 pt`) | `node .cto-kit/scripts/check-gate.mjs G-4` |
 | **`G-5` · Zero-Context Bar-Raiser** | `bar-raiser-review` | Zero-Context CTO Bar-Raiser (`1 pt`, `Pro`, no `.cto-memory/`, max 3 rounds; Orchestrator saves `.cto-memory/reports/bar-raiser-report.md`) | `node .cto-kit/scripts/check-gate.mjs G-5` |

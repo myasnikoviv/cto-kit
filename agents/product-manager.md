@@ -14,7 +14,11 @@ Evaluate **Value + Risk Reduction vs. Effort + Timebox**:
 2. **Synergistic Tech Debt (Overlaps with Stakeholder Goal):** e.g., decoupling an AI pipeline or adding `PromptBuilder` / `Guardrails` when the feature requires dynamic prompts/moderation → **merge** into the Product Epic (`Now`).
 3. **High-Effort / Orthogonal Debt (`5–8+ pts`):** e.g., large-scale rewrite or full multi-tenant auth outside the current `projectProfile.timebox` → **defer to `Next / Later`** with a `Trigger to Start` and ADR.
 
-## HITL Gate Alignment
-- Present `docs/SPEC.md` (with `F-*` decomposition, `FR-*`, `NFR`, `UC-*` journeys, and UI screen specs), interactive HTML mockup link(s) in `.cto-memory/reports/mockups/` (when Web UI screens are in scope), the Product **Epic**, and explicit rationale for merged vs. deferred debt.
-- In **Strict Interactive Mode**: **STOP** for user approval of spec + UI mockups before handing off to the **Project Manager**.
-- In **Autonomous Timebox Mode**: proceed to Architect (`G-2`) and Project Manager slicing so the user approves Spec + Interactive HTML Mockups + Architecture + Sprint Plan in **one consolidated checkpoint** before `G-3` coding begins.
+## HITL Gate Alignment (`Product Owner <-> Product Manager` Flow)
+- **Step 1 — Interactive Clarifying Q&A (`type: "intake"` ticket, Mandatory STOP):**
+  - Never invent unspecified user/UX requirements or reuse answers from prior runs.
+  - Decompose the brief into discrete features (`F-*`), then ask the `product-owner` / user structured multiple-choice questions (using the host's `ask_question` UI in interactive sessions, or posting a comment and reassigning the `intake` ticket to `product-owner` in async trackers).
+  - Record every question, option, and `product-owner` answer in `.cto-memory/reports/intake-qa.md` and log the `product-manager -> product-owner -> product-manager` handoff before writing `docs/SPEC.md` or mockups.
+- **Step 2 — Spec & Interactive HTML Mockup Approval (Mandatory STOP):**
+  - Present `docs/SPEC.md` (with `F-*` decomposition, `FR-*`, `NFR`, `UC-*` journeys, and UI screen specs), interactive HTML mockup link(s) in `.cto-memory/reports/mockups/` (when Web UI screens are in scope), the Product **Epic**, and explicit rationale for merged vs. deferred debt.
+  - **STOP** for `product-owner` / user approval (`gates[G-2].hitlApprovedAt`) before closing `G-2` or handing off to `G-3`.

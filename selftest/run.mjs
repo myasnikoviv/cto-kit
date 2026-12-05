@@ -115,7 +115,7 @@ test("check-gate.mjs G-1 rejects false-positive search.test.ts and passes commit
     writeLedger(repo, {
       project: "demo",
       projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false },
-      gates: [{ id: "G-1", status: "PENDING" }],
+      gates: [{ id: "G-1", status: "PENDING", hitlApprovedAt: "2026-12-05T12:00:00Z" }],
       tickets: [makeTicket({ expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] })],
     });
     assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
@@ -297,7 +297,7 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
     run("git", ["commit", "-m", "atl baseline"], repo);
     const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
 
-    // G-1 with dismissive mention "No stylesheet audit needed" -> FAIL
+    // G-1 with dismissive mention "No stylesheet audit needed" and missing hitlApprovedAt -> FAIL
     fs.writeFileSync(path.join(repo, ".cto-memory/shared/project-context.md"), "# Project Context\nNo stylesheet audit needed.\n");
     writeLedger(repo, {
       project: "demo-ui",
@@ -313,9 +313,20 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
     const g1Fail = run("node", [CHECK_GATE, "G-1", "--repo", repo], repo);
     assert.equal(g1Fail.code, 1, g1Fail.out);
     assert.match(g1Fail.out, /\[FAIL\] UI & Design-System audit section recorded in project-context\.md/);
+    assert.match(g1Fail.out, /\[FAIL\] G-1 Audit & Backlog HITL approved/);
 
-    // Add substantive ## UI & Design System section -> G-1 PASS
+    // Add substantive ## UI & Design System section + G-1 hitlApprovedAt -> G-1 PASS
     fs.appendFileSync(path.join(repo, ".cto-memory/shared/project-context.md"), "\n## UI & Design System\nUses src/scene/tokens.css variables and dedicated route stylesheets (like admin.css); zero inline styles.\n");
+    writeLedger(repo, {
+      project: "demo-ui",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [{ id: "G-1", status: "PENDING", hitlApprovedAt: "2026-12-05T11:55:00Z" }, { id: "G-2", status: "PENDING" }],
+      tickets: [
+        makeTicket({ id: "T-01", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
+        makeTicket({ id: "T-02", gateId: "G-2", expectedArtifacts: ["docs/SPEC.md", "docs/ARCHITECTURE.md"], artifacts: ["docs/SPEC.md", "docs/ARCHITECTURE.md"] }),
+      ],
+    });
+    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
     const g1Pass = run("node", [CHECK_GATE, "G-1", "--repo", repo], repo);
     assert.equal(g1Pass.code, 0, g1Pass.out);
 
@@ -364,32 +375,50 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
 
     const g2Fail = run("node", [CHECK_GATE, "G-2", "--repo", repo], repo);
     assert.equal(g2Fail.code, 1, g2Fail.out);
+    assert.match(g2Fail.out, /\[FAIL\] G-2 PM Intake Q&A ticket with product-owner\/user handoff/);
+    assert.match(g2Fail.out, /\[FAIL\] G-2 Interactive Intake Q&A artifact/);
     assert.match(g2Fail.out, /\[FAIL\] Interactive self-contained HTML mockup\(s\)/);
     assert.match(g2Fail.out, /voice-home\.html\(missing\/too-small\)/);
     assert.match(g2Fail.out, /\[FAIL\] Frozen contracts in \.cto-memory\/shared\/contracts\.md \(UI\+System\)/);
 
-    // Populate valid self-contained interactive mockups + valid UI contract + HITL approval -> G-2 PASS
+    // Populate valid self-contained interactive mockups + valid UI contract + intake Q&A + HITL approval -> G-2 PASS
     const emptyTagsStub = "<!doctype html><html><head><title>Stub</title><style></style><script></script></head><body><main><img src=\"/logo.png\"/>" + "x".repeat(60) + "</main></body></html>\n";
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/mockups/parent-dashboard.html"), emptyTagsStub);
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/mockups/voice-home.html"), emptyTagsStub);
     const g2EmptyStubFail = run("node", [CHECK_GATE, "G-2", "--repo", repo], repo);
     assert.equal(g2EmptyStubFail.code, 1, g2EmptyStubFail.out);
     assert.match(g2EmptyStubFail.out, /\[FAIL\] Interactive self-contained HTML mockup\(s\)/);
-    assert.match(g2EmptyStubFail.out, /\[FAIL\] G-2 Spec & Interactive HTML Mockups HITL approved/);
+    assert.match(g2EmptyStubFail.out, /\[FAIL\] G-2 Spec & Mockups HITL approved/);
 
     const validMockup = "<!doctype html><html><head><title>Mockup</title><style>:root{--panel:#fff;}body{background:var(--panel);}</style></head><body><main data-state=\"default\"><button onclick=\"setState('offline')\">Offline</button><script>function setState(s){document.querySelector('main').dataset.state=s;}</script></main></body></html>\n";
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/mockups/parent-dashboard.html"), validMockup);
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/mockups/voice-home.html"), validMockup);
     fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/intake-qa.md"),
+      "# Intake Q&A\n\n## Questions & Answers\n- **Q1 (Scope):** Which features are Now?\n  - **Answer:** F-1 backend API and F-2 Parent Dashboard UI; auth is Next.\n- **Q2 (UX):** Required states?\n  - **Answer:** default, loading, empty, error, offline, confirm-delete.\n",
+    );
+    fs.writeFileSync(
       path.join(repo, ".cto-memory/shared/contracts.md"),
       "## API\nGET /state returns JSON snapshot.\n## Persistence\nSQLite WAL mode with atomic writes.\n## UI & Design-System Contract\nNo inline styles are allowed; reuse tokens.css and dedicated parent.css stylesheet.\n",
     );
+    const intakeTicket = makeTicket({
+      id: "T-01B",
+      type: "intake",
+      gateId: "G-2",
+      expectedArtifacts: [".cto-memory/reports/intake-qa.md"],
+      artifacts: [".cto-memory/reports/intake-qa.md"],
+      handoffs: [
+        { from: "product-manager", to: "product-owner", status: "IN_REVIEW" },
+        { from: "product-owner", to: "product-manager", status: "ANSWERED" },
+      ],
+    });
     writeLedger(repo, {
       project: "demo-ui",
       projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
-      gates: [{ id: "G-1", status: "PASSED", baselineSha }, { id: "G-2", status: "PENDING", hitlApprovedAt: "2026-12-05T12:00:00Z" }],
+      gates: [{ id: "G-1", status: "PASSED", baselineSha, hitlApprovedAt: "2026-12-05T11:55:00Z" }, { id: "G-2", status: "PENDING", hitlApprovedAt: "2026-12-05T12:00:00Z" }],
       tickets: [
         makeTicket({ id: "T-01", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
+        intakeTicket,
         makeTicket({ id: "T-02", gateId: "G-2", expectedArtifacts: ["docs/SPEC.md", "docs/ARCHITECTURE.md"], artifacts: ["docs/SPEC.md", "docs/ARCHITECTURE.md"] }),
       ],
     });
@@ -417,9 +446,10 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
     writeLedger(repo, {
       project: "demo-ui",
       projectProfile: { track: "B", hasWebUi: true, uiScreensChanged: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
-      gates: [{ id: "G-1", status: "PASSED", baselineSha }, { id: "G-2", status: "PENDING" }],
+      gates: [{ id: "G-1", status: "PASSED", baselineSha, hitlApprovedAt: "2026-12-05T11:55:00Z" }, { id: "G-2", status: "PENDING", hitlApprovedAt: "2026-12-05T12:00:00Z" }],
       tickets: [
         makeTicket({ id: "T-01", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
+        intakeTicket,
         makeTicket({ id: "T-02", gateId: "G-2", expectedArtifacts: ["docs/SPEC.md", "docs/ARCHITECTURE.md"], artifacts: ["docs/SPEC.md", "docs/ARCHITECTURE.md"] }),
       ],
     });

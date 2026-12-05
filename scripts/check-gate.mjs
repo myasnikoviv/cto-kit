@@ -726,6 +726,13 @@ if (gateId === "G-1") {
       hasSubstance ? `## UI & Design System (${uiSec.length} chars)` : "Missing substantive ## UI & Design System section (>= 30 chars) in .cto-memory/shared/project-context.md",
     );
   }
+  const g1Gate = gatesArr.find((g) => g.id === "G-1");
+  const g1Hitl = typeof g1Gate?.hitlApprovedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(g1Gate.hitlApprovedAt.trim());
+  check(
+    "G-1 Audit & Backlog HITL approved (gates[G-1].hitlApprovedAt)",
+    g1Hitl,
+    g1Hitl ? `Approved at ${g1Gate.hitlApprovedAt}` : "Pause for user/PO confirmation and set gates[G-1].hitlApprovedAt",
+  );
 }
 
 function runAntiCheatAndHygieneChecks() {
@@ -872,6 +879,28 @@ function runAntiCheatAndHygieneChecks() {
 }
 
 if (gateId === "G-2") {
+  const intakeTickets = gateTickets.filter((t) => t.type === "intake");
+  const hasPoHandoff = intakeTickets.some((t) =>
+    (Array.isArray(t.handoffs) ? t.handoffs : []).some((h) => /product[-_ ]?owner|user|stakeholder/i.test(`${h?.from || ""} ${h?.to || ""}`)),
+  );
+  const intakeQaText = readText(".cto-memory/reports/intake-qa.md");
+  const hasQaPairs = /(?:\bQ1\b|Question\s*1|##\s*Questions)/i.test(intakeQaText) && /\b(?:Answer|Selected|Decision)\s*:/i.test(intakeQaText);
+  const qaHasPlaceholder = /<(?:user answer|pending|TBD)>/i.test(intakeQaText);
+  check(
+    "G-2 PM Intake Q&A ticket with product-owner/user handoff",
+    intakeTickets.length > 0 && hasPoHandoff,
+    intakeTickets.length === 0
+      ? "Missing type=\"intake\" ticket in G-2"
+      : hasPoHandoff
+        ? `${intakeTickets[0].id} answered by product-owner/user`
+        : "Intake ticket handoffs[] missing product-owner/user response",
+  );
+  check(
+    "G-2 Interactive Intake Q&A artifact (.cto-memory/reports/intake-qa.md)",
+    intakeQaText.length >= 60 && hasQaPairs && !qaHasPlaceholder,
+    !intakeQaText ? "Missing .cto-memory/reports/intake-qa.md" : `len=${intakeQaText.length}, qaPairs=${hasQaPairs}, placeholder=${qaHasPlaceholder}`,
+  );
+
   const specText = readText("docs/SPEC.md");
   const specActive = specNoOutOfScope;
   const g2ExpectedArch = gateTickets
@@ -951,15 +980,15 @@ if (gateId === "G-2") {
           ? `Invalid mockup(s): ${mockupErrors.join("; ")}`
           : `${mockupTargets.length} verified mockup(s): ${mockupTargets.join(", ")}`,
     );
-
-    const g2Gate = gatesArr.find((g) => g.id === "G-2");
-    const hasHitl = typeof g2Gate?.hitlApprovedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(g2Gate.hitlApprovedAt.trim());
-    check(
-      "G-2 Spec & Interactive HTML Mockups HITL approved (gates[G-2].hitlApprovedAt)",
-      hasHitl,
-      hasHitl ? `Approved at ${g2Gate.hitlApprovedAt}` : "Set gates[G-2].hitlApprovedAt after user approves SPEC.md & mockups",
-    );
   }
+
+  const g2Gate = gatesArr.find((g) => g.id === "G-2");
+  const hasHitl = typeof g2Gate?.hitlApprovedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(g2Gate.hitlApprovedAt.trim());
+  check(
+    "G-2 Spec & Mockups HITL approved (gates[G-2].hitlApprovedAt)",
+    hasHitl,
+    hasHitl ? `Approved at ${g2Gate.hitlApprovedAt}` : "Set gates[G-2].hitlApprovedAt after user/PO approves SPEC.md & mockups",
+  );
 
   const contracts = readText(".cto-memory/shared/contracts.md");
   const hasHeadings = (contracts.match(/^##\s+/gm) || []).length >= 3;
