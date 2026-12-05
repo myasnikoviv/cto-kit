@@ -60,6 +60,9 @@ const profile = parsed.projectProfile || {};
 if (profile.hasWebUi !== undefined && typeof profile.hasWebUi !== "boolean") {
   errors.push("projectProfile.hasWebUi must be a boolean");
 }
+if (profile.uiScreensChanged !== undefined && typeof profile.uiScreensChanged !== "boolean") {
+  errors.push("projectProfile.uiScreensChanged must be a boolean");
+}
 if (profile.hasAiPipeline !== undefined && typeof profile.hasAiPipeline !== "boolean") {
   errors.push("projectProfile.hasAiPipeline must be a boolean");
 }
@@ -83,6 +86,15 @@ for (const t of parsed.tickets) {
   const isLeafGateTicket = t.gateId && t.status !== "BACKLOG" && t.type !== "epic" && !(t.type === "story" && parentIds.has(t.id));
   if (isLeafGateTicket && (typeof t.points !== "number" || t.points > 2)) {
     errors.push(`${t.id}: executable gate ticket must be 1–2 pts (got ${t.points})`);
+  }
+  if (t.frIds !== undefined && (!Array.isArray(t.frIds) || !t.frIds.every((x) => typeof x === "string" && x.trim()))) {
+    errors.push(`${t.id}: frIds must be an array of non-empty strings`);
+  }
+  if (t.ucIds !== undefined && (!Array.isArray(t.ucIds) || !t.ucIds.every((x) => typeof x === "string" && x.trim()))) {
+    errors.push(`${t.id}: ucIds must be an array of non-empty strings`);
+  }
+  if (t.mockupPath !== undefined && t.mockupPath !== null && typeof t.mockupPath !== "string") {
+    errors.push(`${t.id}: mockupPath must be a string or null`);
   }
 }
 

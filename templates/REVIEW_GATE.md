@@ -3,7 +3,7 @@
 Executed by an independent agent (ideally from a different model family in a clean context) against `git diff`:
 
 ## 1. Spec & Scope
-- [ ] All `FR` and `AC` in `docs/SPEC.md` are covered.
+- [ ] All `FR`, `UC-*` user journeys, and `AC` in `docs/SPEC.md` (excluding `Out of Scope`) are covered and traced to tickets/tests.
 - [ ] No unrequested over-engineering or unauthorized runtime dependencies.
 
 ## 2. Architecture, OOP / SOLID / DRY & Repo Conventions
@@ -12,6 +12,7 @@ Executed by an independent agent (ideally from a different model family in a cle
 - [ ] **DIP & OCP:** domain/business logic depends on ports/interfaces, not HTTP/UI/DB drivers; orchestration is separated from domain logic.
 - [ ] **DRY:** no duplicated logic blocks (> 5–8 lines) across validation, mapping, parsing, or HTTP handlers.
 - [ ] ATL boundary tests, strict type-check/analyzer (`tsc --noEmit` / `mypy --strict` / `dart analyze --fatal-infos`), and linters pass.
+- [ ] **UI & Design-System Compliance *(when Web UI changed)*:** matches approved `.cto-memory/reports/mockups/*.html` & required UI states, reuses audited CSS tokens/stylesheets, and introduces zero forbidden ad-hoc inline `style={{ ... }}` objects.
 
 ## 3. Tests & Verification
 - [ ] Every behavior change is covered by a behavioral test (not tautological mock assertions).

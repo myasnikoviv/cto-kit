@@ -286,7 +286,7 @@ test("check-summary.mjs rejects lazy ...EN_DATA untranslated RU prose and missin
   }
 });
 
-test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* journeys, interactive HTML mockups, and UI contracts", () => {
+test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* journeys, self-contained HTML mockups, and UI contracts", () => {
   const repo = createTempGitRepo("feat/ui-intake");
   try {
     fs.mkdirSync(path.join(repo, "src"), { recursive: true });
@@ -297,8 +297,8 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
     run("git", ["commit", "-m", "atl baseline"], repo);
     const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
 
-    // G-1 without UI & Design System section in project-context.md -> FAIL
-    fs.writeFileSync(path.join(repo, ".cto-memory/shared/project-context.md"), "# Project Context\nBackend only notes.\n");
+    // G-1 with dismissive mention "No stylesheet audit needed" -> FAIL
+    fs.writeFileSync(path.join(repo, ".cto-memory/shared/project-context.md"), "# Project Context\nNo stylesheet audit needed.\n");
     writeLedger(repo, {
       project: "demo-ui",
       projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
@@ -312,36 +312,14 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
 
     const g1Fail = run("node", [CHECK_GATE, "G-1", "--repo", repo], repo);
     assert.equal(g1Fail.code, 1, g1Fail.out);
-    assert.match(g1Fail.out, /\[FAIL\] UI & Design-System audit recorded in project-context\.md/);
+    assert.match(g1Fail.out, /\[FAIL\] UI & Design-System audit section recorded in project-context\.md/);
 
-    // Add UI & Design System audit -> G-1 PASS
-    fs.appendFileSync(path.join(repo, ".cto-memory/shared/project-context.md"), "\n## UI & Design System\nUses tokens.css and dedicated route stylesheets; no inline styles.\n");
+    // Add substantive ## UI & Design System section -> G-1 PASS
+    fs.appendFileSync(path.join(repo, ".cto-memory/shared/project-context.md"), "\n## UI & Design System\nUses src/scene/tokens.css variables and dedicated route stylesheets (like admin.css); zero inline styles.\n");
     const g1Pass = run("node", [CHECK_GATE, "G-1", "--repo", repo], repo);
     assert.equal(g1Pass.code, 0, g1Pass.out);
 
-    // G-2 without NFR, UC-1, HTML mockup, or UI contract -> FAIL
-    fs.writeFileSync(path.join(repo, "docs/SPEC.md"), "# Spec\n\nFR-1: Save profile.\nAC-1: Given user, When save, Then persisted.\n".repeat(3));
-    fs.writeFileSync(path.join(repo, "docs/ARCHITECTURE.md"), "# Architecture\n\nClean hexagonal ports and adapters.\n".repeat(4));
-    fs.writeFileSync(path.join(repo, ".cto-memory/shared/contracts.md"), "## API\nGET /state\n## Persistence\nSQLite WAL\n## Errors\n400 JSON\n".repeat(3));
-    writeLedger(repo, {
-      project: "demo-ui",
-      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
-      gates: [{ id: "G-1", status: "PASSED", baselineSha }, { id: "G-2", status: "PENDING" }],
-      tickets: [
-        makeTicket({ id: "T-01", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
-        makeTicket({ id: "T-02", gateId: "G-2", expectedArtifacts: ["docs/SPEC.md", "docs/ARCHITECTURE.md"], artifacts: ["docs/SPEC.md", "docs/ARCHITECTURE.md"] }),
-      ],
-    });
-    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
-
-    const g2Fail = run("node", [CHECK_GATE, "G-2", "--repo", repo], repo);
-    assert.equal(g2Fail.code, 1, g2Fail.out);
-    assert.match(g2Fail.out, /\[FAIL\] docs\/SPEC\.md filled.*FR, NFR & AC/);
-    assert.match(g2Fail.out, /\[FAIL\] docs\/SPEC\.md includes User Journeys \(UC-\*\) & UI Screen Specification/);
-    assert.match(g2Fail.out, /\[FAIL\] Interactive HTML mockup\(s\) in \.cto-memory\/reports\/mockups\/\*\.html/);
-    assert.match(g2Fail.out, /\[FAIL\] Frozen contracts in \.cto-memory\/shared\/contracts\.md \(UI\+System\)/);
-
-    // Populate NFR, UC-1, UI Screen Specification, interactive HTML mockup, and UI contract -> G-2 PASS
+    // G-2 with static stub mockup, missing second referenced mockup, and "inline styles are allowed" -> FAIL
     fs.writeFileSync(
       path.join(repo, "docs/SPEC.md"),
       [
@@ -356,17 +334,48 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
         "## User Journeys",
         "- UC-1: Parent blocks topic on ?parent -> child triggers topic on / -> blocked & alert shown.",
         "## UI & Screen Specification",
-        "- Route: ?parent · Mockup: .cto-memory/reports/mockups/parent-dashboard.html",
+        "- S-1: ?parent -> .cto-memory/reports/mockups/parent-dashboard.html",
+        "- S-2: / -> .cto-memory/reports/mockups/voice-home.html",
         "## Acceptance Criteria",
         "- AC-1: Given blocked topic, When child asks, Then session blocks.",
       ].join("\n"),
     );
+    fs.writeFileSync(path.join(repo, "docs/ARCHITECTURE.md"), "# Architecture\n\nClean hexagonal ports and adapters.\n".repeat(4));
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/shared/contracts.md"),
+      "## API\nGET /state\n## Persistence\nSQLite WAL\n## UI & Design-System Contract\nInline styles are allowed anywhere in React components.\n".repeat(2),
+    );
     fs.mkdirSync(path.join(repo, ".cto-memory/reports/mockups"), { recursive: true });
+    // Static stub without <style> or <script>
     fs.writeFileSync(
       path.join(repo, ".cto-memory/reports/mockups/parent-dashboard.html"),
-      "<!doctype html><html><head><title>Mockup</title></head><body><main><button>Default</button><button>Offline</button></main></body></html>\n",
+      "<!doctype html><html><head><title>Stub</title></head><body><main><button>Default</button></main></body></html>\n",
     );
-    fs.appendFileSync(path.join(repo, ".cto-memory/shared/contracts.md"), "\n## UI & Design-System Contract\nReuse tokens.css and dedicated parent.css stylesheet; ban ad-hoc inline style objects.\n");
+    writeLedger(repo, {
+      project: "demo-ui",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [{ id: "G-1", status: "PASSED", baselineSha }, { id: "G-2", status: "PENDING" }],
+      tickets: [
+        makeTicket({ id: "T-01", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
+        makeTicket({ id: "T-02", gateId: "G-2", expectedArtifacts: ["docs/SPEC.md", "docs/ARCHITECTURE.md"], artifacts: ["docs/SPEC.md", "docs/ARCHITECTURE.md"] }),
+      ],
+    });
+    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
+
+    const g2Fail = run("node", [CHECK_GATE, "G-2", "--repo", repo], repo);
+    assert.equal(g2Fail.code, 1, g2Fail.out);
+    assert.match(g2Fail.out, /\[FAIL\] Interactive self-contained HTML mockup\(s\)/);
+    assert.match(g2Fail.out, /voice-home\.html\(missing\/too-small\)/);
+    assert.match(g2Fail.out, /\[FAIL\] Frozen contracts in \.cto-memory\/shared\/contracts\.md \(UI\+System\)/);
+
+    // Populate valid self-contained interactive mockups + valid UI contract -> G-2 PASS
+    const validMockup = "<!doctype html><html><head><title>Mockup</title><style>:root{--panel:#fff;}body{background:var(--panel);}</style></head><body><main data-state=\"default\"><button onclick=\"setState('offline')\">Offline</button><script>function setState(s){document.querySelector('main').dataset.state=s;}</script></main></body></html>\n";
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/mockups/parent-dashboard.html"), validMockup);
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/mockups/voice-home.html"), validMockup);
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/shared/contracts.md"),
+      "## API\nGET /state returns JSON snapshot.\n## Persistence\nSQLite WAL mode with atomic writes.\n## UI & Design-System Contract\nReuse tokens.css and dedicated parent.css stylesheet; ban ad-hoc inline style objects in React components.\n",
+    );
     const g2Pass = run("node", [CHECK_GATE, "G-2", "--repo", repo], repo);
     assert.equal(g2Pass.code, 0, g2Pass.out);
   } finally {
@@ -374,7 +383,90 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
   }
 });
 
-test("check-gate.mjs G-4 (hasWebUi) enforces full SPEC UC-* flow coverage and Visual Acceptance in e2e-report.md", () => {
+test("check-gate.mjs G-3 enforces UC-* traceability and inline style={{}} anti-cheat in prod UI diff", () => {
+  const repo = createTempGitRepo("feat/g3-ui-cheat");
+  try {
+    fs.mkdirSync(path.join(repo, "src"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+    fs.mkdirSync(path.join(repo, ".cto-memory/shared"), { recursive: true });
+    fs.writeFileSync(path.join(repo, "src/architecture.test.ts"), "export const LEGACY_ALLOWLIST = [];\n");
+    fs.writeFileSync(
+      path.join(repo, "docs/SPEC.md"),
+      "# Spec\n- FR-1: Save\n- UC-1: Save profile\n- UC-2: Cross-page block\n## 8. Out of Scope\n- UC-9: Admin export\n",
+    );
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/shared/contracts.md"),
+      "## API\nGET /state\n## Persistence\nSQLite\n## UI & Design-System Contract\nReuse tokens.css; ban ad-hoc inline style objects.\n",
+    );
+    run("git", ["add", "src/architecture.test.ts", "docs/SPEC.md"], repo);
+    run("git", ["commit", "-m", "g1 baseline"], repo);
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+
+    // Commit UI file containing forbidden inline style={{...}} and omit UC-2 from G-3 tickets
+    fs.writeFileSync(path.join(repo, "src/ParentDashboard.tsx"), 'export function ParentDashboard() { return <div style={{ color: "red" }}>Hi</div>; }\n');
+    run("git", ["add", "src/ParentDashboard.tsx"], repo);
+    run("git", ["commit", "-m", "add ui with inline style"], repo);
+
+    writeLedger(repo, {
+      project: "demo-ui",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha },
+        { id: "G-2", status: "PASSED" },
+        { id: "G-3", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({
+          id: "T-10",
+          gateId: "G-3",
+          frIds: ["FR-1"],
+          ucIds: ["UC-1"],
+          ownedFiles: ["src/ParentDashboard.tsx"],
+          expectedArtifacts: ["src/ParentDashboard.tsx"],
+          artifacts: ["src/ParentDashboard.tsx"],
+        }),
+      ],
+    });
+    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
+
+    const g3Fail = run("node", [CHECK_GATE, "G-3", "--repo", repo], repo);
+    assert.equal(g3Fail.code, 1, g3Fail.out);
+    assert.match(g3Fail.out, /\[FAIL\] All SPEC UC-\* journeys traced to G-3 tickets.*Unmapped UC\(s\): UC-2/);
+    assert.match(g3Fail.out, /\[FAIL\] UI Design-System Anti-Cheat: zero newly added inline style=\{\{\.\.\.\}\}/);
+
+    // Replace inline style with stylesheet class & map UC-2 -> PASS (UC-9 in Out of Scope is ignored)
+    fs.writeFileSync(path.join(repo, "src/ParentDashboard.tsx"), 'export function ParentDashboard() { return <div className="panel">Hi</div>; }\n');
+    run("git", ["add", "src/ParentDashboard.tsx"], repo);
+    run("git", ["commit", "-m", "use stylesheet class"], repo);
+    writeLedger(repo, {
+      project: "demo-ui",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha },
+        { id: "G-2", status: "PASSED" },
+        { id: "G-3", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({
+          id: "T-10",
+          gateId: "G-3",
+          frIds: ["FR-1"],
+          ucIds: ["UC-1", "UC-2"],
+          ownedFiles: ["src/ParentDashboard.tsx"],
+          expectedArtifacts: ["src/ParentDashboard.tsx"],
+          artifacts: ["src/ParentDashboard.tsx"],
+        }),
+      ],
+    });
+    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
+    const g3Pass = run("node", [CHECK_GATE, "G-3", "--repo", repo], repo);
+    assert.equal(g3Pass.code, 0, g3Pass.out);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("check-gate.mjs G-4 (hasWebUi) rejects fake PNGs, negated/contradictory UC-*, and Visual Acceptance FAIL; supports multi-line UC-* and Out of Scope", () => {
   const repo = createTempGitRepo("feat/g4-uc-test");
   try {
     fs.appendFileSync(path.join(repo, ".git/info/exclude"), "\n/.cto-memory/\n");
@@ -383,19 +475,23 @@ test("check-gate.mjs G-4 (hasWebUi) enforces full SPEC UC-* flow coverage and Vi
     fs.writeFileSync(path.join(repo, "src/architecture.test.ts"), "export const LEGACY_ALLOWLIST = [];\n");
     fs.writeFileSync(
       path.join(repo, "docs/SPEC.md"),
-      "# Spec\n- FR-1: Safety\n- NFR: Fast\n- UC-1: Save profile\n- UC-2: Cross-page block flow\n- AC-1: Given X When Y Then Z\n",
+      "# Spec\n- FR-1: Safety\n- NFR: Fast\n- UC-1: Save profile\n- UC-2: Cross-page block flow\n- AC-1: Given X When Y Then Z\n\n## 8. Out of Scope\n- UC-9: Deferred admin export\n",
     );
     run("git", ["add", "."], repo);
     run("git", ["commit", "-m", "baseline"], repo);
     const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
 
     fs.mkdirSync(path.join(repo, ".cto-memory/reports/screenshots"), { recursive: true });
+    // Fake 9-byte non-PNG file
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/screenshots/ui.png"), "PNG_BYTES");
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/security-report.md"), "Security PASS 0 blockers 0 majors\n");
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/review-report.md"), "Review PASS 0 blockers 0 majors\n");
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/retrospective.md"), "Retrospective summary\n");
-    // Partial E2E report: missing UC-2 and missing Visual Acceptance
-    fs.writeFileSync(path.join(repo, ".cto-memory/reports/e2e-report.md"), "# E2E Report\n- UC-1: PASS (profile saved)\n");
+    // Adversarial report: UC-1 NOT PASSED, UC-2 contradictory PASS+FAIL, Visual Acceptance FAIL
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/e2e-report.md"),
+      "# E2E Report\n- UC-1: NOT PASSED\n- UC-2: VERIFIED overview\n| UC-2 | Step 2 | FAIL |\n\n## Visual Acceptance\nFAIL: Parent screen uses inline styles and does not match mockup.\n",
+    );
 
     writeLedger(repo, {
       project: "demo-ui",
@@ -417,15 +513,48 @@ test("check-gate.mjs G-4 (hasWebUi) enforces full SPEC UC-* flow coverage and Vi
 
     const g4Fail = run("node", [CHECK_GATE, "G-4", "--repo", repo], repo);
     assert.equal(g4Fail.code, 1, g4Fail.out);
-    assert.match(g4Fail.out, /\[FAIL\] Live E2E report covers all SPEC UC-\* flows & Visual Acceptance.*Uncovered\/failing UC\(s\): UC-2/);
+    assert.match(g4Fail.out, /\[FAIL\] Live E2E ticket with verified screenshot/);
+    assert.match(g4Fail.out, /\[FAIL\] Live E2E report covers all SPEC UC-\* flows & Visual Acceptance.*Uncovered\/failing UC\(s\): UC-1, UC-2/);
 
-    // Complete UC-2 + Visual Acceptance -> G-4 PASS
+    // Write real PNG magic header (>= 64 bytes), multi-line UC-2 PASS, but keep Visual Acceptance FAIL -> MUST STILL FAIL
+    const fakeValidPng = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 0x01)]);
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/screenshots/ui.png"), fakeValidPng);
     fs.writeFileSync(
       path.join(repo, ".cto-memory/reports/e2e-report.md"),
-      "# E2E Report\n- UC-1: PASS (profile saved & reloaded)\n- UC-2: PASS (topic blocked on / and alert shown on ?parent)\n\n## Visual Acceptance\nRendered screenshots match approved mockup and tokens.css design system with zero layout defects.\n",
+      "# E2E Report\n- UC-1: PASS (profile saved & reloaded)\n\n### UC-2: Cross-page block flow\n- Result: PASS (topic blocked on / and alert shown on ?parent)\n\n## Visual Acceptance\nFAIL: layout regression detected.\n",
+    );
+    const g4VisFail = run("node", [CHECK_GATE, "G-4", "--repo", repo], repo);
+    assert.equal(g4VisFail.code, 1, g4VisFail.out);
+    assert.match(g4VisFail.out, /Visual Acceptance section reports FAIL\/mismatch\/regression/);
+
+    // Fix Visual Acceptance to PASS (UC-9 in Out of Scope does NOT fail G-4) -> G-4 PASS
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/e2e-report.md"),
+      "# E2E Report\n- UC-1: PASS (profile saved & reloaded)\n\n### UC-2: Cross-page block flow\n- Result: PASS (topic blocked on / and alert shown on ?parent)\n\n## Visual Acceptance\nPASS: Rendered screenshots match approved mockup and tokens.css design system with zero layout defects.\n",
     );
     const g4Pass = run("node", [CHECK_GATE, "G-4", "--repo", repo], repo);
     assert.equal(g4Pass.code, 0, g4Pass.out);
+
+    // Backend-only change in Web UI repo (uiScreensChanged: false) passes G-4 without screenshots/mockup parity
+    writeLedger(repo, {
+      project: "demo-ui",
+      projectProfile: { track: "B", hasWebUi: true, uiScreensChanged: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha },
+        { id: "G-2", status: "PASSED" },
+        { id: "G-3", status: "PASSED" },
+        { id: "G-4", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({ id: "T-10", type: "e2e", gateId: "G-4", expectedArtifacts: [".cto-memory/reports/e2e-report.md"], artifacts: [".cto-memory/reports/e2e-report.md"] }),
+        makeTicket({ id: "T-11", type: "security", gateId: "G-4", verdict: "PASS", blockers: 0, majors: 0, expectedArtifacts: [".cto-memory/reports/security-report.md"], artifacts: [".cto-memory/reports/security-report.md"] }),
+        makeTicket({ id: "T-12", type: "review", gateId: "G-4", blockers: 0, majors: 0, expectedArtifacts: [".cto-memory/reports/review-report.md"], artifacts: [".cto-memory/reports/review-report.md"] }),
+        makeTicket({ id: "T-13", type: "retrospective", gateId: "G-4", expectedArtifacts: [".cto-memory/reports/retrospective.md"], artifacts: [".cto-memory/reports/retrospective.md"] }),
+      ],
+    });
+    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
+    const g4BackendOnly = run("node", [CHECK_GATE, "G-4", "--repo", repo], repo);
+    assert.equal(g4BackendOnly.code, 0, g4BackendOnly.out);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

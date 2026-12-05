@@ -35,12 +35,10 @@
   - **Flow:** `<step 1 -> step 2>`
   - **Expected Outcome:** `<observable recovery / block / alert>`
 
-## 6. UI & Screen Specification *(Required when `hasWebUi: true`)*
-- **Screen / Route:** `<route or query param, e.g., ?parent>`
-- **Interactive HTML Mockup (HITL Approved):** `.cto-memory/reports/mockups/<screen>.html`
-- **Key Controls & Layout Sections:** `<header, form inputs, primary/secondary actions, lists, destructive confirm>`
-- **Required UI States:** `default` · `loading` · `empty` · `error` · `offline` · `degraded` · `confirm-delete`
-- **Design-System Reuse Contract:** `<existing CSS tokens/stylesheets/components to reuse; dedicated stylesheet instead of ad-hoc inline styles>`
+## 6. UI & Screen Specification *(Required when `hasWebUi: true` and `uiScreensChanged !== false`)*
+| Screen ID | Route / Entry | Interactive HTML Mockup (HITL Approved) | Key Controls & Layout Sections | Required UI States | Design-System Reuse Contract |
+|---|---|---|---|---|---|
+| **S-1** | `<route or query param, e.g., ?parent>` | `.cto-memory/reports/mockups/<screen-1>.html` | `<header, form inputs, primary/secondary actions, lists, confirm>` | `default`, `loading`, `empty`, `error`, `offline`, `degraded`, `confirm-delete` | `<existing CSS tokens/stylesheets to reuse; dedicated stylesheet, no ad-hoc inline styles>` |
 
 ## 7. Acceptance Criteria (Given / When / Then)
 - [ ] **AC-1 (`FR-1`, `UC-1`):** **Given** `<precondition>`, **When** `<action>`, **Then** `<observable outcome>` → `<test/command>`

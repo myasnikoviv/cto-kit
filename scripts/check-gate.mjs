@@ -411,9 +411,120 @@ const isFlutterMobile = exists("pubspec.yaml") && !exists("web/index.html") && p
 const hasWebUi = typeof profile.hasWebUi === "boolean"
   ? profile.hasWebUi
   : !isFlutterMobile && (
-    repoFiles.some((f) => /(?:^|\/)(?:next|nuxt|svelte|astro|remix|webpack)\.config\./i.test(f)) ||
-    repoFiles.some((f) => /(?:^|\/)(?:index\.html|angular\.json)$/i.test(f) && !/^(?:docs|examples|fixtures|testdata|templates)\//i.test(f))
+    repoFiles.some((f) => /(?:^|\/)(?:next|nuxt|svelte|astro|remix|webpack|vite)\.config\./i.test(f)) ||
+    repoFiles.some((f) => /(?:^|\/)(?:index\.html|angular\.json)$/i.test(f) && !/^(?:docs|examples|fixtures|testdata)\//i.test(f)) ||
+    repoFiles.some((f) => /\.(?:tsx|jsx|vue|svelte)$/i.test(f) && !/\.(?:test|spec|stories)\./i.test(f))
   );
+const uiScreensRequired = hasWebUi && profile.uiScreensChanged !== false;
+
+function extractMarkdownSection(md, headingRe) {
+  const lines = String(md || "").split("\n");
+  let start = -1;
+  let level = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^(#{1,6})\s+(.+)$/);
+    if (m && headingRe.test(m[2].trim())) {
+      start = i + 1;
+      level = m[1].length;
+      break;
+    }
+  }
+  if (start === -1) return "";
+  const out = [];
+  for (let i = start; i < lines.length; i++) {
+    const m = lines[i].match(/^(#{1,6})\s+/);
+    if (m && m[1].length <= level) break;
+    out.push(lines[i]);
+  }
+  return out.join("\n").trim();
+}
+
+function isValidImageFile(fullPath) {
+  if (!fs.existsSync(fullPath)) return false;
+  const stat = fs.statSync(fullPath);
+  if (stat.size < 64) return false;
+  const fd = fs.openSync(fullPath, "r");
+  try {
+    const buf = Buffer.alloc(12);
+    fs.readSync(fd, buf, 0, 12, 0);
+    const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 && buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a;
+    const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    const isWebp = buf.slice(0, 4).toString("ascii") === "RIFF" && buf.slice(8, 12).toString("ascii") === "WEBP";
+    return isPng || isJpeg || isWebp;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function contractsBanInlineStyles(contractsText) {
+  const uiSec = extractMarkdownSection(contractsText, /ui\s*(?:&|\/|and)?\s*(?:design[- ]?system|contract|styling)/i) || contractsText;
+  if (/(?:inline\s+styles?\s+(?:are\s+)?(?:allowed|permitted|ok|fine))/i.test(uiSec)) return false;
+  return /(?:ban|forbid|disallow|prohibit|avoid|zero|no\s+(?:ad-?hoc\s+)?(?:new\s+)?)\s*(?:ad-?hoc\s+)?inline\s+style/i.test(uiSec);
+}
+
+function inspectUiGitDiff(baseRef) {
+  if (!baseRef) return { changedUiFiles: [], addedInlineStyleHits: [] };
+  const nameRes = runGit(["diff", "--name-only", `${baseRef}..HEAD`]);
+  const changedUiFiles = nameRes.ok
+    ? nameRes.out.split("\n").filter((f) => f && /\.(?:tsx|jsx|vue|svelte|css|scss|html)$/i.test(f) && !/\.(?:test|spec|stories)\./i.test(f) && !/\/__tests__\//i.test(f))
+    : [];
+  const diffRes = runGit(["diff", "-U0", `${baseRef}..HEAD`, "--", "*.tsx", "*.jsx"]);
+  const addedInlineStyleHits = [];
+  if (diffRes.ok && diffRes.out) {
+    let curFile = "";
+    for (const line of diffRes.out.split("\n")) {
+      if (line.startsWith("+++ b/")) {
+        curFile = line.slice(6).trim();
+        continue;
+      }
+      if (!curFile || /\.(?:test|spec|stories)\./i.test(curFile) || /\/__tests__\//i.test(curFile)) continue;
+      if (line.startsWith("+") && !line.startsWith("+++") && /\bstyle\s*=\s*\{\{/.test(line)) {
+        addedInlineStyleHits.push(curFile);
+      }
+    }
+  }
+  return { changedUiFiles, addedInlineStyleHits: [...new Set(addedInlineStyleHits)] };
+}
+
+function evaluateUcInE2eReport(reportText, ucId) {
+  const lines = String(reportText || "").split("\n");
+  const ucRe = new RegExp(`\\b${ucId}\\b`, "i");
+  const otherUcRe = /\bUC-\d+\b/i;
+  const matchedBlocks = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!ucRe.test(lines[i])) continue;
+    const isHeading = /^#{1,6}\s+/.test(lines[i]) || /^\s*[-*]\s+\*\*UC-\d+/i.test(lines[i]);
+    if (isHeading) {
+      const block = [lines[i]];
+      const level = (lines[i].match(/^(#{1,6})\s+/) || ["", ""])[1].length;
+      for (let j = i + 1; j < lines.length; j++) {
+        const hMatch = lines[j].match(/^(#{1,6})\s+/);
+        if (hMatch && (level === 0 || hMatch[1].length <= level)) break;
+        if (otherUcRe.test(lines[j]) && !ucRe.test(lines[j])) break;
+        block.push(lines[j]);
+      }
+      matchedBlocks.push(block.join("\n"));
+    } else {
+      matchedBlocks.push(lines[i]);
+    }
+  }
+  if (matchedBlocks.length === 0) return false;
+  const negRe = /(?:\b(?:FAIL|FAILED|SKIPPED|NOT\s+RUN|NOT\s+PASSED|DID\s+NOT\s+PASS|REJECTED|BROKEN)\b|❌)/i;
+  const posRe = /(?<!NOT\s)(?<!DID\sNOT\s)\b(?:PASS|PASSED|VERIFIED)\b|✅/i;
+  if (matchedBlocks.some((b) => negRe.test(b))) return false;
+  return matchedBlocks.some((b) => posRe.test(b));
+}
+
+function evaluateVisualAcceptance(reportText) {
+  const sec = extractMarkdownSection(reportText, /visual\s+(?:acceptance|check|verification)|mockup\s+parity/i);
+  const target = sec || String(reportText || "").split("\n").filter((l) => /visual\s+(?:acceptance|check|verification)|mockup\s+parity/i.test(l)).join("\n");
+  if (!target.trim()) return { ok: false, detail: "Missing Visual Acceptance section in .cto-memory/reports/e2e-report.md" };
+  const negRe = /(?:\b(?:FAIL|FAILED|REJECT|REJECTED|BLOCK|BLOCKED|BROKEN|MISMATCH|REGRESSION|NOT\s+PASSED|DID\s+NOT\s+PASS|DEFECTS?\s+FOUND)\b|❌)/i;
+  const posRe = /(?<!NOT\s)(?<!DID\sNOT\s)\b(?:PASS|PASSED|VERIFIED|MATCH(?:ES)?|ALIGNED|APPROVED)\b|✅/i;
+  if (negRe.test(target)) return { ok: false, detail: "Visual Acceptance section reports FAIL/mismatch/regression" };
+  if (!posRe.test(target)) return { ok: false, detail: "Visual Acceptance section missing explicit PASS/VERIFIED confirmation" };
+  return { ok: true, detail: "Visual Acceptance PASS" };
+}
 
 const specNoOutOfScope = readText("docs/SPEC.md").split(/^#{2,3}\s*\d*\.?\s*Out of Scope/im)[0] || "";
 const hasAiPipeline = typeof profile.hasAiPipeline === "boolean"
@@ -515,11 +626,12 @@ if (gateId === "G-1") {
   check("Shared project-context.md exists", artifactExistsNonEmpty(".cto-memory/shared/project-context.md"), ".cto-memory/shared/project-context.md");
   if (hasWebUi) {
     const ctxText = readText(".cto-memory/shared/project-context.md");
-    const hasUiAudit = /(?:design\s+system|ui\s*(?:&|and)?\s*design|css\s+tokens|stylesheet|styling\s+strategy|tokens\.css)/i.test(ctxText);
+    const uiSec = extractMarkdownSection(ctxText, /ui\s*(?:&|\/|and)?\s*design[- ]?system|frontend\s+styling|design\s+system/i);
+    const hasSubstance = uiSec.length >= 30 && !/^(?:n\/a|none|todo|no\s+(?:audit|ui)\s+needed)/i.test(uiSec);
     check(
-      "UI & Design-System audit recorded in project-context.md",
-      hasUiAudit,
-      hasUiAudit ? "Documented" : "Missing UI & Design System section in .cto-memory/shared/project-context.md",
+      "UI & Design-System audit section recorded in project-context.md",
+      hasSubstance,
+      hasSubstance ? `## UI & Design System (${uiSec.length} chars)` : "Missing substantive ## UI & Design System section (>= 30 chars) in .cto-memory/shared/project-context.md",
     );
   }
 }
@@ -637,10 +749,32 @@ function runAntiCheatAndHygieneChecks() {
     .split("\n")
     .filter((f) => f && !allowedDbFiles.has(f) && /\.(?:db|sqlite|sqlite3|db-wal|db-shm)$/i.test(f) && !/fixture|mock|test/i.test(f));
   check("No production SQLite database files tracked in git", trackedDbFiles.length === 0, trackedDbFiles.length ? `Tracked DB files: ${trackedDbFiles.join(", ")}` : "Clean");
+
+  if (hasWebUi) {
+    const g1Gate = gatesArr.find((g) => g.id === "G-1");
+    const diffBase = verifyGitRef(g1Gate?.baselineSha) ? g1Gate.baselineSha : baseBranch;
+    const { changedUiFiles, addedInlineStyleHits } = inspectUiGitDiff(diffBase);
+    if (profile.uiScreensChanged === false) {
+      check(
+        "Anti-Cheat: uiScreensChanged=false matches git diff (no prod UI files modified)",
+        changedUiFiles.length === 0,
+        changedUiFiles.length ? `Modified UI files despite uiScreensChanged=false: ${changedUiFiles.join(", ")}` : "No prod UI files modified",
+      );
+    }
+    const contractsText = readText(".cto-memory/shared/contracts.md");
+    if (contractsText && contractsBanInlineStyles(contractsText)) {
+      check(
+        "UI Design-System Anti-Cheat: zero newly added inline style={{...}} in prod UI diff",
+        addedInlineStyleHits.length === 0,
+        addedInlineStyleHits.length ? `New inline style={{}} added in: ${addedInlineStyleHits.join(", ")}` : "Clean (0 new inline style objects)",
+      );
+    }
+  }
 }
 
 if (gateId === "G-2") {
   const specText = readText("docs/SPEC.md");
+  const specActive = specNoOutOfScope;
   const g2ExpectedArch = gateTickets
     .flatMap((t) => (Array.isArray(t.expectedArtifacts) ? t.expectedArtifacts : []))
     .map((a) => String(typeof a === "string" ? a : a?.path || "").replace(/\\/g, "/").replace(/^\.\//, ""))
@@ -651,44 +785,67 @@ if (gateId === "G-2") {
   const archText = readText(archCandidate);
   const specLines = specText ? specText.split("\n").length : 0;
   const archLines = archText ? archText.split("\n").length : 0;
-  const specIsTemplate = /<Feature \/ Task Name>|<e\.g\.,|<configurable from/i.test(specText);
+  const specIsTemplate = /<(?:Feature \/ Task Name|e\.g\.,|configurable from|business problem|user roles?|concrete observable behavior|starting state|step 1 -> step 2|route or query param|existing CSS tokens|screen-1|precondition|observable outcome)/i.test(specText);
   const archIsTemplate = /<Feature \/ System Increment>|<detected language/i.test(archText);
-  const hasFr = /\bFR-1\b|requirements/i.test(specText);
-  const hasNfr = /\bNFR\b|Non-Functional/i.test(specText);
-  const hasAc = /\b(?:Given|When|Then|AC-1)\b/i.test(specText);
+  const hasFr = /\bFR-1\b/i.test(specActive);
+  const nfrSec = extractMarkdownSection(specActive, /Non-Functional|\bNFR\b/i);
+  const hasNfr = nfrSec.length >= 15 || /(?:^|\n)\s*[-*]\s*\*?\*?NFR\b[^\n]{10,}/i.test(specActive);
+  const hasAc = /\bAC-1\b/i.test(specActive) && /\bGiven\b/i.test(specActive) && /\bWhen\b/i.test(specActive) && /\bThen\b/i.test(specActive);
   check(
-    "docs/SPEC.md filled (>= 10 lines) with FR, NFR & AC",
+    "docs/SPEC.md filled (>= 10 lines) with FR-1, NFR & Given/When/Then AC-1",
     specLines >= 10 && hasFr && hasNfr && hasAc && !specIsTemplate,
-    `${specLines} lines, FR=${hasFr}, NFR=${hasNfr}, AC=${hasAc}, templatePlaceholder=${specIsTemplate}`,
+    `${specLines} lines, FR-1=${hasFr}, NFR=${hasNfr}, AC-1(G/W/T)=${hasAc}, templatePlaceholder=${specIsTemplate}`,
   );
   check(`${archCandidate} filled (>= 10 lines)`, archLines >= 10 && !archIsTemplate, `${archLines} lines, templatePlaceholder=${archIsTemplate}`);
 
-  const uiScreensRequired = hasWebUi && profile.uiScreensChanged !== false;
-  if (uiScreensRequired) {
-    const hasUc = /\bUC-1\b/i.test(specText);
-    const hasUiSpec = /(?:UI\s*(?:&|\/|and)?\s*Screen|Screen\s+Specification|Required\s+UI\s+States|Interactive\s+HTML\s+Mockup)/i.test(specText);
+  if (hasWebUi && profile.uiScreensChanged === false) {
+    const declaresUiFeatureNow = /user-facing\s+ui[^\n]*\bNow\b/i.test(specActive);
     check(
-      "docs/SPEC.md includes User Journeys (UC-*) & UI Screen Specification",
-      hasUc && hasUiSpec,
-      `UC-1=${hasUc}, uiSpec=${hasUiSpec}`,
+      "Anti-Cheat: uiScreensChanged=false consistent with SPEC Feature Decomposition",
+      !declaresUiFeatureNow,
+      declaresUiFeatureNow ? "docs/SPEC.md declares a Now user-facing UI feature — set uiScreensChanged: true" : "Consistent (backend-only scope)",
+    );
+  }
+
+  if (uiScreensRequired) {
+    const hasFeatureDecomp = /\bF-1\b/.test(specActive);
+    const hasUc = /\bUC-1\b/i.test(specActive);
+    const uiSpecSec = extractMarkdownSection(specActive, /UI\s*(?:&|\/|and)?\s*Screen|Screen\s+Specification/i);
+    const hasUiSpec = uiSpecSec.length >= 30;
+    check(
+      "docs/SPEC.md includes Feature Decomposition (F-*), User Journeys (UC-*) & UI Screen Spec",
+      hasFeatureDecomp && hasUc && hasUiSpec,
+      `F-1=${hasFeatureDecomp}, UC-1=${hasUc}, uiSpecLen=${uiSpecSec.length}`,
     );
 
+    const specMockupRefs = [...new Set((specActive.match(/\.cto-memory\/reports\/mockups\/[A-Za-z0-9._-]+\.html?/gi) || []).map((p) => p.replace(/\\/g, "/")))];
     const mockupsDir = path.join(repoRoot, ".cto-memory/reports/mockups");
-    const validMockups = fs.existsSync(mockupsDir)
-      ? fs.readdirSync(mockupsDir)
-        .filter((f) => /\.html?$/i.test(f))
-        .map((f) => `.cto-memory/reports/mockups/${f}`)
-        .filter((rel) => {
-          const full = path.join(repoRoot, rel);
-          if (!fs.existsSync(full) || fs.statSync(full).size < 100) return false;
-          const html = readText(rel);
-          return /<(?:!doctype\s+html|html|body|main|section)\b/i.test(html);
-        })
+    const diskMockups = fs.existsSync(mockupsDir)
+      ? fs.readdirSync(mockupsDir).filter((f) => /\.html?$/i.test(f)).map((f) => `.cto-memory/reports/mockups/${f}`)
       : [];
+    const validateMockup = (rel) => {
+      const full = path.join(repoRoot, rel);
+      if (!fs.existsSync(full) || fs.statSync(full).size < 150) return `${rel}(missing/too-small)`;
+      const html = readText(rel);
+      const hasMarkup = /<(?:!doctype\s+html|html|body|main|section)\b/i.test(html);
+      const hasStyle = /<style\b/i.test(html);
+      const hasInteractive = /<script\b|\bon(?:click|change|input)\s*=|data-state\s*=|<details\b|:checked\b/i.test(html);
+      const hasBrokenRootAsset = /<(?:link|script)\b[^>]*(?:href|src)\s*=\s*["']\/(?!\/)/i.test(html);
+      if (!hasMarkup || !hasStyle || !hasInteractive) return `${rel}(markup=${hasMarkup},style=${hasStyle},interactive=${hasInteractive})`;
+      if (hasBrokenRootAsset) return `${rel}(root-relative /asset breaks file://)`;
+      return null;
+    };
+    const mockupTargets = specMockupRefs.length > 0 ? specMockupRefs : diskMockups;
+    const mockupErrors = mockupTargets.map(validateMockup).filter(Boolean);
+    const missingRefs = specMockupRefs.filter((r) => !diskMockups.includes(r));
     check(
-      "Interactive HTML mockup(s) in .cto-memory/reports/mockups/*.html",
-      validMockups.length > 0,
-      validMockups.length ? `${validMockups.length} mockup(s): ${validMockups.join(", ")}` : "Missing interactive HTML mockup in .cto-memory/reports/mockups/",
+      "Interactive self-contained HTML mockup(s) in .cto-memory/reports/mockups/*.html",
+      mockupTargets.length > 0 && missingRefs.length === 0 && mockupErrors.length === 0,
+      mockupTargets.length === 0
+        ? "Missing interactive HTML mockup in .cto-memory/reports/mockups/"
+        : mockupErrors.length
+          ? `Invalid mockup(s): ${mockupErrors.join("; ")}`
+          : `${mockupTargets.length} verified mockup(s): ${mockupTargets.join(", ")}`,
     );
   }
 
@@ -698,7 +855,12 @@ if (gateId === "G-2") {
     /sanitiz|guardrail|pii|injection/i.test(contracts) &&
     /fail-?mode|timeout|fallback|retry|budget/i.test(contracts)
   );
-  const uiContractOk = !uiScreensRequired || /(?:design\s+system|ui\s*(?:&|\/|and)?\s*(?:design|contract|styling)|css\s+tokens|stylesheet|inline\s+style)/i.test(contracts);
+  const uiContractSec = extractMarkdownSection(contracts, /ui\s*(?:&|\/|and)?\s*(?:design[- ]?system|contract|styling)/i);
+  const uiContractOk = !uiScreensRequired || (
+    uiContractSec.length >= 30 &&
+    /(?:tokens?|stylesheet|css|class(?:es)?|primitives?|design[- ]?system)/i.test(uiContractSec) &&
+    !/(?:inline\s+styles?\s+(?:are\s+)?(?:allowed|permitted|ok))/i.test(uiContractSec)
+  );
   const contractLabel = [hasAiPipeline ? "AI" : null, uiScreensRequired ? "UI" : null, "System"].filter(Boolean).join("+");
   check(
     `Frozen contracts in .cto-memory/shared/contracts.md (${contractLabel})`,
@@ -730,6 +892,25 @@ if (gateId === "G-3") {
     }
   }
   check("Parallel batch ownedFiles disjoint", overlaps.length === 0, overlaps.length ? `Overlap: ${overlaps.join("; ")}` : "Disjoint");
+  if (track === "B" && specNoOutOfScope) {
+    const specUcsG3 = [...new Set((specNoOutOfScope.match(/\bUC-\d+\b/gi) || []).map((id) => id.toUpperCase()))];
+    if (specUcsG3.length > 0) {
+      const assignedUcs = new Set();
+      for (const t of gateTickets) {
+        if (Array.isArray(t.ucIds)) {
+          for (const id of t.ucIds) assignedUcs.add(String(id).toUpperCase());
+        }
+        const blob = `${t.title || ""} ${t.description || ""} ${(t.scope || []).join(" ")} ${(t.acceptanceCriteria || []).join(" ")}`;
+        for (const m of (blob.match(/\bUC-\d+\b/gi) || [])) assignedUcs.add(m.toUpperCase());
+      }
+      const unmapped = specUcsG3.filter((u) => !assignedUcs.has(u));
+      check(
+        "All SPEC UC-* journeys traced to G-3 tickets",
+        unmapped.length === 0,
+        unmapped.length ? `Unmapped UC(s): ${unmapped.join(", ")}` : `${specUcsG3.length} UC(s) traced`,
+      );
+    }
+  }
   runAntiCheatAndHygieneChecks();
 }
 
@@ -740,8 +921,13 @@ if (gateId === "G-4") {
   check("Zero open self-healing tickets (including BACKLOG)", openSelfHealing.length === 0, openSelfHealing.length ? `Open: ${openSelfHealing.join(", ")}` : "All resolved");
 
   if (track === "B") {
-    if (hasWebUi) {
-      const e2eTickets = gateTickets.filter((t) => t.type === "e2e");
+    const e2eTickets = gateTickets.filter((t) => t.type === "e2e");
+    const e2eReportPath = ".cto-memory/reports/e2e-report.md";
+    const e2eReportText = readText(e2eReportPath);
+    const specUcs = [...new Set((specNoOutOfScope.match(/\bUC-\d+\b/gi) || []).map((id) => id.toUpperCase()))];
+    const uncoveredUcs = specUcs.filter((uc) => !evaluateUcInE2eReport(e2eReportText, uc));
+
+    if (uiScreensRequired) {
       const validShots = [];
       for (const t of e2eTickets) {
         for (const a of (t.artifacts || [])) {
@@ -751,42 +937,42 @@ if (gateId === "G-4") {
           if (
             /\.(png|jpg|jpeg|webp)$/i.test(norm) &&
             norm.includes(".cto-memory/reports/screenshots/") &&
-            fs.existsSync(full) &&
-            fs.statSync(full).size > 0
+            isValidImageFile(full)
           ) {
             validShots.push(p);
           }
         }
       }
       check("Live E2E ticket with verified screenshot in .cto-memory/reports/screenshots/", e2eTickets.length > 0 && validShots.length > 0,
-        validShots.length ? `${validShots.length} verified screenshot(s)` : "Missing e2e ticket or non-empty screenshot in .cto-memory/reports/screenshots/");
+        validShots.length ? `${validShots.length} verified screenshot(s)` : "Missing e2e ticket or valid PNG/JPEG/WEBP screenshot (>= 64B + magic header) in .cto-memory/reports/screenshots/");
 
-      const e2eReportPath = ".cto-memory/reports/e2e-report.md";
-      const e2eReportText = readText(e2eReportPath);
-      const specTextForE2e = readText("docs/SPEC.md");
-      const specUcs = [...new Set((specTextForE2e.match(/\bUC-\d+\b/gi) || []).map((id) => id.toUpperCase()))];
-      const uncoveredUcs = specUcs.filter((uc) => {
-        const re = new RegExp(`\\b${uc}\\b`, "i");
-        if (!re.test(e2eReportText)) return true;
-        const ucLines = e2eReportText.split("\n").filter((l) => re.test(l));
-        const hasPassLine = ucLines.some((l) => /\b(?:PASS|PASSED|VERIFIED)\b|✅/i.test(l) && !/\b(?:FAIL|FAILED|SKIPPED|NOT\s+RUN)\b|❌/i.test(l));
-        return !hasPassLine;
-      });
-      const hasVisualAcceptance = /(?:visual\s+acceptance|visual\s+(?:check|verification)|mockup\s+parity|matches\s+(?:approved\s+)?(?:mockup|ui\s+spec))/i.test(e2eReportText);
+      const vis = evaluateVisualAcceptance(e2eReportText);
+      const ucOk = specUcs.length > 0 && uncoveredUcs.length === 0;
       check(
         "Live E2E report covers all SPEC UC-* flows & Visual Acceptance",
-        e2eReportText.length >= 40 && uncoveredUcs.length === 0 && hasVisualAcceptance,
+        e2eReportText.length >= 40 && ucOk && vis.ok,
+        !e2eReportText
+          ? `Missing ${e2eReportPath}`
+          : specUcs.length === 0
+            ? "docs/SPEC.md has 0 active UC-* journeys to verify"
+            : uncoveredUcs.length
+              ? `Uncovered/failing UC(s): ${uncoveredUcs.join(", ")}`
+              : !vis.ok
+                ? vis.detail
+                : `${specUcs.length} UC(s) verified + ${vis.detail}`,
+      );
+    } else {
+      const e2eTicket = e2eTickets.slice(-1)[0];
+      check("Live E2E acceptance ticket (non-UI / backend-only mode)", Boolean(e2eTicket), e2eTicket ? `${e2eTicket.id} DONE` : "Missing type=\"e2e\" ticket");
+      check(
+        "Live E2E report exists & covers active SPEC UC-* flows",
+        e2eReportText.length >= 40 && uncoveredUcs.length === 0,
         !e2eReportText
           ? `Missing ${e2eReportPath}`
           : uncoveredUcs.length
             ? `Uncovered/failing UC(s): ${uncoveredUcs.join(", ")}`
-            : !hasVisualAcceptance
-              ? `Missing Visual Acceptance verification in ${e2eReportPath}`
-              : `${specUcs.length} UC(s) verified + Visual Acceptance`,
+            : `${specUcs.length} UC(s) verified in ${e2eReportPath}`,
       );
-    } else {
-      const e2eTicket = gateTickets.filter((t) => t.type === "e2e").slice(-1)[0];
-      check("Live E2E acceptance ticket (non-UI mode)", Boolean(e2eTicket), e2eTicket ? `${e2eTicket.id} DONE` : "Missing type=\"e2e\" ticket");
     }
 
     const secTicket = gateTickets.filter((t) => t.type === "security").slice(-1)[0];

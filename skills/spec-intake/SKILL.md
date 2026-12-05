@@ -16,18 +16,19 @@ Product brief / stakeholder request + `.cto-memory/reports/ledger.json` + `.cto-
 2. **Multi-Feature Decomposition (Mandatory for Complex Briefs):**
    - Break the brief into discrete features (`F-1`, `F-2`, `F-3`, ...) and classify each as **`backend/infra`** (e.g., API server, storage, worker) or **`user-facing UI`** (e.g., dashboard, settings screen, interactive flow).
    - Run intake **per feature** so user-facing screens and cross-screen journeys are never buried inside backend tickets.
-3. **Per-Feature Clarifying Questionnaire (Targeted, with `(Recommended)` defaults):**
+3. **Per-Feature Clarifying Questionnaire (Max 5–7 Targeted Questions Total, with `(Recommended)` Defaults):**
+   - Ask **only** unresolved ambiguities across features (never spam 15+ redundant questions); pre-fill clear items with `(Recommended)` defaults:
    - **Feature Scope & Roles:** who are the actors for each feature and what is strictly `Now` vs `Out of Scope`?
    - **User Journeys & Use Cases (`UC-1..UC-n`):** for every user-facing feature, what are the end-to-end actor flows (including cross-page interactions, e.g., *configure rule on Screen A -> return to Screen B -> trigger rule -> observe block & alert on Screen A*)? Clarify any unspecified flow.
    - **UI & Screen Specification *(for `user-facing UI` features)*:** what screens/routes, layout sections, controls, and UI states (`loading`, `empty`, `error`, `offline`, `degraded`, `destructive confirm`) are required? Clarify any unspecified UI element or interaction.
    - **Data, Persistence & Privacy:** what is stored, retention/TTL, is full deletion (`Reset / Delete All`) required (GDPR/COPPA)?
    - **AI / Guardrails / Fail-Mode *(if applicable)*:** sync vs async, timeout budget, and `fail-open` vs `fail-closed` on LLM/API failure?
    - **Security, Access & NFRs:** auth/role isolation, latency/performance budgets, accessibility & theme parity.
-4. **Interactive HTML Mockup & UI Design Contract *(Mandatory when `hasWebUi: true` unless `projectProfile.uiScreensChanged === false`)*:**
-   - Read the target repo's `UI & Design System` section in `.cto-memory/shared/project-context.md` (existing CSS tokens, stylesheets, reference screens, component primitives).
-   - Generate a self-contained **interactive HTML mockup** in `.cto-memory/reports/mockups/<screen>.html` (using the repo's real visual tokens/palette and interactive state toggles for `default / loading / empty / error / offline / confirm` so the user can click through the screen in a browser).
-   - Freeze the **UI & Design-System Contract** in `.cto-memory/shared/contracts.md` (which tokens/classes/stylesheets to reuse; banning ad-hoc inline styles/scripts where the repo has a stylesheet/token system).
-   - Present the mockup path(s) for **HITL approval** alongside `docs/SPEC.md` before `G-3` UI coding begins.
+4. **Interactive HTML Mockup & HITL Approval *(Mandatory when `hasWebUi: true` unless `projectProfile.uiScreensChanged === false`)*:**
+   - Read the target repo's `## UI & Design System` section in `.cto-memory/shared/project-context.md` (existing CSS tokens, stylesheets, reference screens, component primitives).
+   - Generate a **self-contained** interactive HTML mockup for each new or changed screen in `.cto-memory/reports/mockups/<screen>.html` (inlining CSS tokens/styles inside `<style>` — no broken root-relative `/...` asset paths — and including interactive `<script>` / state toggles for `default / loading / empty / error / offline / confirm` so the user can click through states directly via `file://`).
+   - Hand off the technical **UI & Design-System Contract** to the **Architect** (`agents/architect.md`, Ticket 2) to freeze in `.cto-memory/shared/contracts.md` (`## UI & Design-System Contract`: token/stylesheet reuse and banning ad-hoc inline styles).
+   - Present the mockup path(s) alongside `docs/SPEC.md` for **HITL approval** (record `gates[G-2].hitlApprovedAt` in `ledger.json` once approved) before `G-3` UI coding begins.
 5. **Propose 2–3 Approaches & Trade-offs (CTO Step):**
    - Present 2–3 architectural options (e.g., *Lean POC with ports* vs *Heavy external infra*), compare latency/deps/timebox risk, and recommend one.
 6. **Lock `docs/SPEC.md` (using `templates/SPEC.md`) & Update `.cto-memory/reports/ledger.json`:**

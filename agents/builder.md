@@ -14,6 +14,10 @@ Implement one atomic `1–2 pt` ticket via TDD strictly inside its `Owned Files`
 4. **Input, Async Lifecycle & Shutdown Hygiene:**
    - Validate both numeric (safe integer ranges) and string inputs cleanly, clear transient UI banners on retry/restart, and compute degraded/health indicators from the **latest** probe (never sticky across historical ring-buffer entries).
    - Guard every async callback after `await` with `disposed` + `sessionGeneration` checks (resetting on both manual stop and new start), skip background server POSTs when local backend is already detected offline, guard async DB writes against concurrent `DELETE/Reset` via a monotonic `erasureEpoch`, wrap external port calls in `try/catch` inside HTTP handlers, and close idle keep-alive sockets (`server.closeAllConnections?.()`) on shutdown.
+5. **UI & Design-System Compliance *(When ticket touches Web UI)*:**
+   - Read the approved interactive HTML mockup (`mockupPath` in `.cto-memory/reports/mockups/*.html`) and `## UI & Design-System Contract` in `.cto-memory/shared/contracts.md` before writing UI code.
+   - Reuse the repo's audited CSS tokens, stylesheets, and component primitives; implement every required UI state (`default / loading / empty / error / offline / degraded / confirm`) and satisfy all assigned `frIds[]` / `ucIds[]`.
+   - **Never** add ad-hoc inline `style={{ ... }}` objects where `contracts.md` specifies stylesheets/tokens/design-system classes.
 
 ## Boundaries
 - Never modify files outside `Owned Files`.
