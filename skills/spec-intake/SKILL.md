@@ -18,7 +18,7 @@ Product brief / stakeholder request + `.cto-memory/reports/ledger.json` + `.cto-
    - Break the brief into discrete features (`F-1`, `F-2`, `F-3`, ...) and classify each as **`backend/infra`** (e.g., API server, storage, worker) or **`user-facing UI`** (e.g., dashboard, settings screen, interactive flow).
    - Run intake **per feature** so user-facing screens and cross-screen journeys are never buried inside backend tickets.
 3. **Interactive Clarifying Questionnaire & `product-owner` Handoff (Max 5–7 Targeted Questions, with `(Recommended)` Defaults):**
-   - **Never** dump a giant unstructured wall of text or pre-fill unconfirmed answers from memory or prior runs.
+   - **Never** dump a giant unstructured wall of text, pre-fill unconfirmed answers from memory, or send **context-free questions**: every question (in `ask_question` or ticket comment) MUST briefly state *why* it is being asked and what repo constraints/trade-offs drive the options.
    - **Interactive Sessions:** use the host's structured multiple-choice question UI (`ask_question` tool — one clear topic/question group at a time with `(Recommended)` options) so the user can select answers directly.
    - **Async / Production Issue Trackers:** post the structured questions as a comment on the `type: "intake"` ticket and reassign the ticket to `product-owner` (`status: "IN_REVIEW"`).
    - Cover unresolved items across:
