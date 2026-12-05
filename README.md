@@ -24,7 +24,7 @@ Every stage is decomposed into atomic `1–2 pt` tickets in `.cto-memory/reports
 
 - **Entry & Orchestration:** `ONBOARDING.md` (Autonomous Timebox Mode & Strict Interactive Mode; Track A & Track B).
 - **Contracts (`contracts/`):** `governance-matrix.md`, `ledger-contract.md`, `agent-runtime.md`, `agent-self-healing.md`.
-- **Deterministic CLI (`scripts/`):** `check-gate.mjs`, `sync-ledger.mjs` (zero-dep Node 20+ ESM).
+- **Deterministic CLI (`scripts/`):** `check-gate.mjs`, `sync-ledger.mjs`, `check-summary.mjs` (zero-dep Node 20+ ESM; self-tested via `node --test selftest/run.mjs`).
 - **9 Agent Profiles (`agents/`):** `orchestrator`, `product-manager`, `project-manager`, `architect`, `builder`, `verifier`, `security-tester`, `reviewer`, `bar-raiser`.
 - **9 Skills (`skills/`):** `repo-audit`, `doc-audit`, `spec-intake`, `ai-pipeline-architect`, `ticket-flow`, `independent-review`, `final-verify`, `bar-raiser-review`, `cto-summary`.
 - **Standards & Principle-Driven ATL (`references/`, `recipes/atl/`):** CTO 6-pillar framework, SOLID/OOP/DRY, AppSec/privacy, stack guides, and `recipes/atl/atl-invariants.md` (synthesizes idiomatic ATL tests natively in the target repo's own language and test runner).

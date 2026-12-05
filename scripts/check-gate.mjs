@@ -750,21 +750,55 @@ if (gateId === "G-5") {
   runAntiCheatAndHygieneChecks();
   const openSelfHealing = tickets.filter((t) => t.type === "self-healing" && t.status !== "DONE").map((t) => `${t.id}(${t.status})`);
   check("Zero open self-healing tickets (including BACKLOG)", openSelfHealing.length === 0, openSelfHealing.length ? `Open: ${openSelfHealing.join(", ")}` : "All resolved");
-  const brTicket = gateTickets.filter((t) => t.type === "bar-raiser").slice(-1)[0];
+
+  // Multi-round Bar-Raiser audit trail: every bar-raiser ticket must have its own persisted non-empty report artifact
+  const brTickets = gateTickets.filter((t) => t.type === "bar-raiser");
+  const missingBrReports = [];
+  for (const bt of brTickets) {
+    const reports = (Array.isArray(bt.artifacts) ? bt.artifacts : [])
+      .map((a) => String(typeof a === "string" ? a : a?.path || ""))
+      .filter((p) => /\.md$/i.test(p));
+    if (reports.length === 0 || !reports.some((p) => artifactExistsNonEmpty(p) && readText(p).length >= 50)) {
+      missingBrReports.push(bt.id);
+    }
+  }
+  check("All Bar-Raiser rounds have immutable report artifacts on disk", brTickets.length > 0 && missingBrReports.length === 0,
+    brTickets.length === 0 ? "No type=\"bar-raiser\" tickets" : missingBrReports.length ? `Missing report for: ${missingBrReports.join(", ")}` : `${brTickets.length} round(s) archived`);
+
+  const brTicket = brTickets.slice(-1)[0];
   const verdict = String(brTicket?.verdict || "");
   const validCounts = typeof brTicket?.blockers === "number" && typeof brTicket?.majors === "number";
   const passed = Boolean(brTicket) && /^(?:APPROVE|APPROVED|PASS|PASSED|GO|Strong Hire|Hire)$/i.test(verdict) && validCounts && brTicket.blockers === 0 && brTicket.majors === 0;
   check(
-    "Zero-Context Bar-Raiser verdict APPROVE/PASS/GO (explicit 0 Blocker/Major)",
+    "Latest Zero-Context Bar-Raiser verdict APPROVE/PASS/GO (explicit 0 Blocker/Major)",
     passed,
     brTicket ? `${brTicket.id} verdict=${verdict || "unset"}, B:${brTicket.blockers}, M:${brTicket.majors}` : "Missing type=\"bar-raiser\" ticket",
   );
-  const reportText = readText(".cto-memory/reports/bar-raiser-report.md");
+
+  // Match latest Bar-Raiser ticket's own report artifact (fallback to bar-raiser-report.md)
+  const latestReportRel = (Array.isArray(brTicket?.artifacts) ? brTicket.artifacts : [])
+    .map((a) => String(typeof a === "string" ? a : a?.path || ""))
+    .find((p) => /\.md$/i.test(p)) || ".cto-memory/reports/bar-raiser-report.md";
+  const reportText = readText(latestReportRel);
   const escapedVerdict = verdict.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const verdictLineRe = verdict ? new RegExp(`(?:verdict|status|decision)[^\\n]{0,40}(?<!NO[-\\s]|NOT\\s)\\b${escapedVerdict}\\b`, "i") : null;
   const negativeVerdictRe = /(?:verdict|status|decision)[^\n]{0,30}\b(?:REJECT|BLOCK|NO[- ]GO|NO[- ]HIRE|CONDITIONAL)\b/i;
   const reportFresh = reportText.length >= 50 && (!brTicket || (Boolean(verdictLineRe && verdictLineRe.test(reportText)) && !negativeVerdictRe.test(reportText)));
-  check("Bar-Raiser report saved & matches latest verdict", reportFresh, reportFresh ? ".cto-memory/reports/bar-raiser-report.md" : "Missing, empty, or conflicting .cto-memory/reports/bar-raiser-report.md");
+  check("Latest Bar-Raiser report saved & matches latest verdict", reportFresh, reportFresh ? latestReportRel : `Missing, empty, or conflicting ${latestReportRel}`);
+
+  // Validate CTO Executive Summary when present (or required by G-5 summary ticket)
+  const hasSummaryTicket = gateTickets.some((t) => (Array.isArray(t.expectedArtifacts) ? t.expectedArtifacts : []).some((a) => String(typeof a === "string" ? a : a?.path || "").includes("cto-summary-data.js")));
+  if (hasSummaryTicket || exists(".cto-memory/reports/cto-summary-data.js")) {
+    const checkSummaryScript = path.join(path.dirname(new URL(import.meta.url).pathname), "check-summary.mjs");
+    try {
+      execFileSync(process.execPath, [checkSummaryScript, "--repo", repoRoot], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      check("CTO Executive Summary validated (grounded data + 3 Mermaid tabs + i18n parity)", true, ".cto-memory/reports/cto-summary.html");
+    } catch (err) {
+      const msg = String(err?.stdout || err?.stderr || err?.message || "failed").trim().split("\n").filter((l) => l.includes("[FAIL]")).join("; ");
+      check("CTO Executive Summary validated (grounded data + 3 Mermaid tabs + i18n parity)", false, msg || "Run node .cto-kit/scripts/check-summary.mjs");
+    }
+  }
+
   checkCleanGitAndDocs();
 }
 

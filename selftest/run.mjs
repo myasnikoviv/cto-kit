@@ -235,7 +235,7 @@ test("check-gate.mjs G-5 rejects NO-GO and REJECT even if ticket ID appears, and
     // Must FAIL because report says REJECT / NO-GO even though T-99 appears
     const noGoRes = run("node", [CHECK_GATE, "G-5", "--repo", repo], repo);
     assert.equal(noGoRes.code, 1, noGoRes.out);
-    assert.match(noGoRes.out, /\[FAIL\] Bar-Raiser report saved & matches latest verdict/);
+    assert.match(noGoRes.out, /\[FAIL\] Latest Bar-Raiser report saved & matches latest verdict/);
 
     // Update report to actual GO -> must PASS
     fs.writeFileSync(
@@ -244,6 +244,43 @@ test("check-gate.mjs G-5 rejects NO-GO and REJECT even if ticket ID appears, and
     );
     const goRes = run("node", [CHECK_GATE, "G-5", "--repo", repo], repo);
     assert.equal(goRes.code, 0, goRes.out);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("check-summary.mjs rejects lazy ...EN_DATA untranslated RU prose and missing Mermaid tabs", () => {
+  const repo = createTempGitRepo("feat/summary-test");
+  const CHECK_SUMMARY = path.join(KIT_DIR, "scripts/check-summary.mjs");
+  try {
+    fs.mkdirSync(path.join(repo, ".cto-memory/reports"), { recursive: true });
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/cto-summary.html"), "<!doctype html><html><body>" + "x".repeat(120) + "</body></html>");
+    writeLedger(repo, {
+      project: "demo",
+      gates: [],
+      tickets: [makeTicket({ id: "T-90", status: "BACKLOG", gateId: null })],
+    });
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/cto-summary-data.js"),
+      `const EN = {
+        title: "Executive Summary Report for Production",
+        sections: [
+          { type: "kpi-strip", items: [{ label: "Tests", value: "10", info: { summary: "All automated unit and integration tests passed cleanly." } }] },
+          { type: "radar-scorecard", axes: [{ label: "Arch", before: 50, after: 80 }] },
+          { type: "mermaid-tabs", tabs: [{ id: "after", label: "After", code: "flowchart LR\\n A-->B", commentary: [{ heading: "Now", bullets: ["One tab only"] }] }] },
+          { type: "roadmap-phases", phases: [{ title: "Next", items: [{ title: "Cloud DB" }] }] },
+          { type: "time-budget", breakdown: [{ phase: "G-1", minutes: 5 }, { phase: "G-3", minutes: 10 }] },
+          { type: "pipeline", steps: [{ id: "G-1", name: "Audit" }] },
+          { type: "decision-log", items: [{ title: "ADR-1", summary: "Hexagonal ports chosen for clean separation." }] }
+        ]
+      };
+      window.__CTO_SUMMARY__ = EN;
+      window.__CTO_SUMMARY_I18N__ = { en: EN, es: { ...EN, title: "Resumen Ejecutivo CTO" } };`,
+    );
+    const badRes = run("node", [CHECK_SUMMARY, "--repo", repo], repo);
+    assert.equal(badRes.code, 1, badRes.out);
+    assert.match(badRes.out, /\[FAIL\] mermaid-tabs has 3 architecture views/);
+    assert.match(badRes.out, /\[FAIL\] i18n parity \[es\]/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

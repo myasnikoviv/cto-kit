@@ -4,9 +4,8 @@ To prevent LLM instruction drift and skipped checks, `cto-kit` enforces a **5-st
 
 ## 1. Atomic Stage Breakdown (Track B Full vs. Track A Lightweight)
 
-- **Track B (Feature / System Delivery):** runs `G-1 → G-2 → G-3 → G-4 → G-5`.
+- **Track B (Feature / System Delivery):** runs `G-1 → G-2 → G-3 → G-4 → G-5` (including multi-round Bar-Raiser tickets + grounded Executive Summary validated by `check-summary.mjs`).
 - **Track A (Scoped Bugfix / Refactor):** runs `G-1 → G-3 → G-4` (`G-2` & `G-5` marked `SKIPPED`, verified via `--track A`).
-- **Post-`G-5` Optional Executive Export:** `skills/cto-summary/SKILL.md` writes `.cto-memory/reports/cto-summary.html` + `cto-summary-data.js` (never inside `docs/`).
 
 | Gate | Stage Goal | Model Tier | Atomic Tickets (`1–2 pts` each, `gateId` set) & Canonical Artifacts | Deterministic Gate Command |
 |---|---|---|---|---|
@@ -14,7 +13,7 @@ To prevent LLM instruction drift and skipped checks, `cto-kit` enforces a **5-st
 | **`G-2`** | Spec & Architecture Lock *(Track B; 1 consolidated checkpoint in Autonomous Mode)* | **`Pro`** | 1. `Spec Freeze` (`1 pt` → `docs/SPEC.md`)<br>2. `Architecture Contracts Lock` (`1 pt` → `docs/ARCHITECTURE.md`, `.cto-memory/shared/contracts.md`) | `node .cto-kit/scripts/check-gate.mjs G-2` |
 | **`G-3`** | Sprint Implementation *(Orchestrator + PM in 1 session; batch Verifier at Sync Checkpoint)* | `Fast Coding` (parallel on disjoint files) | Atomic `1–2 pt` build & integration tickets (`handoffs[]` + `executionLog` + entry-point wiring tests) | `node .cto-kit/scripts/check-gate.mjs G-3` |
 | **`G-4`** | Live Acceptance & Clean Git | `Browser`/CLI + **`Pro`** | 1. `Live E2E Acceptance` (`1 pt`, `type: "e2e"` → `.cto-memory/reports/screenshots/*.png` or `.cto-memory/reports/e2e-report.md`)<br>2. `Security & Red-Team` (`1 pt`, `type: "security"`, `verdict: "PASS"`, `B:0, M:0` → `.cto-memory/reports/security-report.md`)<br>3. `Independent Review` (`1 pt`, `type: "review"`, `B:0, M:0` → `.cto-memory/reports/review-report.md`)<br>4. `Milestone Retrospective` (`1 pt`, `type: "retrospective"` → `.cto-memory/reports/retrospective.md`) | `node .cto-kit/scripts/check-gate.mjs G-4` |
-| **`G-5`** | Zero-Context CTO Bar-Raiser *(Track B)* | **`Pro`** (zero context, read-only) | 1. `Zero-Context CTO Bar-Raiser` (`1 pt`, `type: "bar-raiser"`, `verdict: "APPROVE" \| "PASS" \| "GO"`, `B:0, M:0` → `.cto-memory/reports/bar-raiser-report.md`) | `node .cto-kit/scripts/check-gate.mjs G-5` |
+| **`G-5`** | Zero-Context CTO Bar-Raiser & Executive Summary *(Track B)* | **`Pro`** (zero context, read-only) | 1. `Zero-Context CTO Bar-Raiser (Round N)` (`1 pt` per round, `type: "bar-raiser"`, immutable `.cto-memory/reports/bar-raiser-round-<N>.md`; latest `verdict: "APPROVE" \| "PASS" \| "GO"`, `B:0, M:0`)<br>2. `CTO Executive Summary Export` (`1 pt` → `.cto-memory/reports/cto-summary.html` + `cto-summary-data.js`, grounded in `ledger.json` + `docs/ARCHITECTURE.md`, verified by `check-summary.mjs`) | `node .cto-kit/scripts/check-gate.mjs G-5` |
 
 ## 2. Architecture Contracts Checklist (Frozen at `G-2` in `.cto-memory/shared/contracts.md`)
 

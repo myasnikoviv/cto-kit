@@ -37,7 +37,11 @@ description: Compose a visual, interactive CTO Executive Dashboard using the det
 - `pipeline`: `{ type: "pipeline", title, subtitle, badge, steps: [{ id, name, summary, info }] }`
 - `decision-log`: `{ type: "decision-log", title, subtitle, items: [{ title, summary, info }] }`
 
-## Execution & PR Hygiene (Anti-"AI Theater" Rule)
-1. **Store Outside `docs/` (`.cto-memory/reports/`):** NEVER place `cto-summary.html`, `cto-summary-data*.js`, or `ledger*` inside the repository's `docs/` folder. Always write them to **`.cto-memory/reports/`** (already git-excluded via `.git/info/exclude`), keeping `docs/` strictly limited to concise, truthful `docs/SPEC.md` and `docs/ARCHITECTURE.md` (`≤ 80 lines` for new sections; preserve any pre-existing repo documentation).
-2. **Strict Truth Verification:** every route path, DB table name, LOC limit, test claim, timestamp, and architectural capability stated in `cto-summary-data.js` MUST be cross-checked against actual source files and `git log` (zero inflated self-scores or stale claims).
-3. Copy `templates/cto-summary.html` to `.cto-memory/reports/cto-summary.html`, write `.cto-memory/reports/cto-summary-data.js` (including optional `window.__CTO_SUMMARY_I18N__` languages in the same file), and validate JS syntax with `node --check`.
+## Execution, Real-Data Grounding & Gate `G-5` Validation (Anti-"AI Theater" Rule)
+1. **Zero Hallucinations — Ground Every Section in Real Artifacts:**
+   - `roadmap-phases`: every `Next` / `Later` roadmap item MUST correspond to an actual `BACKLOG` ticket in `.cto-memory/reports/ledger.json` and a documented scale-up path in `docs/ARCHITECTURE.md` (with explicit Ticket ID, rationale, and trigger).
+   - `time-budget`: derive actual durations and velocity (`min/pt`) directly from `executionLog.durationMin` in `ledger.json` and `git log`.
+   - `mermaid-tabs`: MUST include all **3 views** (`Before`, `After`, `Target (Production)`) with structured `commentary` grounded in `docs/ARCHITECTURE.md`.
+   - **100% i18n Parity (No Lazy `...EN_DATA` Spreads):** when generating `window.__CTO_SUMMARY_I18N__` (e.g., `en` + `ru`), translate EVERY nested `lenses`, `info` modal, `axes`, `commentary`, `roadmap-phases`, `time-budget`, `pipeline`, and `decision-log` string — verified deterministically by `node .cto-kit/scripts/check-summary.mjs`.
+2. **Store Outside `docs/` (`.cto-memory/reports/`):** NEVER place `cto-summary.html`, `cto-summary-data*.js`, or `ledger*` inside the repository's `docs/` folder. Always write them to **`.cto-memory/reports/`** (already git-excluded via `.git/info/exclude`).
+3. **Mandatory Gate `G-5` Verification:** copy `templates/cto-summary.html` to `.cto-memory/reports/cto-summary.html`, write `.cto-memory/reports/cto-summary-data.js`, and verify with `node .cto-kit/scripts/check-summary.mjs` (also enforced automatically inside `check-gate.mjs G-5`).
