@@ -26,6 +26,9 @@ Design clean, minimal-dependency, **first-pass-correct** architectures behind ve
 5. **Honest Domain vs. Adapter Boundaries:**
    - Pure domain (`domain/`, `core/`, `policies/`, `types.ts`) MUST stay free of HTTP, UI/DOM, DB drivers, and external vendor SDKs.
    - Concrete HTTP/DB/external API clients belong in **adapter** layers — never misclassify external HTTP or vendor SDK clients as pure domain in ATL tests.
+6. **UI & Design-System Contract *(When `hasWebUi: true`)*:**
+   - Reuse the target repo's audited CSS tokens, stylesheets, and component primitives from `.cto-memory/shared/project-context.md`.
+   - Freeze explicit styling rules in `.cto-memory/shared/contracts.md`: new screens/routes must use a dedicated stylesheet or existing design-system classes/tokens — **never** embed ad-hoc inline `style={{ ... }}` objects where the repo uses stylesheets/tokens.
 
 ## Boundaries
 - Respect target repository dependency rules; reuse existing production infrastructure and never introduce unauthorized runtime frameworks.

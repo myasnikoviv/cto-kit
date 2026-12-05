@@ -35,8 +35,8 @@ Every ticket must specify:
 - **Owned Files:** strictly disjoint set of files/directories.
 - **Scope & Out of Scope:** explicit inclusion/exclusion boundaries.
 - **Expected Artifacts:** exact files/docs/tests that must exist before `DONE`.
-- **Contract:** reference to `docs/ARCHITECTURE.md` or `.cto-memory/reports/ledger.json` findings.
-- **Acceptance Criteria + Verification Commands:** exact commands (`npm test`, `npm run build`, `pytest`, `mypy`, etc.).
+- **Contract & Traceability:** reference `docs/ARCHITECTURE.md`, `.cto-memory/shared/contracts.md`, and exact `FR-*` / `UC-*` IDs from `docs/SPEC.md` (plus `.cto-memory/reports/mockups/<screen>.html` and the UI Design Contract for any Web UI ticket).
+- **Acceptance Criteria + Verification Commands:** exact commands (`npm test`, `npm run build`, `pytest`, `mypy`, etc.) and `UC-*` flow checks.
 
 ### 3. Parallel Execution, Role Handoffs & Agent Self-Healing
 Follow `contracts/agent-self-healing.md` strictly for every ticket:

@@ -30,11 +30,12 @@ Target repository root directory.
    - List every rule/invariant stated in documentation (layer boundaries, forbidden imports, dependency restrictions, performance invariants, test/linter requirements).
    - For each rule, verify: **is it automatically enforced in `test` / `build` / CI?** and **count exact occurrences** (blast radius) across all code roots.
    - Record the result in `Rule Enforcement Matrix` inside `.cto-memory/reports/ledger.json`.
-4. **Assess Production Readiness across 6 axes:**
+4. **Assess Production Readiness across 7 axes:**
    - **Module Boundaries & CI Enforcement** (gaps from Step 3 + missing linter/audit/type-check coverage on secondary roots like `worker/` or `scripts/`).
    - **Scalability & State** (where state lives, SPOF, multi-tenancy).
    - **Security & Privacy (PII / Compliance)** (auth/authz, secrets, validation, deletion, risks per `references/security/privacy-compliance.md` — EU GDPR, US CCPA, COPPA/GDPR-K for children's data).
    - **AI Pipeline Separation & Resilience** *(when any LLM / voice / AI SDK exists)*: check whether the AI pipeline is **cleanly separated or coupled/mixed** into session, transport, or business logic (orchestration port, model router, contract-driven `PromptBuilder`, multi-tier `Guardrails`, `TelemetrySink` + token/cost accounting), **AND** whether this proper AI architecture is accurately documented in architecture docs.
+   - **UI & Design-System Architecture** *(mandatory when `projectProfile.hasWebUi: true`)*: inspect the existing frontend framework, styling strategy (CSS tokens/variables, route stylesheets, CSS Modules, Tailwind, component primitives), reference screens/pages, theme & accessibility (`:focus-visible`, light/dark) conventions, and any pre-existing inline-style debt. Record a dedicated **`## UI & Design System`** section in `.cto-memory/shared/project-context.md` so `G-2` and `G-3` reuse existing tokens/stylesheets instead of introducing ad-hoc inline styles.
    - **CI/CD, Supply-Chain & Hygiene:** verify against `recipes/atl/ci-hygiene-checklist.md` (all roots type-checked, linter, `npm audit`/`pip-audit`, least-privilege CI).
    - **Documentation & Context Coverage:** run `skills/doc-audit/SKILL.md` to score the 5 context dimensions and detect docs-vs-code drift (including missing/wrong AI pipeline architecture docs).
 5. **Synthesize native ATL tests across ALL production code roots (`Track B` mandatory; `Track A` optional — per `recipes/atl/atl-invariants.md`):**

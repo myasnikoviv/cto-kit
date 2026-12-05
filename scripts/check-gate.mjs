@@ -513,6 +513,15 @@ if (gateId === "G-1") {
     }
   }
   check("Shared project-context.md exists", artifactExistsNonEmpty(".cto-memory/shared/project-context.md"), ".cto-memory/shared/project-context.md");
+  if (hasWebUi) {
+    const ctxText = readText(".cto-memory/shared/project-context.md");
+    const hasUiAudit = /(?:design\s+system|ui\s*(?:&|and)?\s*design|css\s+tokens|stylesheet|styling\s+strategy|tokens\.css)/i.test(ctxText);
+    check(
+      "UI & Design-System audit recorded in project-context.md",
+      hasUiAudit,
+      hasUiAudit ? "Documented" : "Missing UI & Design System section in .cto-memory/shared/project-context.md",
+    );
+  }
 }
 
 function runAntiCheatAndHygieneChecks() {
@@ -645,9 +654,43 @@ if (gateId === "G-2") {
   const specIsTemplate = /<Feature \/ Task Name>|<e\.g\.,|<configurable from/i.test(specText);
   const archIsTemplate = /<Feature \/ System Increment>|<detected language/i.test(archText);
   const hasFr = /\bFR-1\b|requirements/i.test(specText);
+  const hasNfr = /\bNFR\b|Non-Functional/i.test(specText);
   const hasAc = /\b(?:Given|When|Then|AC-1)\b/i.test(specText);
-  check("docs/SPEC.md filled (>= 10 lines) with FR & AC", specLines >= 10 && hasFr && hasAc && !specIsTemplate, `${specLines} lines, FR=${hasFr}, AC=${hasAc}, templatePlaceholder=${specIsTemplate}`);
+  check(
+    "docs/SPEC.md filled (>= 10 lines) with FR, NFR & AC",
+    specLines >= 10 && hasFr && hasNfr && hasAc && !specIsTemplate,
+    `${specLines} lines, FR=${hasFr}, NFR=${hasNfr}, AC=${hasAc}, templatePlaceholder=${specIsTemplate}`,
+  );
   check(`${archCandidate} filled (>= 10 lines)`, archLines >= 10 && !archIsTemplate, `${archLines} lines, templatePlaceholder=${archIsTemplate}`);
+
+  const uiScreensRequired = hasWebUi && profile.uiScreensChanged !== false;
+  if (uiScreensRequired) {
+    const hasUc = /\bUC-1\b/i.test(specText);
+    const hasUiSpec = /(?:UI\s*(?:&|\/|and)?\s*Screen|Screen\s+Specification|Required\s+UI\s+States|Interactive\s+HTML\s+Mockup)/i.test(specText);
+    check(
+      "docs/SPEC.md includes User Journeys (UC-*) & UI Screen Specification",
+      hasUc && hasUiSpec,
+      `UC-1=${hasUc}, uiSpec=${hasUiSpec}`,
+    );
+
+    const mockupsDir = path.join(repoRoot, ".cto-memory/reports/mockups");
+    const validMockups = fs.existsSync(mockupsDir)
+      ? fs.readdirSync(mockupsDir)
+        .filter((f) => /\.html?$/i.test(f))
+        .map((f) => `.cto-memory/reports/mockups/${f}`)
+        .filter((rel) => {
+          const full = path.join(repoRoot, rel);
+          if (!fs.existsSync(full) || fs.statSync(full).size < 100) return false;
+          const html = readText(rel);
+          return /<(?:!doctype\s+html|html|body|main|section)\b/i.test(html);
+        })
+      : [];
+    check(
+      "Interactive HTML mockup(s) in .cto-memory/reports/mockups/*.html",
+      validMockups.length > 0,
+      validMockups.length ? `${validMockups.length} mockup(s): ${validMockups.join(", ")}` : "Missing interactive HTML mockup in .cto-memory/reports/mockups/",
+    );
+  }
 
   const contracts = readText(".cto-memory/shared/contracts.md");
   const hasHeadings = (contracts.match(/^##\s+/gm) || []).length >= 3;
@@ -655,10 +698,12 @@ if (gateId === "G-2") {
     /sanitiz|guardrail|pii|injection/i.test(contracts) &&
     /fail-?mode|timeout|fallback|retry|budget/i.test(contracts)
   );
+  const uiContractOk = !uiScreensRequired || /(?:design\s+system|ui\s*(?:&|\/|and)?\s*(?:design|contract|styling)|css\s+tokens|stylesheet|inline\s+style)/i.test(contracts);
+  const contractLabel = [hasAiPipeline ? "AI" : null, uiScreensRequired ? "UI" : null, "System"].filter(Boolean).join("+");
   check(
-    `Frozen contracts in .cto-memory/shared/contracts.md (${hasAiPipeline ? "AI+System" : "System"})`,
-    contracts.length >= 120 && hasHeadings && aiMatrixOk,
-    !contracts ? "Missing .cto-memory/shared/contracts.md" : `len=${contracts.length}, headings=${hasHeadings}, aiSafety=${aiMatrixOk}`,
+    `Frozen contracts in .cto-memory/shared/contracts.md (${contractLabel})`,
+    contracts.length >= 120 && hasHeadings && aiMatrixOk && uiContractOk,
+    !contracts ? "Missing .cto-memory/shared/contracts.md" : `len=${contracts.length}, headings=${hasHeadings}, aiSafety=${aiMatrixOk}, uiContract=${uiContractOk}`,
   );
 }
 
@@ -715,6 +760,30 @@ if (gateId === "G-4") {
       }
       check("Live E2E ticket with verified screenshot in .cto-memory/reports/screenshots/", e2eTickets.length > 0 && validShots.length > 0,
         validShots.length ? `${validShots.length} verified screenshot(s)` : "Missing e2e ticket or non-empty screenshot in .cto-memory/reports/screenshots/");
+
+      const e2eReportPath = ".cto-memory/reports/e2e-report.md";
+      const e2eReportText = readText(e2eReportPath);
+      const specTextForE2e = readText("docs/SPEC.md");
+      const specUcs = [...new Set((specTextForE2e.match(/\bUC-\d+\b/gi) || []).map((id) => id.toUpperCase()))];
+      const uncoveredUcs = specUcs.filter((uc) => {
+        const re = new RegExp(`\\b${uc}\\b`, "i");
+        if (!re.test(e2eReportText)) return true;
+        const ucLines = e2eReportText.split("\n").filter((l) => re.test(l));
+        const hasPassLine = ucLines.some((l) => /\b(?:PASS|PASSED|VERIFIED)\b|✅/i.test(l) && !/\b(?:FAIL|FAILED|SKIPPED|NOT\s+RUN)\b|❌/i.test(l));
+        return !hasPassLine;
+      });
+      const hasVisualAcceptance = /(?:visual\s+acceptance|visual\s+(?:check|verification)|mockup\s+parity|matches\s+(?:approved\s+)?(?:mockup|ui\s+spec))/i.test(e2eReportText);
+      check(
+        "Live E2E report covers all SPEC UC-* flows & Visual Acceptance",
+        e2eReportText.length >= 40 && uncoveredUcs.length === 0 && hasVisualAcceptance,
+        !e2eReportText
+          ? `Missing ${e2eReportPath}`
+          : uncoveredUcs.length
+            ? `Uncovered/failing UC(s): ${uncoveredUcs.join(", ")}`
+            : !hasVisualAcceptance
+              ? `Missing Visual Acceptance verification in ${e2eReportPath}`
+              : `${specUcs.length} UC(s) verified + Visual Acceptance`,
+      );
     } else {
       const e2eTicket = gateTickets.filter((t) => t.type === "e2e").slice(-1)[0];
       check("Live E2E acceptance ticket (non-UI mode)", Boolean(e2eTicket), e2eTicket ? `${e2eTicket.id} DONE` : "Missing type=\"e2e\" ticket");

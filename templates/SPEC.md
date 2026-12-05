@@ -5,20 +5,46 @@
 - **Primary Users:** `<user roles>`
 - **Timebox / Mode:** `<configurable from projectProfile.timebox — e.g., Single-Session Spike / Sprint MVP / Production Release>`
 
-## 2. Functional Requirements
-- **FR-1:** `<concrete observable behavior>`
-- **FR-2:** `<...>`
+## 2. Feature Decomposition
+| Feature ID | Name | Surface (`backend/infra` \| `user-facing UI`) | Scope (`Now` \| `Next`) |
+|---|---|---|---|
+| **F-1** | `<core backend / API / domain feature>` | `backend/infra` | `Now` |
+| **F-2** | `<user-facing screen / interaction feature>` | `user-facing UI` | `Now` |
 
-## 3. Non-Functional Requirements
+## 3. Functional Requirements
+- **FR-1 (`F-1`):** `<concrete observable behavior>`
+- **FR-2 (`F-2`):** `<concrete observable behavior>`
+
+## 4. Non-Functional Requirements (NFR)
 - **Architecture & Deps:** `<module boundaries, runtime dependency constraints>`
 - **Performance / Latency:** `<latency budgets, rendering invariants>`
 - **Security & Privacy (PII):** `<validation, injection defense, data deletion/retention>`
 - **Reliability & Fail-Mode:** `<fail-open / fail-closed, retry, timeout, idempotency>`
+- **Accessibility & Themes *(Web UI)*:** `<keyboard focus, ARIA labels, light/dark token parity>`
 - **Observability:** `<metrics, structured logs, token/cost tracking>`
 
-## 4. Acceptance Criteria (Given / When / Then)
-- [ ] **AC-1:** **Given** `<precondition>`, **When** `<action>`, **Then** `<observable outcome>` → `<test/command>`
-- [ ] **AC-2:** **Given** `<...>`, **When** `<...>`, **Then** `<...>` → `<test/command>`
+## 5. User Journeys & Use Cases
+- **UC-1 (`F-2` · Happy Path):**
+  - **Actor:** `<user role>`
+  - **Preconditions:** `<starting state>`
+  - **Flow:** `<step 1 -> step 2 -> step 3>`
+  - **Expected Outcome:** `<observable cross-screen / persisted result>`
+- **UC-2 (`F-2` · Edge / Safety / Error Flow):**
+  - **Actor:** `<user role>`
+  - **Preconditions:** `<starting state>`
+  - **Flow:** `<step 1 -> step 2>`
+  - **Expected Outcome:** `<observable recovery / block / alert>`
 
-## 5. Out of Scope (Explicitly Deferred to Next / Later)
+## 6. UI & Screen Specification *(Required when `hasWebUi: true`)*
+- **Screen / Route:** `<route or query param, e.g., ?parent>`
+- **Interactive HTML Mockup (HITL Approved):** `.cto-memory/reports/mockups/<screen>.html`
+- **Key Controls & Layout Sections:** `<header, form inputs, primary/secondary actions, lists, destructive confirm>`
+- **Required UI States:** `default` · `loading` · `empty` · `error` · `offline` · `degraded` · `confirm-delete`
+- **Design-System Reuse Contract:** `<existing CSS tokens/stylesheets/components to reuse; dedicated stylesheet instead of ad-hoc inline styles>`
+
+## 7. Acceptance Criteria (Given / When / Then)
+- [ ] **AC-1 (`FR-1`, `UC-1`):** **Given** `<precondition>`, **When** `<action>`, **Then** `<observable outcome>` → `<test/command>`
+- [ ] **AC-2 (`FR-2`, `UC-2`):** **Given** `<...>`, **When** `<...>`, **Then** `<...>` → `<test/command>`
+
+## 8. Out of Scope (Explicitly Deferred to Next / Later)
 - `<what is intentionally deferred and why>`

@@ -13,9 +13,12 @@ Independently verify that a Builder's work actually runs and passes **both in au
 
 ### 2. Milestone Live E2E & Acceptance (`G-4`)
 1. **Out-of-the-Box Boot Check:** start the application using the exact command documented in `README.md` — verify zero manual workarounds, zero port collisions with existing project dev tools, and graceful degradation in documented preview/deploy modes.
-2. **Live End-to-End Walkthrough:**
-   - **If Web UI (`hasWebUi: true`):** launch a real browser (`browser` subagent or Playwright MCP), open every new or modified route, exercise all core user flows end-to-end, confirm **zero browser console errors** and **zero unexpected 4xx/5xx network errors**, and attach **verified screenshot paths** to the `e2e` ticket's `artifacts[]`.
-   - **If Non-UI (API / CLI / Library):** run real end-to-end HTTP or CLI smoke probes against the booted service/binary exercising all core flows and attach the verification output/script to `artifacts[]`.
+2. **Live End-to-End Walkthrough & Visual Acceptance:**
+   - **If Web UI (`hasWebUi: true`):** launch a real browser (`browser` subagent or Playwright MCP), open every new or modified route, **execute every `UC-*` User Journey from `docs/SPEC.md` end-to-end** (including cross-page flows, e.g., configuring a rule on Screen A, exercising it on Screen B, and verifying the persisted outcome/alert back on Screen A), confirm **zero browser console errors** and **zero unexpected 4xx/5xx network errors**, save **verified screenshots** in `.cto-memory/reports/screenshots/*.png`, and write `.cto-memory/reports/e2e-report.md` containing:
+     1. A **`UC-*` Flow Coverage Matrix** mapping every `UC-1..UC-n` from `docs/SPEC.md` to observed steps and `PASS` status.
+     2. A **Visual Acceptance Check** comparing the rendered screenshots against the approved `.cto-memory/reports/mockups/*.html` / UI spec (confirming layout, required controls, UI states, theme/token consistency, and zero visual regressions).
+     Attach both `.cto-memory/reports/e2e-report.md` and the screenshot paths to the `e2e` ticket's `artifacts[]`.
+   - **If Non-UI (API / CLI / Library):** run real end-to-end HTTP or CLI smoke probes against the booted service/binary exercising all core flows (`UC-*` / `AC-*`) and attach `.cto-memory/reports/e2e-report.md` to `artifacts[]`.
 3. **Live-Token / Mock-Provider Rule:** if live API credentials exist in the environment, test against them; if no live token/key is available, start a **deterministic local mock provider** matching the real HTTP contract so the full flow is exercised end-to-end. Never skip E2E due to a missing API key.
 
 ## Boundaries

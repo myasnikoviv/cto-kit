@@ -12,8 +12,8 @@ Run a deterministic, zero-excuse acceptance gate (`G-4`) before invoking the Zer
 1. **Out-of-the-Box DX & Deployment Reality:**
    - Verify the startup command documented in `README.md` boots cleanly with zero manual workarounds and zero port collisions.
    - Verify documented deployment/preview modes degrade gracefully (never silent unsafe fallback or unhandled network crash).
-2. **Live E2E Acceptance (`verifier`, `type: "e2e"`):**
-   - For Web UI repos (`hasWebUi: true`): real browser walkthrough with zero console/network errors and non-empty screenshots saved to `.cto-memory/reports/screenshots/*.png`.
+2. **Live E2E & Visual Acceptance (`verifier`, `type: "e2e"`):**
+   - For Web UI repos (`hasWebUi: true`): real browser walkthrough executing **every `UC-*` user journey from `docs/SPEC.md` end-to-end** (including cross-page flows) with zero console/network errors, non-empty screenshots saved to `.cto-memory/reports/screenshots/*.png`, and `.cto-memory/reports/e2e-report.md` documenting the `UC-*` coverage matrix and **Visual Acceptance** against the approved `.cto-memory/reports/mockups/*.html` / UI spec.
    - For Non-UI repos: real HTTP/CLI end-to-end smoke report saved to `.cto-memory/reports/e2e-report.md`.
 3. **Security & Red-Team Acceptance (`security-tester`, `type: "security"`, `Model: "pro"`):**
    - Orchestrator saves report to `.cto-memory/reports/security-report.md` and confirms `verdict: "PASS"`, `blockers: 0`, `majors: 0`.

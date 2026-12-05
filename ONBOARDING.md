@@ -27,10 +27,10 @@ All stages follow `contracts/governance-matrix.md` (atomic `1–2 pt` tickets pe
 
 | Gate / Stage | Skill | Atomic Tickets (`1–2 pts`) | Deterministic Gate Command |
 |---|---|---|---|
-| **`G-1` · Audit & Baseline** | `repo-audit` + `doc-audit` | Code/CI/ATL (`1 pt`), Docs/DX/Ports/Deploy (`1 pt`), Security/AI (`1 pt`) | `node .cto-kit/scripts/check-gate.mjs G-1` |
-| **`G-2` · Spec & Arch Matrix (`Pro`)** | `spec-intake` + `ai-pipeline-architect` | Spec Freeze (`1 pt`), Architecture Matrix Lock (`1 pt` in `contracts.md`) | `node .cto-kit/scripts/check-gate.mjs G-2` |
-| **`G-3` · Sprint Build** | `ticket-flow` | Parallel `1–2 pt` builders (`handoffs[]` + `executionLog` + wiring tests) | `node .cto-kit/scripts/check-gate.mjs G-3` |
-| **`G-4` · Live Acceptance** | `final-verify` + `independent-review` | Live E2E (`1 pt`, screenshots in `.cto-memory/reports/screenshots/` if Web UI), Security Red-Team (`1 pt`, `Pro`), Cross-Model Review (`1 pt`, `Pro`), Milestone Retrospective (`1 pt`) | `node .cto-kit/scripts/check-gate.mjs G-4` |
+| **`G-1` · Audit & Baseline** | `repo-audit` + `doc-audit` | Code/CI/ATL (`1 pt`), Docs/DX/UI System/Deploy (`1 pt`), Security/AI (`1 pt`) | `node .cto-kit/scripts/check-gate.mjs G-1` |
+| **`G-2` · Spec, Mockups & Arch (`Pro`)** | `spec-intake` + `ai-pipeline-architect` | Multi-Feature Spec + `UC-*` + Interactive HTML Mockups (`1 pt` → `.cto-memory/reports/mockups/*.html`), Architecture & UI Contract Lock (`1 pt` in `contracts.md`) | `node .cto-kit/scripts/check-gate.mjs G-2` |
+| **`G-3` · Sprint Build** | `ticket-flow` | Parallel `1–2 pt` builders linked to `FR-*`/`UC-*` (`handoffs[]` + `executionLog` + wiring tests) | `node .cto-kit/scripts/check-gate.mjs G-3` |
+| **`G-4` · Live Acceptance** | `final-verify` + `independent-review` | Live E2E (`1 pt`, all `UC-*` flows + Visual Acceptance in `e2e-report.md` + screenshots if Web UI), Security Red-Team (`1 pt`, `Pro`), Cross-Model Review (`1 pt`, `Pro`), Milestone Retrospective (`1 pt`) | `node .cto-kit/scripts/check-gate.mjs G-4` |
 | **`G-5` · Zero-Context Bar-Raiser** | `bar-raiser-review` | Zero-Context CTO Bar-Raiser (`1 pt`, `Pro`, no `.cto-memory/`, max 3 rounds; Orchestrator saves `.cto-memory/reports/bar-raiser-report.md`) | `node .cto-kit/scripts/check-gate.mjs G-5` |
 | **Post-`G-5` · Executive Export *(Optional)*** | `cto-summary` | Generate `.cto-memory/reports/cto-summary.html` + `cto-summary-data.js` (never in `docs/`) | `node --check .cto-memory/reports/cto-summary-data.js` |
 

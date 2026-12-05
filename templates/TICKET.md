@@ -11,6 +11,7 @@
 - **Stream & Parallel Batch:** `<Stream A>` · `parallelGroup: <batch-1 | null>` (disjoint `ownedFiles` enforced by `check-gate.mjs G-3` & `sync-ledger.mjs`)
 - **Blast Radius:** `<occurrences / file count>`
 - **Owned Files:** `<disjoint list of files/dirs>`
+- **Spec Traceability:** `FR: [<FR-1>]` · `Use Cases: [<UC-1>]` · `Mockup: <.cto-memory/reports/mockups/<screen>.html | N/A>`
 - **Description:** `<what and why>`
 - **Scope:** `<explicitly included>`
 - **Out of Scope:** `<explicitly excluded>`
