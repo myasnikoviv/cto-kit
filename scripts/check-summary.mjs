@@ -80,6 +80,18 @@ if (summary) {
   const totalMin = breakdown.reduce((acc, r) => acc + (Number(r.minutes) || 0), 0);
   check("time-budget derived from real execution durations (> 0 min)", breakdown.length >= 2 && totalMin > 0, `${breakdown.length} phase(s), ${totalMin} min total`);
 
+  const lenses = Array.isArray(summary.lenses) ? summary.lenses : [];
+  check("CTO lenses cover >= 4 dimensions", lenses.length >= 4, `${lenses.length} lens(es)`);
+
+  const emptyInfoModals = [];
+  const checkInfoSections = (label, info) => {
+    if (!info || !Array.isArray(info.sections) || info.sections.length === 0) emptyInfoModals.push(label);
+  };
+  lenses.forEach((l, i) => checkInfoSections(`lenses[${i}]`, l?.info));
+  (byType("kpi-strip")?.items || []).forEach((k, i) => checkInfoSections(`kpi[${i}]`, k?.info));
+  (byType("radar-scorecard")?.axes || []).forEach((a, i) => checkInfoSections(`radar[${i}]`, a?.info));
+  check("Key info modals (lenses, KPIs, radar axes) have structured sections[]", emptyInfoModals.length === 0, emptyInfoModals.length ? `Empty info.sections: ${emptyInfoModals.slice(0, 6).join(", ")}` : "All populated");
+
   // i18n completeness check: catches lazy `...EN_DATA` spreads where nested summaries/commentary remain untranslated
   if (i18n && typeof i18n === "object" && Object.keys(i18n).length > 1 && i18n.en) {
     const collectLeafStrings = (obj, prefix = "", out = []) => {
