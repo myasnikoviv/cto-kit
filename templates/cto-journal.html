@@ -61,9 +61,9 @@
     .pc-card.pros h5 { color: var(--pass); }
     .pc-card.cons h5 { color: var(--gap); }
     .pc-card ul { margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 4px; }
-    .arch-split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr); gap: 12px; align-items: start; }
-    @media (max-width: 860px) { .arch-split { grid-template-columns: 1fr; } }
-    .tree-box { background: #090d14; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+    .arch-stack { display: flex; flex-direction: column; gap: 12px; }
+    .tree-box { background: #090d14; border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .tree-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
     .tree-dir-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     .tree-layer { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: var(--surface2); color: var(--muted); font-family: -apple-system, sans-serif; }
     .tree-files { display: flex; flex-direction: column; gap: 4px; padding-left: 10px; border-left: 1px solid var(--border); }
@@ -417,7 +417,7 @@
       const dirs = Array.isArray(tree) ? tree.filter((d) => d && typeof d === "object") : [];
       if (!dirs.length) return "";
       const tUi = tr();
-      return `<div class="tree-box"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;">${esc(tUi.treeTitle)}</div>${dirs.map((d) => {
+      return `<div class="tree-box"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;">${esc(tUi.treeTitle)}</div><div class="tree-grid">${dirs.map((d) => {
         const files = Array.isArray(d.files) ? d.files.filter((f) => f && typeof f === "object") : [];
         return `<div><div class="tree-dir-head"><span>📁 ${esc(d.dir)}</span>${d.layer ? `<span class="tree-layer">${esc(d.layer)}</span>` : ""}</div><div class="tree-files">${files.map((f, fi) => {
           const key = `${entryId}:${d.dir}:${fi}:${f.path}`;
@@ -429,7 +429,7 @@
           const name = String(f.path || "").split("/").pop() || f.path;
           return `<div class="tree-file"><button type="button" class="tree-file-btn" data-doc-ref="${esc(f.path)}" title="${esc(f.path)}"><span>${esc(name)}</span>${f.role ? `<span class="tree-role">· ${esc(f.role)}</span>` : ""}</button><button type="button" class="atl-dot ${dotClass}" data-atl-key="${esc(key)}" title="${issues.length ? `${issues.length} issue(s)` : "ATL OK"}">${esc(dotLabel)}</button></div>`;
         }).join("")}</div></div>`;
-      }).join("")}</div>`;
+      }).join("")}</div></div>`;
     }
 
     function render() {
@@ -482,12 +482,12 @@
               const decisions = Array.isArray(e.decisions) ? e.decisions.filter((d) => d !== null && d !== undefined) : [];
               return decisions.length ? `<div class="sub-block"><h4>${esc(tUi.decisionsTitle(decisions.length))}</h4><div class="decision-list">${decisions.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${esc(typeof d === "object" ? d.decision : d)}</strong>${typeof d === "object" && d.rationale ? ` — <span style="color:var(--muted)">${esc(d.rationale)}</span>` : ""}</span></div>`).join("")}</div></div>` : "";
             })()}
-            ${(e.mermaid || (Array.isArray(e.fileTree) && e.fileTree.length)) ? `<div class="sub-block"><h4>${esc(tUi.diagramTitle)}</h4><div class="${e.mermaid && Array.isArray(e.fileTree) && e.fileTree.length ? "arch-split" : ""}">${e.mermaid ? `<div class="mermaid-box"><pre class="mermaid">${esc(e.mermaid)}</pre></div>` : ""}${renderFileTree(e.fileTree, e.id)}</div>${e.diagramBreakdown?.howItWorks ? `<div class="mermaid-caption">${esc(e.diagramBreakdown.howItWorks)}</div>` : (e.mermaidCaption ? `<div class="mermaid-caption">${esc(e.mermaidCaption)}</div>` : "")}${(() => {
+            ${(e.mermaid || (Array.isArray(e.fileTree) && e.fileTree.length)) ? `<div class="sub-block"><h4>${esc(tUi.diagramTitle)}</h4><div class="arch-stack">${e.mermaid ? `<div class="mermaid-box"><pre class="mermaid">${esc(e.mermaid)}</pre></div>` : ""}${e.diagramBreakdown?.howItWorks ? `<div class="mermaid-caption">${esc(e.diagramBreakdown.howItWorks)}</div>` : (e.mermaidCaption ? `<div class="mermaid-caption">${esc(e.mermaidCaption)}</div>` : "")}${(() => {
               const pros = Array.isArray(e.diagramBreakdown?.pros) ? e.diagramBreakdown.pros.filter((x) => typeof x === "string" && x.trim()) : [];
               const cons = Array.isArray(e.diagramBreakdown?.cons) ? e.diagramBreakdown.cons.filter((x) => typeof x === "string" && x.trim()) : [];
               if (!pros.length && !cons.length) return "";
               return `<div class="pros-cons-grid">${pros.length ? `<div class="pc-card pros"><h5>${esc(tUi.prosTitle)}</h5><ul>${pros.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}${cons.length ? `<div class="pc-card cons"><h5>${esc(tUi.consTitle)}</h5><ul>${cons.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}</div>`;
-            })()}</div>` : ""}
+            })()}${renderFileTree(e.fileTree, e.id)}</div></div>` : ""}
             ${Array.isArray(e.artifacts) && e.artifacts.length ? `<div class="sub-block"><h4>${esc(tUi.artifactsTitle)}</h4>${renderChips(e.artifacts)}</div>` : ""}
             ${Array.isArray(e.ticketIds) && e.ticketIds.length ? `<div class="sub-block"><h4>${esc(tUi.ticketsTitle)}</h4><div class="chip-list">${e.ticketIds.map((tid) => { const tk = ticketMap.get(tid); return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`; }).join("")}</div></div>` : ""}
           </div>
