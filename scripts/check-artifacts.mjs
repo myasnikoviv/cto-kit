@@ -191,6 +191,21 @@ function validateJournalLocalization(entries, rel) {
         errors.push(`Localization parity error in ${rel}[${id}].ru.aiPipelineAudit: missing translated summary`);
       }
     }
+    if (Array.isArray(je.blocks) && je.blocks.length > 0) {
+      if (!Array.isArray(ru.blocks) || ru.blocks.length !== je.blocks.length) {
+        errors.push(`Localization parity error in ${rel}[${id}].ru.blocks: expected ${je.blocks.length} translated block(s)`);
+      } else {
+        for (let bi = 0; bi < je.blocks.length; bi += 1) {
+          const eb = je.blocks[bi];
+          const rb = ru.blocks[bi];
+          if (!rb || rb.type !== eb?.type) {
+            errors.push(`Localization parity error in ${rel}[${id}].ru.blocks[${bi}]: type mismatch (expected ${eb?.type})`);
+          } else if (eb.type !== "file-tree" && !hasCyrillic(JSON.stringify(rb))) {
+            errors.push(`Localization parity error in ${rel}[${id}].ru.blocks[${bi}] (${eb.type}): missing Cyrillic translation`);
+          }
+        }
+      }
+    }
   }
 }
 
@@ -207,6 +222,13 @@ if (fs.existsSync(reportsDir)) {
           for (const je of parsed.entries) {
             if (je && typeof je.mermaid === "string" && je.mermaid.trim()) {
               validateMermaid(je.mermaid, `${rel}[${je.id || "?"}].mermaid`);
+            }
+            if (je && Array.isArray(je.blocks)) {
+              je.blocks.forEach((b, bi) => {
+                if (b?.type === "mermaid" && typeof b.code === "string" && b.code.trim()) {
+                  validateMermaid(b.code, `${rel}[${je.id || "?"}].blocks[${bi}]`);
+                }
+              });
             }
           }
           validateJournalLocalization(parsed.entries, rel);

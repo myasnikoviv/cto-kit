@@ -936,8 +936,14 @@ if (!fs.existsSync(journalPath)) {
       const cb = typeof e.contextBrief === "string" ? e.contextBrief.trim() : "";
       return cb.length >= 30 && !/^(?:none|n\/a|tbd|pending|not applicable)\b/i.test(cb);
     });
-    const g1VisualOk = gateId !== "G-1" || track !== "B" || gateEntries.some(
-      (e) =>
+    const g1VisualOk = gateId !== "G-1" || track !== "B" || gateEntries.some((e) => {
+      if (Array.isArray(e.blocks) && e.blocks.length > 0) {
+        const types = new Set(e.blocks.map((b) => b?.type));
+        const hasMermaid = e.blocks.some((b) => b?.type === "mermaid" && typeof b.code === "string" && b.code.trim().length >= 15);
+        const hasTree = e.blocks.some((b) => b?.type === "file-tree" && Array.isArray(b.dirs || b.fileTree) && (b.dirs || b.fileTree).length > 0);
+        return types.has("table") && types.has("pros-cons") && hasMermaid && hasTree;
+      }
+      return (
         Array.isArray(e.findings) && e.findings.length > 0 &&
         Array.isArray(e.decisions) && e.decisions.length > 0 &&
         Array.isArray(e.fileTree) && e.fileTree.length > 0 &&
@@ -946,8 +952,9 @@ if (!fs.existsSync(journalPath)) {
         Array.isArray(e.diagramBreakdown?.pros) && e.diagramBreakdown.pros.length > 0 &&
         Array.isArray(e.diagramBreakdown?.cons) && e.diagramBreakdown.cons.length > 0 &&
         typeof e.directoryAudit?.summary === "string" && e.directoryAudit.summary.trim().length >= 30 &&
-        (!hasAiPipeline || (typeof e.aiPipelineAudit?.summary === "string" && e.aiPipelineAudit.summary.trim().length >= 30)),
-    );
+        (!hasAiPipeline || (typeof e.aiPipelineAudit?.summary === "string" && e.aiPipelineAudit.summary.trim().length >= 30))
+      );
+    });
     const expectedJsPrefix = `window.__CTO_JOURNAL__ = ${JSON.stringify(journalObj)};\n`;
     const journalJsSynced = fs.existsSync(journalDataJsPath) && fs.readFileSync(journalDataJsPath, "utf8").startsWith(expectedJsPrefix);
     check(

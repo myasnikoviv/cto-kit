@@ -1664,6 +1664,32 @@ test("check-artifacts.mjs catches Mermaid v11 syntax errors (unquoted parens in 
     );
     const fullRu = run("node", [CHECK_ARTIFACTS, "--repo", repo], repo);
     assert.equal(fullRu.code, 0, fullRu.out);
+
+    // Composable blocks[] Mermaid & bilingual parity validation
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/journal.json"),
+      JSON.stringify({
+        project: "demo",
+        entries: [{
+          id: "J-001",
+          kind: "subagent-run",
+          actor: "auditor",
+          title: "Audit",
+          summary: "Done.",
+          blocks: [
+            { type: "mermaid", title: "Arch", code: "flowchart LR\n  A -->|Bad (parens)| B" },
+          ],
+          ru: {
+            title: "Аудит",
+            summary: "Готово.",
+            blocks: [{ type: "mermaid", title: "Архитектура", code: "flowchart LR\n  A --> B" }],
+          },
+        }],
+      }),
+    );
+    const badBlockMermaid = run("node", [CHECK_ARTIFACTS, "--repo", repo], repo);
+    assert.equal(badBlockMermaid.code, 1, badBlockMermaid.out);
+    assert.match(badBlockMermaid.out, /blocks\[0\]/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

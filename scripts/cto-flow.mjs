@@ -145,6 +145,23 @@ function collectJournalPreviews(repoRoot, journal) {
     };
     scanTree(e.fileTree);
     if (e.ru) scanTree(e.ru.fileTree);
+    const scanBlocks = (blocks) => {
+      for (const b of (Array.isArray(blocks) ? blocks : [])) {
+        if (!b || typeof b !== "object") continue;
+        if (b.type === "file-tree") scanTree(b.dirs || b.fileTree);
+        if (b.type === "table" && Array.isArray(b.rows)) {
+          for (const row of b.rows) {
+            for (const cell of (Array.isArray(row) ? row : [])) {
+              if (typeof cell === "string" && /\.(?:md|ts|tsx|js|mjs|cjs|json|css|yml|yaml|py)(?:#L\d+(?:-L?\d+)?)?$/i.test(cell.trim())) {
+                refs.add(cell.trim());
+              }
+            }
+          }
+        }
+      }
+    };
+    scanBlocks(e.blocks);
+    if (e.ru) scanBlocks(e.ru.blocks);
   }
   for (const r of refs) {
     const hit = resolvePreviewFile(repoRoot, r);
@@ -566,10 +583,32 @@ if (cmd === "record-step") {
   });
   if (!Array.isArray(journal.entries)) journal.entries = [];
 
+  const blocksFromFile = (() => {
+    if (typeof flags["blocks-file"] !== "string" || !flags["blocks-file"].trim()) return undefined;
+    const p = path.resolve(repoRoot, flags["blocks-file"].trim());
+    const parsed = loadJson(p, null);
+    if (!Array.isArray(parsed)) {
+      console.error(`--blocks-file must point to a JSON array: ${flags["blocks-file"]}`);
+      process.exit(1);
+    }
+    return parsed;
+  })();
+  const ruFromFile = (() => {
+    if (typeof flags["ru-file"] !== "string" || !flags["ru-file"].trim()) return undefined;
+    const p = path.resolve(repoRoot, flags["ru-file"].trim());
+    const parsed = loadJson(p, null);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      console.error(`--ru-file must point to a JSON object: ${flags["ru-file"]}`);
+      process.exit(1);
+    }
+    return parsed;
+  })();
+
   const entry = {
     id: nextJournalId(journal.entries),
-    kind: "reasoning-step",
+    kind: typeof flags.kind === "string" && ["reasoning-step", "subagent-run"].includes(flags.kind.trim()) ? flags.kind.trim() : "reasoning-step",
     gateId,
+    actor: typeof flags.actor === "string" && flags.actor.trim() ? flags.actor.trim() : "orchestrator",
     timestamp: new Date().toISOString(),
     title,
     skillPath,
@@ -578,6 +617,8 @@ if (cmd === "record-step") {
     contextBrief: typeof flags.context === "string" ? flags.context.trim() : "",
     findings,
     decisions,
+    ...(blocksFromFile ? { blocks: blocksFromFile } : {}),
+    ...(ruFromFile ? { ru: ruFromFile } : {}),
     ticketIds: typeof flags.tickets === "string"
       ? flags.tickets.split(",").map((s) => s.trim()).filter(Boolean)
       : [],

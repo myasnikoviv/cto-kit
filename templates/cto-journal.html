@@ -436,6 +436,86 @@
       }).join("")}</div></div>`;
     }
 
+    const isTicketId = (s) => /^(?:T|B|E|S|F)-\d{1,4}[A-Z]?$/.test(String(s || "").trim());
+    function renderTicketBtn(tid, ticketMap) {
+      const tk = ticketMap.get(tid);
+      return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`;
+    }
+    function renderTicketGroups(ticketIds, ticketMap, title) {
+      if (!Array.isArray(ticketIds) || !ticketIds.length) return "";
+      const byEpic = new Map();
+      const standalone = [];
+      for (const tid of ticketIds) {
+        const tk = ticketMap.get(tid);
+        if (tk?.type === "epic") {
+          if (!byEpic.has(tid)) byEpic.set(tid, []);
+        } else if (tk?.parentId && ticketMap.get(tk.parentId)?.type === "epic") {
+          if (!byEpic.has(tk.parentId)) byEpic.set(tk.parentId, []);
+          byEpic.get(tk.parentId).push(tid);
+        } else {
+          standalone.push(tid);
+        }
+      }
+      if (byEpic.size === 0) {
+        return `<div class="sub-block">${title ? `<h4>${esc(title)}</h4>` : ""}<div class="chip-list">${ticketIds.map((id) => renderTicketBtn(id, ticketMap)).join("")}</div></div>`;
+      }
+      const groupsHtml = [...byEpic.entries()].map(([eid, kids]) => {
+        const ep = ticketMap.get(eid);
+        return `<div style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:#0b1220;margin-top:6px;"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;"><span class="tag gate">${esc(eid)}</span><strong>${esc(ep?.title || eid)}</strong><span style="color:var(--muted);">(${kids.length})</span></div><div class="chip-list">${kids.map((id) => renderTicketBtn(id, ticketMap)).join("")}</div></div>`;
+      }).join("");
+      return `<div class="sub-block">${title ? `<h4>${esc(title)}</h4>` : ""}${standalone.length ? `<div class="chip-list" style="margin-bottom:6px;">${standalone.map((id) => renderTicketBtn(id, ticketMap)).join("")}</div>` : ""}${groupsHtml}</div>`;
+    }
+    function renderTableCell(val, ticketMap) {
+      if (Array.isArray(val)) {
+        return `<div class="chip-list">${val.map((v) => isTicketId(v) ? renderTicketBtn(v, ticketMap) : `<span class="tag">${esc(v)}</span>`).join("")}</div>`;
+      }
+      const s = String(val ?? "").trim();
+      if (/^(?:PASS|PARTIAL|GAP|OPEN|DONE|INFO|HIGH|MEDIUM|LOW)$/i.test(s)) {
+        const cls = /^(?:PASS|DONE)$/i.test(s) ? "PASS" : /^(?:GAP|HIGH)$/i.test(s) ? "GAP" : "PARTIAL";
+        return `<span class="status-pill ${cls}">${esc(s)}</span>`;
+      }
+      if (isTicketId(s)) return renderTicketBtn(s, ticketMap);
+      if (isTextDocFile(s)) return `<button type="button" class="skill-btn" data-doc-ref="${esc(s)}">📄 ${esc(s)}</button>`;
+      return esc(s);
+    }
+    function renderBlock(b, entryId, ticketMap, tUi) {
+      if (!b || typeof b !== "object") return "";
+      switch (b.type) {
+        case "callout": {
+          const items = Array.isArray(b.items) ? b.items.filter((x) => typeof x === "string" && x.trim()) : [];
+          const tks = Array.isArray(b.ticketIds) ? b.ticketIds.filter(Boolean) : [];
+          return `<div class="sub-block"><h4>${esc(b.title || "")}${b.badge ? ` <span class="status-pill ${statusPillClass(b.badge)}" style="margin-left:6px;">${esc(b.badge)}</span>` : ""}</h4>${b.body ? `<div class="mermaid-caption">${esc(b.body)}</div>` : ""}${items.length ? `<ul style="margin:8px 0 0 18px;font-size:12.5px;line-height:1.5;color:var(--text);">${items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>` : ""}${tks.length ? `<div class="chip-list" style="margin-top:8px;">${tks.map((tid) => renderTicketBtn(tid, ticketMap)).join("")}</div>` : ""}</div>`;
+        }
+        case "table": {
+          const cols = Array.isArray(b.columns) ? b.columns : [];
+          const rows = Array.isArray(b.rows) ? b.rows : [];
+          if (!rows.length) return "";
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<table>${cols.length ? `<thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>` : ""}<tbody>${rows.map((r) => `<tr>${(Array.isArray(r) ? r : []).map((cell, ci) => `<td>${ci === 0 ? `<strong>${renderTableCell(cell, ticketMap)}</strong>` : renderTableCell(cell, ticketMap)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+        }
+        case "pros-cons": {
+          const pros = Array.isArray(b.pros) ? b.pros.filter((x) => typeof x === "string" && x.trim()) : [];
+          const cons = Array.isArray(b.cons) ? b.cons.filter((x) => typeof x === "string" && x.trim()) : [];
+          if (!pros.length && !cons.length) return "";
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<div class="pros-cons-grid">${pros.length ? `<div class="pc-card pros"><h5>${esc(tUi.prosTitle)}</h5><ul>${pros.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}${cons.length ? `<div class="pc-card cons"><h5>${esc(tUi.consTitle)}</h5><ul>${cons.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}</div></div>`;
+        }
+        case "mermaid": {
+          if (!b.code) return "";
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<div class="arch-stack"><div class="mermaid-box"><pre class="mermaid">${esc(b.code)}</pre></div>${b.caption ? `<div class="mermaid-caption">${esc(b.caption)}</div>` : ""}</div></div>`;
+        }
+        case "file-tree":
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}${renderFileTree(b.dirs || b.fileTree, entryId)}</div>`;
+        case "decisions": {
+          const items = Array.isArray(b.items) ? b.items.filter(Boolean) : [];
+          if (!items.length) return "";
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<div class="decision-list">${items.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${esc(typeof d === "object" ? d.decision : d)}</strong>${typeof d === "object" && d.rationale ? ` — <span style="color:var(--muted)">${esc(d.rationale)}</span>` : ""}</span></div>`).join("")}</div></div>`;
+        }
+        case "ticket-groups":
+          return renderTicketGroups(b.ticketIds, ticketMap, b.title || tUi.ticketsTitle);
+        default:
+          return "";
+      }
+    }
+
     function render() {
       atlFileIndex = new Map();
       const tUi = tr();
@@ -446,11 +526,14 @@
       if (gf.options[0]) gf.options[0].textContent = tUi.allGates;
       document.querySelectorAll(".lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === state.lang));
 
-      const gates = state.ledger?.gates || [];
-      document.getElementById("gate-strip").innerHTML = ["G-1", "G-2", "G-3", "G-4", "G-5"].map((gid) => {
+      const gates = Array.isArray(state.ledger?.gates) ? state.ledger.gates : [];
+      const dynamicGateIds = gates.length
+        ? gates.map((g) => g.id)
+        : [...new Set((state.journal?.entries || []).map((e) => e.gateId).filter(Boolean))];
+      document.getElementById("gate-strip").innerHTML = dynamicGateIds.map((gid) => {
         const g = gates.find((x) => x.id === gid);
         const st = g?.status || "PENDING";
-        const hitl = [g?.initApprovedAt ? "Init HITL ✓" : "", g?.hitlApprovedAt ? "Gate HITL ✓" : ""].filter(Boolean).join(" · ");
+        const hitl = [g?.initApprovedAt ? "Init HITL ✓" : "", g?.intakeApprovedAt ? "Intake HITL ✓" : "", g?.hitlApprovedAt ? "Gate HITL ✓" : ""].filter(Boolean).join(" · ");
         return `<div class="gate-pill"><div><div class="g-id">${esc(gid)}</div><div class="g-sub">${esc(hitl || tUi.awaiting)}</div></div><span class="status-pill ${esc(st)}">${esc(st)}</span></div>`;
       }).join("");
 
@@ -468,6 +551,7 @@
               <div class="meta-row" style="margin-bottom:4px;">
                 <span class="tag gate">${esc(e.gateId)}</span>
                 <span class="tag">${esc(e.id)}</span>
+                ${e.actor ? `<span class="tag">${esc(e.actor)}</span>` : ""}
                 <button type="button" class="skill-btn" data-doc-ref="${esc(e.skillPath)}">⚙ ${esc(e.skillPath)}</button>
                 ${e.command ? `<span class="tag cmd">$ ${esc(e.command)}</span>` : ""}
               </div>
@@ -477,59 +561,33 @@
           </div>
           <div class="entry-body">
             <div style="font-size:13.5px;line-height:1.55;">${esc(e.summary)}</div>
+            ${Array.isArray(e.blocks) && e.blocks.length ? e.blocks.map((b) => renderBlock(b, e.id, ticketMap, tUi)).join("") : ""}
             ${e.contextBrief ? `<div class="context-box"><h4>${esc(tUi.contextTitle)}</h4><div>${esc(e.contextBrief)}</div></div>` : ""}
-            ${(() => {
+            ${(!Array.isArray(e.blocks) || !e.blocks.length) ? (() => {
               const findings = Array.isArray(e.findings) ? e.findings.filter((f) => f && typeof f === "object") : [];
               return findings.length ? `<div class="sub-block"><h4>${esc(tUi.findingsTitle(findings.length))}</h4><table><thead><tr><th>${esc(tUi.colArea)}</th><th>${esc(tUi.colStatus)}</th><th>${esc(tUi.colObs)}</th><th>${esc(tUi.colRule)}</th></tr></thead><tbody>${findings.map((f) => { const ruleStr = String(f.rule || e.skillPath || ""); const ruleHtml = isTextDocFile(ruleStr) ? `<button type="button" class="skill-btn" data-doc-ref="${esc(ruleStr)}">📄 ${esc(ruleStr)}</button>` : `<code>${esc(ruleStr)}</code>`; return `<tr><td><strong>${esc(f.area)}</strong></td><td><span class="status-pill ${esc(f.status || "PARTIAL")}">${esc(f.status || "INFO")}</span></td><td>${esc(f.observation || f.finding || "")}</td><td>${ruleHtml}</td></tr>`; }).join("")}</tbody></table></div>` : "";
-            })()}
-            ${(() => {
+            })() : ""}
+            ${(!Array.isArray(e.blocks) || !e.blocks.length) ? (() => {
               const decisions = Array.isArray(e.decisions) ? e.decisions.filter((d) => d !== null && d !== undefined) : [];
               return decisions.length ? `<div class="sub-block"><h4>${esc(tUi.decisionsTitle(decisions.length))}</h4><div class="decision-list">${decisions.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${esc(typeof d === "object" ? d.decision : d)}</strong>${typeof d === "object" && d.rationale ? ` — <span style="color:var(--muted)">${esc(d.rationale)}</span>` : ""}</span></div>`).join("")}</div></div>` : "";
-            })()}
-            ${(() => {
+            })() : ""}
+            ${(!Array.isArray(e.blocks) || !e.blocks.length) ? (() => {
               const renderAuditBox = (box, title) => {
                 if (!box || typeof box !== "object" || !box.summary) return "";
                 const items = Array.isArray(box.violations || box.gaps) ? (box.violations || box.gaps).filter((x) => typeof x === "string" && x.trim()) : [];
                 const tks = Array.isArray(box.linkedTickets) ? box.linkedTickets.filter(Boolean) : [];
-                return `<div class="sub-block"><h4>${esc(title)} ${box.verdict ? `<span class="status-pill ${statusPillClass(box.verdict)}" style="margin-left:6px;">${esc(box.verdict)}</span>` : ""}</h4><div class="mermaid-caption">${esc(box.summary)}</div>${items.length ? `<ul style="margin:8px 0 0 18px;font-size:12.5px;line-height:1.5;color:var(--text);">${items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>` : ""}${tks.length ? `<div class="chip-list" style="margin-top:8px;">${tks.map((tid) => { const tk = ticketMap.get(tid); return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "BACKLOG")}">${esc(tk?.status || "BACKLOG")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`; }).join("")}</div>` : ""}</div>`;
+                return `<div class="sub-block"><h4>${esc(title)} ${box.verdict ? `<span class="status-pill ${statusPillClass(box.verdict)}" style="margin-left:6px;">${esc(box.verdict)}</span>` : ""}</h4><div class="mermaid-caption">${esc(box.summary)}</div>${items.length ? `<ul style="margin:8px 0 0 18px;font-size:12.5px;line-height:1.5;color:var(--text);">${items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>` : ""}${tks.length ? `<div class="chip-list" style="margin-top:8px;">${tks.map((tid) => renderTicketBtn(tid, ticketMap)).join("")}</div>` : ""}</div>`;
               };
               return renderAuditBox(e.aiPipelineAudit, tUi.aiAuditTitle) + renderAuditBox(e.directoryAudit, tUi.dirAuditTitle);
-            })()}
-            ${(e.mermaid || (Array.isArray(e.fileTree) && e.fileTree.length)) ? `<div class="sub-block"><h4>${esc(tUi.diagramTitle)}</h4><div class="arch-stack">${e.mermaid ? `<div class="mermaid-box"><pre class="mermaid">${esc(e.mermaid)}</pre></div>` : ""}${e.diagramBreakdown?.howItWorks ? `<div class="mermaid-caption">${esc(e.diagramBreakdown.howItWorks)}</div>` : (e.mermaidCaption ? `<div class="mermaid-caption">${esc(e.mermaidCaption)}</div>` : "")}${(() => {
+            })() : ""}
+            ${(!Array.isArray(e.blocks) || !e.blocks.length) && (e.mermaid || (Array.isArray(e.fileTree) && e.fileTree.length)) ? `<div class="sub-block"><h4>${esc(tUi.diagramTitle)}</h4><div class="arch-stack">${e.mermaid ? `<div class="mermaid-box"><pre class="mermaid">${esc(e.mermaid)}</pre></div>` : ""}${e.diagramBreakdown?.howItWorks ? `<div class="mermaid-caption">${esc(e.diagramBreakdown.howItWorks)}</div>` : (e.mermaidCaption ? `<div class="mermaid-caption">${esc(e.mermaidCaption)}</div>` : "")}${(() => {
               const pros = Array.isArray(e.diagramBreakdown?.pros) ? e.diagramBreakdown.pros.filter((x) => typeof x === "string" && x.trim()) : [];
               const cons = Array.isArray(e.diagramBreakdown?.cons) ? e.diagramBreakdown.cons.filter((x) => typeof x === "string" && x.trim()) : [];
               if (!pros.length && !cons.length) return "";
               return `<div class="pros-cons-grid">${pros.length ? `<div class="pc-card pros"><h5>${esc(tUi.prosTitle)}</h5><ul>${pros.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}${cons.length ? `<div class="pc-card cons"><h5>${esc(tUi.consTitle)}</h5><ul>${cons.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}</div>`;
             })()}${renderFileTree(e.fileTree, e.id)}</div></div>` : ""}
             ${Array.isArray(e.artifacts) && e.artifacts.length ? `<div class="sub-block"><h4>${esc(tUi.artifactsTitle)}</h4>${renderChips(e.artifacts)}</div>` : ""}
-            ${(() => {
-              if (!Array.isArray(e.ticketIds) || !e.ticketIds.length) return "";
-              const renderBtn = (tid) => {
-                const tk = ticketMap.get(tid);
-                return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`;
-              };
-              const byEpic = new Map();
-              const standalone = [];
-              for (const tid of e.ticketIds) {
-                const tk = ticketMap.get(tid);
-                if (tk?.type === "epic") {
-                  if (!byEpic.has(tid)) byEpic.set(tid, []);
-                } else if (tk?.parentId && ticketMap.get(tk.parentId)?.type === "epic") {
-                  if (!byEpic.has(tk.parentId)) byEpic.set(tk.parentId, []);
-                  byEpic.get(tk.parentId).push(tid);
-                } else {
-                  standalone.push(tid);
-                }
-              }
-              if (byEpic.size === 0) {
-                return `<div class="sub-block"><h4>${esc(tUi.ticketsTitle)}</h4><div class="chip-list">${e.ticketIds.map(renderBtn).join("")}</div></div>`;
-              }
-              const groupsHtml = [...byEpic.entries()].map(([eid, kids]) => {
-                const ep = ticketMap.get(eid);
-                return `<div style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:#0b1220;margin-top:6px;"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;"><span class="tag gate">${esc(eid)}</span><strong>${esc(ep?.title || eid)}</strong><span style="color:var(--muted);">(${kids.length})</span></div><div class="chip-list">${kids.map(renderBtn).join("")}</div></div>`;
-              }).join("");
-              return `<div class="sub-block"><h4>${esc(tUi.ticketsTitle)}</h4>${standalone.length ? `<div class="chip-list" style="margin-bottom:6px;">${standalone.map(renderBtn).join("")}</div>` : ""}${groupsHtml}</div>`;
-            })()}
+            ${(!Array.isArray(e.blocks) || !e.blocks.some((b) => b?.type === "ticket-groups")) && Array.isArray(e.ticketIds) && e.ticketIds.length ? renderTicketGroups(e.ticketIds, ticketMap, tUi.ticketsTitle) : ""}
           </div>
         </article>
       `).join("");
