@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Canonical Control Plane CLI for cto-kit.
- * Provides deterministic stage orchestration, role-chain handoff recording,
+ * Provides deterministic stage orchestration, ordered role-chain handoff recording,
  * HITL approval logging, Glass-Box Decision Journal updates, and gate execution.
  *
  * Usage:
@@ -19,6 +19,10 @@ import { execFileSync } from "node:child_process";
 
 const SCRIPT_DIR = import.meta.dirname;
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
+const HITL_GATES = ["G-1", "G-2"];
+const BOOLEAN_FLAGS = new Set(["allow-detached"]);
+const COMPLETED_HANDOFF_STATUSES = new Set(["DONE", "ANSWERED", "APPROVED", "VERIFIED", "PASSED", "OK", "CONFIRMED"]);
+const ALLOWED_HANDOFF_STATUSES = new Set(COMPLETED_HANDOFF_STATUSES);
 
 function detectRepoRoot(cwd) {
   try {
@@ -37,14 +41,23 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a.startsWith("--")) {
-      const key = a.slice(2);
-      const next = argv[i + 1];
-      if (next !== undefined && !next.startsWith("--")) {
-        flags[key] = next;
-        i += 1;
-      } else {
-        flags[key] = true;
+      const eqIdx = a.indexOf("=");
+      if (eqIdx > 2) {
+        flags[a.slice(2, eqIdx)] = a.slice(eqIdx + 1);
+        continue;
       }
+      const key = a.slice(2);
+      if (BOOLEAN_FLAGS.has(key)) {
+        flags[key] = true;
+        continue;
+      }
+      const next = argv[i + 1];
+      if (next === undefined || next.startsWith("--")) {
+        console.error(`Missing value for flag --${key}`);
+        process.exit(1);
+      }
+      flags[key] = next;
+      i += 1;
     } else {
       positional.push(a);
     }
@@ -54,30 +67,57 @@ function parseArgs(argv) {
 
 function loadJson(filePath, fallback) {
   if (!fs.existsSync(filePath)) return fallback;
-  return JSON.parse(fs.readFileSync(filePath, "utf8"));
+  try {
+    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+  } catch (err) {
+    console.error(`Failed to parse JSON at ${filePath}: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
 }
 
 function writeJsonAtomic(filePath, data) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", "utf8");
-  fs.renameSync(tmp, filePath);
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", "utf8");
+    fs.renameSync(tmp, filePath);
+  } catch (err) {
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
+    throw err;
+  }
 }
 
-function syncJournal(repoRoot) {
+function nextJournalId(entries) {
+  let maxNum = 0;
+  for (const e of entries) {
+    const m = String(e?.id || "").match(/^J-(\d+)$/);
+    if (m) maxNum = Math.max(maxNum, Number(m[1]));
+  }
+  return `J-${String(maxNum + 1).padStart(3, "0")}`;
+}
+
+function syncJournal(repoRoot, preloaded = null) {
   const journalPath = path.join(repoRoot, ".cto-memory/reports/journal.json");
   const dataJsPath = path.join(repoRoot, ".cto-memory/reports/cto-journal-data.js");
-  const journal = loadJson(journalPath, {
+  const journal = preloaded || loadJson(journalPath, {
     project: path.basename(repoRoot),
     updatedAt: new Date().toISOString(),
     entries: [],
   });
+  if (!journal.project || journal.project === "target-repo") {
+    journal.project = path.basename(repoRoot);
+  }
   if (!Array.isArray(journal.entries)) journal.entries = [];
   journal.updatedAt = new Date().toISOString();
   writeJsonAtomic(journalPath, journal);
   const tmp = `${dataJsPath}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `window.__CTO_JOURNAL__ = ${JSON.stringify(journal)};\n`, "utf8");
-  fs.renameSync(tmp, dataJsPath);
+  try {
+    fs.writeFileSync(tmp, `window.__CTO_JOURNAL__ = ${JSON.stringify(journal)};\n`, "utf8");
+    fs.renameSync(tmp, dataJsPath);
+  } catch (err) {
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
+    throw err;
+  }
   return journal;
 }
 
@@ -91,21 +131,28 @@ function runSubscript(scriptName, extraArgs) {
   }
 }
 
+function isCompletedTransition(handoffs, fromRole, toRole) {
+  const from = String(fromRole).trim().toLowerCase();
+  const to = String(toRole).trim().toLowerCase();
+  return handoffs.some(
+    (h) =>
+      String(h?.from || "").trim().toLowerCase() === from &&
+      String(h?.to || "").trim().toLowerCase() === to &&
+      COMPLETED_HANDOFF_STATUSES.has(String(h?.status || "").trim().toUpperCase()) &&
+      typeof h?.evidence === "string" &&
+      h.evidence.trim().length > 0,
+  );
+}
+
 function missingChainTransitions(ticket) {
   const chain = Array.isArray(ticket?.requiredChain) ? ticket.requiredChain : [];
   if (chain.length < 2) return [];
   const handoffs = Array.isArray(ticket?.handoffs) ? ticket.handoffs : [];
   const missing = [];
   for (let i = 0; i < chain.length - 1; i += 1) {
-    const from = String(chain[i]).toLowerCase();
-    const to = String(chain[i + 1]).toLowerCase();
-    const ok = handoffs.some(
-      (h) =>
-        String(h?.from || "").toLowerCase() === from &&
-        String(h?.to || "").toLowerCase() === to &&
-        String(h?.status || "").trim().length > 0,
-    );
-    if (!ok) missing.push(`${chain[i]} -> ${chain[i + 1]}`);
+    if (!isCompletedTransition(handoffs, chain[i], chain[i + 1])) {
+      missing.push(`${chain[i]} -> ${chain[i + 1]}`);
+    }
   }
   return missing;
 }
@@ -117,6 +164,10 @@ const ledgerPath = path.join(repoRoot, ".cto-memory/reports/ledger.json");
 const journalPath = path.join(repoRoot, ".cto-memory/reports/journal.json");
 
 if (cmd === "sync") {
+  if (!fs.existsSync(ledgerPath)) {
+    console.error(`Missing ${ledgerPath}`);
+    process.exit(1);
+  }
   syncJournal(repoRoot);
   if (fs.existsSync(ledgerPath)) {
     const code = runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
@@ -155,7 +206,7 @@ if (cmd === "status" || cmd === "next") {
     const chainGaps = gateTickets
       .map((t) => ({ id: t.id, missing: missingChainTransitions(t) }))
       .filter((x) => x.missing.length > 0);
-    const gateJournalCount = (journal.entries || []).filter((e) => e.gateId === activeGate).length;
+    const gateJournalCount = (journal.entries || []).filter((e) => e.gateId === activeGate && e.kind !== "hitl-approval").length;
 
     console.log(`\nNext Actions for ${activeGate}:`);
     if (activeGate === "G-1" && !gates.find((x) => x.id === "G-1")?.initApprovedAt) {
@@ -176,23 +227,40 @@ if (cmd === "status" || cmd === "next") {
 }
 
 if (cmd === "record-step") {
-  const gateId = String(flags.gate || "").toUpperCase();
-  const title = String(flags.title || "").trim();
-  const skillPath = String(flags.skill || "").trim();
-  const summary = String(flags.summary || "").trim();
-  if (!VALID_GATES.includes(gateId) || !title || !skillPath || !summary) {
-    console.error("Usage: cto-flow.mjs record-step --gate <G-1..G-5> --title \"...\" --skill \"skills/.../SKILL.md\" --summary \"...\" [--command \"...\"] [--context \"...\"] [--findings '<json>'] [--decisions '<json>'] [--tickets \"T-001,T-002\"] [--mermaid \"...\"]");
+  const gateId = typeof flags.gate === "string" ? flags.gate.toUpperCase() : "";
+  const title = typeof flags.title === "string" ? flags.title.trim() : "";
+  const skillPath = typeof flags.skill === "string" ? flags.skill.trim() : "";
+  const summary = typeof flags.summary === "string" ? flags.summary.trim() : "";
+  if (!VALID_GATES.includes(gateId) || !title || !skillPath || summary.length < 10) {
+    console.error("Usage: cto-flow.mjs record-step --gate <G-1..G-5> --title \"...\" --skill \"skills/.../SKILL.md\" --summary \"... (>=10 chars)\" [--command \"...\"] [--context \"...\"] [--findings '<json-array>'] [--decisions '<json-array>'] [--tickets \"T-001,T-002\"] [--mermaid \"...\"]");
     process.exit(1);
   }
-  const parseJsonFlag = (val, fallback) => {
-    if (!val || val === true) return fallback;
+  if (skillPath.includes("..") || !/^(?:skills|contracts|agents)\/[A-Za-z0-9._/-]+\.md$/i.test(skillPath)) {
+    console.error(`Invalid --skill path "${skillPath}". Expected skills/.../*.md, contracts/.../*.md, or agents/.../*.md`);
+    process.exit(1);
+  }
+  const parseArrayFlag = (name, val) => {
+    if (val === undefined) return [];
+    let parsed;
     try {
-      return JSON.parse(String(val));
+      parsed = JSON.parse(String(val));
     } catch (err) {
-      console.error(`Invalid JSON flag: ${err.message}`);
+      console.error(`Invalid JSON for --${name}: ${err.message}`);
       process.exit(1);
     }
+    if (!Array.isArray(parsed)) {
+      console.error(`--${name} must be a JSON array`);
+      process.exit(1);
+    }
+    if (parsed.some((item) => item === null || (typeof item !== "object" && typeof item !== "string"))) {
+      console.error(`--${name} elements must be non-null objects or strings`);
+      process.exit(1);
+    }
+    return parsed;
   };
+  const findings = parseArrayFlag("findings", flags.findings);
+  const decisions = parseArrayFlag("decisions", flags.decisions);
+
   const journal = loadJson(journalPath, {
     project: path.basename(repoRoot),
     updatedAt: new Date().toISOString(),
@@ -201,7 +269,8 @@ if (cmd === "record-step") {
   if (!Array.isArray(journal.entries)) journal.entries = [];
 
   const entry = {
-    id: `J-${String(journal.entries.length + 1).padStart(3, "0")}`,
+    id: nextJournalId(journal.entries),
+    kind: "reasoning-step",
     gateId,
     timestamp: new Date().toISOString(),
     title,
@@ -209,28 +278,31 @@ if (cmd === "record-step") {
     command: typeof flags.command === "string" ? flags.command.trim() : "",
     summary,
     contextBrief: typeof flags.context === "string" ? flags.context.trim() : "",
-    findings: parseJsonFlag(flags.findings, []),
-    decisions: parseJsonFlag(flags.decisions, []),
+    findings,
+    decisions,
     ticketIds: typeof flags.tickets === "string"
       ? flags.tickets.split(",").map((s) => s.trim()).filter(Boolean)
       : [],
     mermaid: typeof flags.mermaid === "string" ? flags.mermaid.trim() : "",
   };
   journal.entries.push(entry);
-  writeJsonAtomic(journalPath, journal);
-  syncJournal(repoRoot);
+  syncJournal(repoRoot, journal);
   console.log(`Recorded journal entry ${entry.id} [${gateId}] (${skillPath}).`);
   process.exit(0);
 }
 
 if (cmd === "handoff") {
   const ticketId = positional[1];
-  const from = String(flags.from || "").trim();
-  const to = String(flags.to || "").trim();
-  const status = String(flags.status || "DONE").trim();
-  const evidence = String(flags.evidence || "").trim();
+  const from = typeof flags.from === "string" ? flags.from.trim() : "";
+  const to = typeof flags.to === "string" ? flags.to.trim() : "";
+  const status = typeof flags.status === "string" ? flags.status.trim().toUpperCase() : "DONE";
+  const evidence = typeof flags.evidence === "string" ? flags.evidence.trim() : "";
   if (!ticketId || !from || !to || !evidence) {
-    console.error("Usage: cto-flow.mjs handoff <TICKET_ID> --from <role> --to <role> --status <DONE|ANSWERED|APPROVED> --evidence \"<proof>\"");
+    console.error("Usage: cto-flow.mjs handoff <TICKET_ID> --from <role> --to <role> --status <DONE|ANSWERED|APPROVED|VERIFIED|PASSED|OK|CONFIRMED> --evidence \"<proof>\"");
+    process.exit(1);
+  }
+  if (!ALLOWED_HANDOFF_STATUSES.has(status)) {
+    console.error(`Invalid handoff status "${status}". Allowed: ${[...ALLOWED_HANDOFF_STATUSES].join(", ")}`);
     process.exit(1);
   }
   const ledger = loadJson(ledgerPath, null);
@@ -243,18 +315,36 @@ if (cmd === "handoff") {
     console.error(`Ticket not found: ${ticketId}`);
     process.exit(1);
   }
+  if (!Array.isArray(ticket.handoffs)) ticket.handoffs = [];
   if (Array.isArray(ticket.requiredChain) && ticket.requiredChain.length >= 2) {
-    const allowedPairs = [];
+    const matchIdx = [];
     for (let i = 0; i < ticket.requiredChain.length - 1; i += 1) {
-      allowedPairs.push(`${ticket.requiredChain[i].toLowerCase()}->${ticket.requiredChain[i + 1].toLowerCase()}`);
+      if (
+        ticket.requiredChain[i].trim().toLowerCase() === from.toLowerCase() &&
+        ticket.requiredChain[i + 1].trim().toLowerCase() === to.toLowerCase()
+      ) {
+        matchIdx.push(i);
+      }
     }
-    const pair = `${from.toLowerCase()}->${to.toLowerCase()}`;
-    if (!allowedPairs.includes(pair)) {
+    if (matchIdx.length === 0) {
       console.error(`Handoff ${from} -> ${to} is not in ${ticketId}.requiredChain (${ticket.requiredChain.join(" -> ")})`);
       process.exit(1);
     }
+    // Enforce sequential ordering: find an index whose prior transitions 0..idx-1 are already completed
+    const validOrder = matchIdx.some((idx) => {
+      for (let p = 0; p < idx; p += 1) {
+        if (!isCompletedTransition(ticket.handoffs, ticket.requiredChain[p], ticket.requiredChain[p + 1])) {
+          return false;
+        }
+      }
+      return true;
+    });
+    if (!validOrder) {
+      const needed = missingChainTransitions(ticket)[0];
+      console.error(`Out-of-order handoff on ${ticketId}: complete "${needed}" before "${from} -> ${to}"`);
+      process.exit(1);
+    }
   }
-  if (!Array.isArray(ticket.handoffs)) ticket.handoffs = [];
   ticket.handoffs.push({
     from,
     to,
@@ -273,9 +363,9 @@ if (cmd === "handoff") {
 
 if (cmd === "approve-hitl") {
   const gateId = String(positional[1] || "").toUpperCase();
-  const kind = String(flags.kind || "gate").toLowerCase();
-  if (!VALID_GATES.includes(gateId) || !["init", "gate"].includes(kind)) {
-    console.error("Usage: cto-flow.mjs approve-hitl <G-1|G-2> [--kind init|gate]");
+  const kind = typeof flags.kind === "string" ? flags.kind.toLowerCase() : "gate";
+  if (!HITL_GATES.includes(gateId) || !["init", "gate"].includes(kind) || (kind === "init" && gateId !== "G-1")) {
+    console.error("Usage: cto-flow.mjs approve-hitl <G-1|G-2> [--kind init|gate] (Note: --kind init is valid for G-1 only)");
     process.exit(1);
   }
   const ledger = loadJson(ledgerPath, null);
@@ -299,7 +389,8 @@ if (cmd === "approve-hitl") {
   const journal = loadJson(journalPath, { project: ledger.project || path.basename(repoRoot), updatedAt: now, entries: [] });
   if (!Array.isArray(journal.entries)) journal.entries = [];
   journal.entries.push({
-    id: `J-${String(journal.entries.length + 1).padStart(3, "0")}`,
+    id: nextJournalId(journal.entries),
+    kind: "hitl-approval",
     gateId,
     timestamp: now,
     title: `HITL Approval Recorded (${gateId} · ${kind})`,
@@ -312,8 +403,7 @@ if (cmd === "approve-hitl") {
     ticketIds: [],
     mermaid: "",
   });
-  writeJsonAtomic(journalPath, journal);
-  syncJournal(repoRoot);
+  syncJournal(repoRoot, journal);
   console.log(`Approved HITL (${kind}) for ${gateId} at ${now}.`);
   process.exit(0);
 }
@@ -322,6 +412,10 @@ if (cmd === "gate") {
   const gateId = String(positional[1] || "").toUpperCase();
   if (!VALID_GATES.includes(gateId)) {
     console.error("Usage: cto-flow.mjs gate <G-1..G-5> [--track A|B] [--repo <path>]");
+    process.exit(1);
+  }
+  if (!fs.existsSync(ledgerPath)) {
+    console.error(`Missing ${ledgerPath}`);
     process.exit(1);
   }
   syncJournal(repoRoot);

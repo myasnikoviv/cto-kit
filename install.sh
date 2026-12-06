@@ -159,14 +159,15 @@ if [ -f "$KIT_DIR/templates/cto-journal.html" ]; then
   cp "$KIT_DIR/templates/cto-journal.html" "$TARGET_DIR/.cto-memory/reports/cto-journal.html"
 fi
 if [ ! -f "$TARGET_DIR/.cto-memory/reports/journal.json" ]; then
-  cat > "$TARGET_DIR/.cto-memory/reports/journal.json" <<'EOF'
-{
-  "project": "target-repo",
-  "updatedAt": "",
-  "entries": []
-}
-EOF
-  printf 'window.__CTO_JOURNAL__ = {"project":"target-repo","updatedAt":"","entries":[]};\n' > "$TARGET_DIR/.cto-memory/reports/cto-journal-data.js"
+  PROJECT_NAME="$(basename "$TARGET_DIR")"
+  node -e '
+    const fs = require("fs");
+    const p = process.argv[1];
+    const d = process.argv[2];
+    const obj = { project: process.argv[3], updatedAt: "", entries: [] };
+    fs.writeFileSync(p, JSON.stringify(obj, null, 2) + "\n");
+    fs.writeFileSync(d, "window.__CTO_JOURNAL__ = " + JSON.stringify(obj) + ";\n");
+  ' "$TARGET_DIR/.cto-memory/reports/journal.json" "$TARGET_DIR/.cto-memory/reports/cto-journal-data.js" "$PROJECT_NAME"
 fi
 
 echo "cto-kit attached to $TARGET_DIR (Node $(node -v))"

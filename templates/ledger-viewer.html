@@ -120,7 +120,14 @@
     let state = { data: null, view: "scrum", sprint: "ALL", epic: "ALL", fileHandle: null, timer: null };
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const isFileLike = (s) => typeof s === "string" && !/\s/.test(s.trim()) && (s.includes("/") || /\.[a-z0-9]{1,8}$/i.test(s.trim()));
+    const COMPLETED_STATUSES = /^(?:DONE|ANSWERED|APPROVED|VERIFIED|PASSED|OK|CONFIRMED)$/i;
+    const handoffPillClass = (s) => {
+      const v = String(s || "").trim().toUpperCase();
+      if (COMPLETED_STATUSES.test(v)) return "PASS";
+      if (/^(?:FAIL|FAILED|REJECTED|BLOCKED|ERROR)$/.test(v)) return "GAP";
+      return "PARTIAL";
+    };
+    const isFileLike = (s) => typeof s === "string" && (s.includes("/") || /\.[a-z0-9]{1,8}$/i.test(s.trim()));
     const isImageFile = (s) => /\.(?:png|jpe?g|webp|gif|svg)$/i.test(String(s || "").trim());
     const isVideoFile = (s) => /\.(?:mp4|webm|mov)$/i.test(String(s || "").trim());
     const isHtmlFile = (s) => /\.html?$/i.test(String(s || "").trim());
@@ -202,8 +209,8 @@
       const handoffs = Array.isArray(t.handoffs) ? t.handoffs : [];
       return `<div class="modal-section"><h4>Required Handoff Chain</h4><div class="chain-strip">${chain.map((role, i) => {
         const passed = i === 0
-          ? handoffs.some((h) => String(h.from || "").toLowerCase() === String(role).toLowerCase())
-          : handoffs.some((h) => String(h.from || "").toLowerCase() === String(chain[i - 1]).toLowerCase() && String(h.to || "").toLowerCase() === String(role).toLowerCase());
+          ? handoffs.some((h) => String(h?.from || "").toLowerCase() === String(role).toLowerCase() && COMPLETED_STATUSES.test(String(h?.status || "")))
+          : handoffs.some((h) => String(h?.from || "").toLowerCase() === String(chain[i - 1]).toLowerCase() && String(h?.to || "").toLowerCase() === String(role).toLowerCase() && COMPLETED_STATUSES.test(String(h?.status || "")));
         return `${i > 0 ? "<span>→</span>" : ""}<span class="chain-node ${passed ? "done" : ""}">${passed ? "✓ " : ""}${esc(role)}</span>`;
       }).join("")}</div></div>`;
     };
@@ -234,11 +241,15 @@
 
     function openModal(id) {
       const t = (state.data?.tickets || []).find((x) => x.id === id);
-      if (!t) return;
+      const modal = document.getElementById("ticket-modal");
+      if (!t) {
+        modal.innerHTML = `<div class="modal-head"><strong>Ticket ${esc(id)} not found in ledger</strong><button type="button" onclick="document.getElementById('ticket-modal').close()">✕</button></div>`;
+        if (!modal.open) modal.showModal();
+        return;
+      }
       const children = (state.data?.tickets || []).filter((x) => x.parentId === id);
       const epic = (state.data?.epics || []).find((e) => e.id === t.epicId);
       const sprint = (state.data?.sprints || []).find((s) => s.id === t.sprintId);
-      const modal = document.getElementById("ticket-modal");
       modal.innerHTML = `
         <div class="modal-head">
           <div>
@@ -277,7 +288,7 @@
           ${t.acceptanceCriteria?.length ? `<div class="modal-section"><h4>Acceptance Criteria</h4>${t.acceptanceCriteria.map((x) => `<div class="check-item"><span style="color:var(--pass)">✓</span><span>${esc(x)}</span></div>`).join("")}</div>` : ""}
           ${t.mandatoryGates?.length ? `<div class="modal-section"><h4>Mandatory Quality Gates</h4>${t.mandatoryGates.map((x) => `<div class="check-item"><span style="color:var(--accent)">◆</span><span>${esc(x)}</span></div>`).join("")}</div>` : ""}
           ${t.verificationCommands?.length ? `<div class="modal-section"><h4>Verification Commands</h4>${t.verificationCommands.map((c) => `<code class="cmd-chip">$ ${esc(c)}</code>`).join("")}</div>` : ""}
-          ${t.handoffs?.length ? `<div class="modal-section"><h4>Role Handoffs (${t.handoffs.length})</h4><div style="display:flex;flex-direction:column;gap:6px;">${t.handoffs.map((h) => `<div class="check-item"><span class="status-pill PASS">${esc(h.status || "OK")}</span><span><strong>${esc(h.from)} → ${esc(h.to)}</strong>${h.evidence ? ` · ${esc(h.evidence)}` : ""}${h.at ? ` <small style="color:var(--muted)">(${esc(h.at)})</small>` : ""}</span></div>`).join("")}</div></div>` : (t.handoff ? `<div class="modal-section"><h4>Role Handoff</h4><span class="text-chip">${esc(t.handoff)}</span></div>` : "")}
+          ${t.handoffs?.length ? `<div class="modal-section"><h4>Role Handoffs (${t.handoffs.length})</h4><div style="display:flex;flex-direction:column;gap:6px;">${t.handoffs.map((h) => `<div class="check-item"><span class="status-pill ${handoffPillClass(h.status)}">${esc(h.status || "OK")}</span><span><strong>${esc(h.from)} → ${esc(h.to)}</strong>${h.evidence ? ` · ${esc(h.evidence)}` : ""}${h.at ? ` <small style="color:var(--muted)">(${esc(h.at)})</small>` : ""}</span></div>`).join("")}</div></div>` : (t.handoff ? `<div class="modal-section"><h4>Role Handoff</h4><span class="text-chip">${esc(t.handoff)}</span></div>` : "")}
           ${t.executionLog ? `<div class="modal-section"><h4>Execution Log</h4><div class="tags"><span class="tag">⏱ ${esc(t.executionLog.durationMin ?? "?")} min</span><span class="tag">↻ ${esc(t.executionLog.attempts ?? 1)} attempt(s)</span>${t.executionLog.systemicFix ? `<span class="tag epic">Fix: ${esc(t.executionLog.systemicFix)}</span>` : ""}</div>${t.executionLog.issuesHit?.length ? `<div style="font-size:12px;color:var(--warn);margin-top:6px;">Issues: ${esc(t.executionLog.issuesHit.join("; "))}</div>` : ""}${t.executionLog.resolutions?.length ? `<div style="font-size:12px;color:var(--pass);margin-top:4px;">Resolutions: ${esc(t.executionLog.resolutions.join("; "))}</div>` : ""}</div>` : ""}
           ${children.length ? `<div class="modal-section"><h4>Child Tickets (${children.length})</h4><div class="chip-list">${children.map((c) => `<span class="text-chip" style="cursor:pointer;" data-ticket-id="${esc(c.id)}"><span class="status-pill ${esc(c.status)}" style="margin-right:6px;">${esc(c.status)}</span>${esc(c.id)}: ${esc(c.title)}</span>`).join("")}</div></div>` : ""}
         </div>

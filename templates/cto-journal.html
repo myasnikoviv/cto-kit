@@ -105,7 +105,14 @@
   <script>
     let state = { journal: null, ledger: null, gate: "ALL" };
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const isFileLike = (s) => typeof s === "string" && !/\s/.test(s.trim()) && (s.includes("/") || /\.[a-z0-9]{1,8}$/i.test(s.trim()));
+    const COMPLETED_STATUSES = /^(?:DONE|ANSWERED|APPROVED|VERIFIED|PASSED|OK|CONFIRMED)$/i;
+    const statusPillClass = (s) => {
+      const v = String(s || "").trim().toUpperCase();
+      if (COMPLETED_STATUSES.test(v)) return "PASS";
+      if (/^(?:FAIL|FAILED|REJECTED|BLOCKED|ERROR)$/.test(v)) return "GAP";
+      return "PARTIAL";
+    };
+    const isFileLike = (s) => typeof s === "string" && (s.includes("/") || /\.[a-z0-9]{1,8}$/i.test(s.trim()));
     const isGlobLike = (s) => /[*?]/.test(String(s || ""));
     const isImageFile = (s) => /\.(?:png|jpe?g|webp|gif|svg)$/i.test(String(s || "").trim());
     const isVideoFile = (s) => /\.(?:mp4|webm|mov)$/i.test(String(s || "").trim());
@@ -127,8 +134,8 @@
       const handoffs = Array.isArray(t.handoffs) ? t.handoffs : [];
       return `<div class="sub-block"><h4>Required Handoff Chain</h4><div class="chain-strip">${chain.map((role, i) => {
         const passed = i === 0
-          ? handoffs.some((h) => String(h.from || "").toLowerCase() === String(role).toLowerCase())
-          : handoffs.some((h) => String(h.from || "").toLowerCase() === String(chain[i - 1]).toLowerCase() && String(h.to || "").toLowerCase() === String(role).toLowerCase());
+          ? handoffs.some((h) => String(h?.from || "").toLowerCase() === String(role).toLowerCase() && COMPLETED_STATUSES.test(String(h?.status || "")))
+          : handoffs.some((h) => String(h?.from || "").toLowerCase() === String(chain[i - 1]).toLowerCase() && String(h?.to || "").toLowerCase() === String(role).toLowerCase() && COMPLETED_STATUSES.test(String(h?.status || "")));
         return `${i > 0 ? "<span>→</span>" : ""}<span class="chain-node ${passed ? "done" : ""}">${passed ? "✓ " : ""}${esc(role)}</span>`;
       }).join("")}</div></div>`;
     };
@@ -213,7 +220,7 @@
             <div class="sub-block"><h4>Expected Artifacts</h4>${renderChips(t.expectedArtifacts)}</div>
             <div class="sub-block"><h4>Produced Artifacts</h4>${renderChips(t.artifacts, "Pending execution")}</div>
           </div>
-          ${t.handoffs?.length ? `<div class="sub-block"><h4>Role Handoffs (${t.handoffs.length})</h4>${t.handoffs.map((h) => `<div class="decision-item"><span class="status-pill PASS">${esc(h.status)}</span><span><strong>${esc(h.from)} → ${esc(h.to)}</strong>${h.evidence ? ` · ${esc(h.evidence)}` : ""}</span></div>`).join("")}</div>` : ""}
+          ${Array.isArray(t.handoffs) && t.handoffs.length ? `<div class="sub-block"><h4>Role Handoffs (${t.handoffs.length})</h4>${t.handoffs.filter(Boolean).map((h) => `<div class="decision-item"><span class="status-pill ${statusPillClass(h.status)}">${esc(h.status)}</span><span><strong>${esc(h.from)} → ${esc(h.to)}</strong>${h.evidence ? ` · ${esc(h.evidence)}` : ""}</span></div>`).join("")}</div>` : ""}
         </div>`;
       if (!modal.open) modal.showModal();
     }
@@ -251,22 +258,30 @@
           <div class="entry-body">
             <div style="font-size:13.5px;line-height:1.55;">${esc(e.summary)}</div>
             ${e.contextBrief ? `<div class="context-box"><h4>Pre-Intake / Decision Context Brief</h4><div>${esc(e.contextBrief)}</div></div>` : ""}
-            ${e.findings?.length ? `<div class="sub-block"><h4>Audit Parameters & Findings (${e.findings.length})</h4><table><thead><tr><th>Area / Parameter</th><th>Status</th><th>Observation & Gap</th><th>Rule / Skill</th></tr></thead><tbody>${e.findings.map((f) => `<tr><td><strong>${esc(f.area)}</strong></td><td><span class="status-pill ${esc(f.status || "PARTIAL")}">${esc(f.status || "INFO")}</span></td><td>${esc(f.observation || f.finding || "")}</td><td><code>${esc(f.rule || e.skillPath)}</code></td></tr>`).join("")}</tbody></table></div>` : ""}
-            ${e.decisions?.length ? `<div class="sub-block"><h4>Decisions & Rationale (${e.decisions.length})</h4><div class="decision-list">${e.decisions.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${esc(d.decision || d)}</strong>${d.rationale ? ` — <span style="color:var(--muted)">${esc(d.rationale)}</span>` : ""}</span></div>`).join("")}</div></div>` : ""}
+            ${(() => {
+              const findings = Array.isArray(e.findings) ? e.findings.filter((f) => f && typeof f === "object") : [];
+              return findings.length ? `<div class="sub-block"><h4>Audit Parameters & Findings (${findings.length})</h4><table><thead><tr><th>Area / Parameter</th><th>Status</th><th>Observation & Gap</th><th>Rule / Skill</th></tr></thead><tbody>${findings.map((f) => `<tr><td><strong>${esc(f.area)}</strong></td><td><span class="status-pill ${esc(f.status || "PARTIAL")}">${esc(f.status || "INFO")}</span></td><td>${esc(f.observation || f.finding || "")}</td><td><code>${esc(f.rule || e.skillPath)}</code></td></tr>`).join("")}</tbody></table></div>` : "";
+            })()}
+            ${(() => {
+              const decisions = Array.isArray(e.decisions) ? e.decisions.filter((d) => d !== null && d !== undefined) : [];
+              return decisions.length ? `<div class="sub-block"><h4>Decisions & Rationale (${decisions.length})</h4><div class="decision-list">${decisions.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${esc(typeof d === "object" ? d.decision : d)}</strong>${typeof d === "object" && d.rationale ? ` — <span style="color:var(--muted)">${esc(d.rationale)}</span>` : ""}</span></div>`).join("")}</div></div>` : "";
+            })()}
             ${e.mermaid ? `<div class="sub-block"><h4>Architecture / Process Flow</h4><div class="mermaid-box"><pre class="mermaid">${esc(e.mermaid)}</pre></div></div>` : ""}
-            ${e.ticketIds?.length ? `<div class="sub-block"><h4>Linked Ledger Tickets (click to inspect)</h4><div class="chip-list">${e.ticketIds.map((tid) => { const tk = ticketMap.get(tid); return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`; }).join("")}</div></div>` : ""}
+            ${Array.isArray(e.ticketIds) && e.ticketIds.length ? `<div class="sub-block"><h4>Linked Ledger Tickets (click to inspect)</h4><div class="chip-list">${e.ticketIds.map((tid) => { const tk = ticketMap.get(tid); return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`; }).join("")}</div></div>` : ""}
           </div>
         </article>
       `).join("");
 
       if (window.mermaid?.run) {
-        try { window.mermaid.run({ querySelector: ".mermaid" }); } catch {}
+        Promise.resolve(window.mermaid.run({ querySelector: ".mermaid" })).catch(() => {});
       }
     }
 
-    function loadScript(src) {
+    function loadScript(src, key) {
       return new Promise((resolve) => {
+        document.querySelectorAll(`script[data-dynamic="${key}"]`).forEach((el) => el.remove());
         const s = document.createElement("script");
+        s.dataset.dynamic = key;
         s.src = `${src}?t=${Date.now()}`;
         s.onload = () => resolve(true);
         s.onerror = () => resolve(false);
@@ -274,10 +289,25 @@
       });
     }
 
+    async function loadPair(jsonUrl, jsUrl, globalKey) {
+      if (location.protocol !== "file:") {
+        try {
+          const r = await fetch(`${jsonUrl}?t=${Date.now()}`, { cache: "no-store" });
+          if (r.ok) return await r.json();
+        } catch {}
+      }
+      window[globalKey] = undefined;
+      await loadScript(jsUrl, globalKey);
+      return window[globalKey] || null;
+    }
+
     async function boot() {
-      await Promise.all([loadScript("./cto-journal-data.js"), loadScript("./ledger-data.js")]);
-      state.journal = window.__CTO_JOURNAL__ || { entries: [] };
-      state.ledger = window.__LEDGER_DATA__ || { gates: [], tickets: [] };
+      const [journal, ledger] = await Promise.all([
+        loadPair("./journal.json", "./cto-journal-data.js", "__CTO_JOURNAL__"),
+        loadPair("./ledger.json", "./ledger-data.js", "__LEDGER_DATA__"),
+      ]);
+      state.journal = journal || { entries: [] };
+      state.ledger = ledger || { gates: [], tickets: [] };
       document.getElementById("project-name").textContent = `Glass-Box Journal · ${state.journal.project || state.ledger.project || "project"}`;
       document.getElementById("updated-at").textContent = state.journal.updatedAt ? `Updated ${state.journal.updatedAt.slice(0, 16).replace("T", " ")}` : "Loaded";
       render();
@@ -293,6 +323,6 @@
     });
     boot();
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js" defer onload="if(window.mermaid){mermaid.initialize({startOnLoad:false,theme:'dark'});if(document.querySelector('.mermaid'))mermaid.run({querySelector:'.mermaid'});}"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js" defer onload="if(window.mermaid){mermaid.initialize({startOnLoad:false,theme:'dark',securityLevel:'strict',htmlLabels:false});if(document.querySelector('.mermaid'))Promise.resolve(mermaid.run({querySelector:'.mermaid'})).catch(()=>{});}"></script>
 </body>
 </html>

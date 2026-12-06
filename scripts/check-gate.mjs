@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { hasOrderedSubsequence, mandatoryFloorFor } from "./chain-policy.mjs";
 
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
 const IGNORE_DIRS = new Set([
@@ -57,10 +58,21 @@ if (!gateId) {
 const checks = [];
 const check = (name, ok, detail) => checks.push({ name, ok: Boolean(ok), detail });
 
-const exists = (rel) => fs.existsSync(path.join(repoRoot, rel));
+const resolveRepoPath = (rel) => {
+  const raw = String(rel || "").trim();
+  if (!raw || path.isAbsolute(raw)) return null;
+  const resolved = path.resolve(repoRoot, raw);
+  const rootPrefix = repoRoot.endsWith(path.sep) ? repoRoot : `${repoRoot}${path.sep}`;
+  if (resolved !== repoRoot && !resolved.startsWith(rootPrefix)) return null;
+  return resolved;
+};
+const exists = (rel) => {
+  const full = resolveRepoPath(rel);
+  return Boolean(full && fs.existsSync(full));
+};
 const readText = (rel) => {
-  const full = path.join(repoRoot, rel);
-  return fs.existsSync(full) ? fs.readFileSync(full, "utf8") : "";
+  const full = resolveRepoPath(rel);
+  return full && fs.existsSync(full) ? fs.readFileSync(full, "utf8") : "";
 };
 
 function runGit(gitArgs) {
@@ -362,8 +374,8 @@ function artifactExistsNonEmpty(p) {
       return fs.existsSync(full) && fs.statSync(full).isFile() && fs.statSync(full).size > 0;
     });
   }
-  const full = path.isAbsolute(p) ? p : path.join(repoRoot, norm);
-  return fs.existsSync(full) && fs.statSync(full).isFile() && fs.statSync(full).size > 0;
+  const full = resolveRepoPath(norm);
+  return Boolean(full && fs.existsSync(full) && fs.statSync(full).isFile() && fs.statSync(full).size > 0);
 }
 
 // Canonical ledger (.cto-memory/reports/ledger.json)
@@ -711,45 +723,92 @@ const missingHandoffs = gateTickets.filter((t) => {
 }).map((t) => t.id);
 check(`All ${gateId} tickets have valid handoffs[]`, missingHandoffs.length === 0, missingHandoffs.length ? `Missing/malformed: ${missingHandoffs.join(", ")}` : "Complete");
 
+const COMPLETED_HANDOFF_STATUSES = new Set(["DONE", "ANSWERED", "APPROVED", "VERIFIED", "PASSED", "OK", "CONFIRMED"]);
 const chainGaps = [];
+const missingChainTickets = [];
+const floorViolations = [];
 for (const t of gateTickets) {
   const chain = Array.isArray(t.requiredChain) ? t.requiredChain : [];
-  if (chain.length >= 2) {
-    const handoffs = Array.isArray(t.handoffs) ? t.handoffs : [];
-    const missingPairs = [];
-    for (let i = 0; i < chain.length - 1; i += 1) {
-      const from = String(chain[i]).trim().toLowerCase();
-      const to = String(chain[i + 1]).trim().toLowerCase();
-      const hit = handoffs.some(
-        (h) =>
-          String(h?.from || "").trim().toLowerCase() === from &&
-          String(h?.to || "").trim().toLowerCase() === to &&
-          String(h?.status || "").trim().length > 0,
-      );
-      if (!hit) missingPairs.push(`${chain[i]}->${chain[i + 1]}`);
-    }
-    if (missingPairs.length) chainGaps.push(`${t.id}[${missingPairs.join(", ")}]`);
+  if (chain.length < 2) {
+    missingChainTickets.push(t.id);
+    continue;
   }
+  const lower = chain.map((r) => String(r).trim().toLowerCase());
+  const floor = mandatoryFloorFor(t);
+  if (floor && !hasOrderedSubsequence(lower, floor)) {
+    floorViolations.push(`${t.id}[expected>=${floor.join("->")}]`);
+    continue;
+  }
+  const handoffs = Array.isArray(t.handoffs) ? t.handoffs : [];
+  const missingPairs = [];
+  for (let i = 0; i < chain.length - 1; i += 1) {
+    const from = String(chain[i]).trim().toLowerCase();
+    const to = String(chain[i + 1]).trim().toLowerCase();
+    const hit = handoffs.some(
+      (h) =>
+        String(h?.from || "").trim().toLowerCase() === from &&
+        String(h?.to || "").trim().toLowerCase() === to &&
+        COMPLETED_HANDOFF_STATUSES.has(String(h?.status || "").trim().toUpperCase()) &&
+        typeof h?.evidence === "string" &&
+        h.evidence.trim().length > 0 &&
+        typeof h?.at === "string" &&
+        /^\d{4}-\d{2}-\d{2}/.test(h.at.trim()),
+    );
+    if (!hit) missingPairs.push(`${chain[i]}->${chain[i + 1]}`);
+  }
+  if (missingPairs.length) chainGaps.push(`${t.id}[${missingPairs.join(", ")}]`);
 }
-if (gateTickets.some((t) => Array.isArray(t.requiredChain) && t.requiredChain.length >= 2)) {
-  check(
-    `All ${gateId} tickets completed their requiredChain[] role handoffs`,
-    chainGaps.length === 0,
-    chainGaps.length ? `Uncompleted chain transitions: ${chainGaps.join("; ")}` : "All required role transitions recorded",
-  );
-}
+check(
+  `All ${gateId} tickets completed their requiredChain[] role handoffs`,
+  missingChainTickets.length === 0 && floorViolations.length === 0 && chainGaps.length === 0,
+  missingChainTickets.length
+    ? `Missing requiredChain[]: ${missingChainTickets.join(", ")}`
+    : floorViolations.length
+      ? `Mandatory role floor violated: ${floorViolations.join("; ")}`
+      : chainGaps.length
+        ? `Uncompleted/invalid chain transitions: ${chainGaps.join("; ")}`
+        : "All required role transitions recorded with completion status, evidence & timestamp",
+);
 
 const journalPath = path.join(repoRoot, ".cto-memory/reports/journal.json");
-if (fs.existsSync(journalPath)) {
+const journalDataJsPath = path.join(repoRoot, ".cto-memory/reports/cto-journal-data.js");
+if (!fs.existsSync(journalPath)) {
+  check(
+    `Glass-Box Decision Journal records ${gateId} reasoning & invoked skill`,
+    false,
+    "Missing .cto-memory/reports/journal.json (run cto-flow.mjs record-step)",
+  );
+} else {
   try {
-    const journalObj = JSON.parse(fs.readFileSync(journalPath, "utf8"));
+    const journalRaw = fs.readFileSync(journalPath, "utf8");
+    const journalObj = JSON.parse(journalRaw);
     const gateEntries = (Array.isArray(journalObj?.entries) ? journalObj.entries : []).filter(
-      (e) => e && e.gateId === gateId && typeof e.skillPath === "string" && e.skillPath.trim() && typeof e.summary === "string" && e.summary.trim().length >= 10,
+      (e) =>
+        e &&
+        e.gateId === gateId &&
+        e.kind !== "hitl-approval" &&
+        typeof e.skillPath === "string" &&
+        !e.skillPath.includes("..") &&
+        /^(?:skills|contracts|agents)\/[A-Za-z0-9._/-]+\.md$/i.test(e.skillPath.trim()) &&
+        typeof e.summary === "string" &&
+        e.summary.trim().length >= 10,
     );
+    const g2HasContext = gateId !== "G-2" || gateEntries.some((e) => {
+      const cb = typeof e.contextBrief === "string" ? e.contextBrief.trim() : "";
+      return cb.length >= 30 && !/^(?:none|n\/a|tbd|pending|not applicable)\b/i.test(cb);
+    });
+    const expectedJs = `window.__CTO_JOURNAL__ = ${JSON.stringify(journalObj)};\n`;
+    const journalJsSynced = fs.existsSync(journalDataJsPath) && fs.readFileSync(journalDataJsPath, "utf8") === expectedJs;
     check(
       `Glass-Box Decision Journal records ${gateId} reasoning & invoked skill`,
-      gateEntries.length > 0,
-      gateEntries.length > 0 ? `${gateEntries.length} journal entry(ies) for ${gateId}` : `Missing ${gateId} entry in .cto-memory/reports/journal.json (run cto-flow.mjs record-step)`,
+      gateEntries.length > 0 && g2HasContext && journalJsSynced,
+      gateEntries.length === 0
+        ? `Missing substantive ${gateId} record-step entry in .cto-memory/reports/journal.json`
+        : !g2HasContext
+          ? `G-2 journal entry missing Pre-Intake contextBrief (>= 30 chars)`
+          : !journalJsSynced
+            ? "cto-journal-data.js out of sync with journal.json (run cto-flow.mjs sync)"
+            : `${gateEntries.length} verified reasoning entry(ies) for ${gateId}`,
     );
   } catch (err) {
     check(`Glass-Box Decision Journal valid JSON`, false, err instanceof Error ? err.message : String(err));
@@ -985,14 +1044,17 @@ if (gateId === "G-2") {
   );
   const intakeQaText = readText(".cto-memory/reports/intake-qa.md");
   const contextSec = extractMarkdownSection(intakeQaText, /Pre-Intake\s+Context|Context\s+Brief/i);
-  const hasContextBrief = contextSec.length >= 30 || /\bContext\s*:/i.test(intakeQaText);
+  const contextInlineMatch = intakeQaText.match(/(?:^|\n)\s*(?:[-*]\s*)?\*{0,2}Context\s*:\*{0,2}\s*([^\n]+)/i);
+  const contextBody = (contextSec || (contextInlineMatch ? contextInlineMatch[1] : "")).replace(/^[-*#\s]+/, "").trim();
+  const contextDismissive = /^(?:none|n\/a|tbd|pending|not applicable)\b/i.test(contextBody);
+  const hasContextBrief = contextBody.length >= 30 && !contextDismissive;
   const hasQaPairs = /(?:\bQ1\b|Question\s*1|##\s*Questions)/i.test(intakeQaText) && /\b(?:Answer|Selected|Decision)\s*:\s*\S+/i.test(intakeQaText);
   const assumptionsSec = extractMarkdownSection(intakeQaText, /Assumptions|Gray\s+Areas|Edge\s+Cases/i);
   const assumptionBullets = (intakeQaText.match(/(?:^|\n)\s*[-*]\s*\*?\*?A\d+\b[^\n]{15,}/gi) || []).join("\n");
   const assumptionsBody = (assumptionsSec || assumptionBullets).trim();
   const assumptionsDismissive = /^(?:none|n\/a|tbd|not applicable|no assumptions)\b/i.test(assumptionsBody.replace(/^[-*#\s]+/, ""));
   const hasAssumptions = assumptionsBody.length >= 20 && !assumptionsDismissive;
-  const qaHasPlaceholder = /<(?:user answer|pending|TBD)>|\b(?:Answer|Selected|Decision)\s*:\s*(?:TBD|N\/A|pending)\s*(?:\n|$)/i.test(intakeQaText);
+  const qaHasPlaceholder = /<(?:user answer|pending|TBD)>|\b(?:Context|Answer|Selected|Decision)\s*:\s*(?:TBD|N\/A|pending|none)\b/i.test(intakeQaText);
   check(
     "G-2 PM Intake Q&A ticket with product-owner/user handoff",
     intakeTickets.length > 0 && hasPoHandoff,

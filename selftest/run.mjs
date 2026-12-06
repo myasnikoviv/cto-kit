@@ -35,20 +35,70 @@ function createTempGitRepo(branch = "feat/test") {
   return dir;
 }
 
-function writeLedger(repoDir, ledger) {
+function defaultChainFor(gateId, type) {
+  if (gateId === "G-1" && type === "audit") return ["auditor", "cto"];
+  if (gateId === "G-2" && type === "intake") return ["product-manager", "product-owner", "product-manager"];
+  if (gateId === "G-2") return ["product-manager", "architect", "product-owner"];
+  if (gateId === "G-3") return ["project-manager", "builder", "reviewer", "verifier", "project-manager"];
+  if (gateId === "G-4" && type === "e2e") return ["verifier", "project-manager", "cto"];
+  if (gateId === "G-4" && type === "security") return ["security-tester", "project-manager", "cto"];
+  if (gateId === "G-4" && type === "review") return ["reviewer", "project-manager", "cto"];
+  if (gateId === "G-4" && type === "retrospective") return ["project-manager", "cto"];
+  if (gateId === "G-5" && type === "bar-raiser") return ["bar-raiser", "cto"];
+  return ["orchestrator", "cto"];
+}
+
+function handoffsForChain(chain) {
+  const out = [];
+  for (let i = 0; i < chain.length - 1; i += 1) {
+    out.push({
+      from: chain[i],
+      to: chain[i + 1],
+      status: chain[i] === "product-owner" ? "ANSWERED" : "DONE",
+      evidence: `Verified transition ${chain[i]} -> ${chain[i + 1]}`,
+      at: "2026-12-06T10:00:00Z",
+    });
+  }
+  return out;
+}
+
+function writeLedger(repoDir, ledger, opts = {}) {
   const reportsDir = path.join(repoDir, ".cto-memory/reports");
   fs.mkdirSync(reportsDir, { recursive: true });
   fs.writeFileSync(path.join(reportsDir, "ledger.json"), JSON.stringify(ledger, null, 2));
+  if (!opts.skipJournal) {
+    const entries = (ledger.gates || []).map((g, idx) => ({
+      id: `J-${String(idx + 1).padStart(3, "0")}`,
+      kind: "reasoning-step",
+      gateId: g.id,
+      timestamp: "2026-12-06T10:00:00Z",
+      title: `Gate ${g.id} reasoning step`,
+      skillPath: g.id === "G-2" ? "skills/spec-intake/SKILL.md" : "skills/ticket-flow/SKILL.md",
+      summary: `Verified ${g.id} artifacts, constraints, and decisions.`,
+      contextBrief: g.id === "G-2" ? "Repo audit confirmed architecture constraints, design tokens, and protocol boundaries before intake." : "",
+      findings: [],
+      decisions: [{ decision: `Proceed with ${g.id}`, rationale: "All checks verified." }],
+      ticketIds: [],
+      mermaid: "",
+    }));
+    const journal = { project: ledger.project || "demo", updatedAt: "2026-12-06T10:00:00Z", entries };
+    fs.writeFileSync(path.join(reportsDir, "journal.json"), JSON.stringify(journal, null, 2) + "\n");
+    fs.writeFileSync(path.join(reportsDir, "cto-journal-data.js"), `window.__CTO_JOURNAL__ = ${JSON.stringify(journal)};\n`);
+  }
 }
 
 function makeTicket(overrides = {}) {
+  const gateId = overrides.gateId ?? "G-1";
+  const type = overrides.type ?? "task";
+  const requiredChain = overrides.requiredChain ?? defaultChainFor(gateId, type);
+  const handoffs = overrides.handoffs ?? (Array.isArray(requiredChain) && requiredChain.length >= 2 ? handoffsForChain(requiredChain) : [{ from: "orchestrator", to: "builder", status: "DONE", evidence: "ok", at: "2026-12-06T10:00:00Z" }]);
   return {
     id: "T-001",
     title: "Sample ticket",
-    type: "task",
+    type,
     status: "DONE",
     points: 1,
-    gateId: "G-1",
+    gateId,
     parentId: null,
     description: "Sample executable ticket description for deterministic test.",
     scope: ["Sample scope item"],
@@ -58,7 +108,8 @@ function makeTicket(overrides = {}) {
     expectedArtifacts: ["src/architecture.test.ts"],
     artifacts: ["src/architecture.test.ts"],
     executionLog: { durationMin: 2, attempts: 1, issuesHit: [], resolutions: [] },
-    handoffs: [{ from: "orchestrator", to: "builder", status: "DONE" }],
+    requiredChain,
+    handoffs,
     ...overrides,
   };
 }
@@ -513,8 +564,8 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
       expectedArtifacts: [".cto-memory/reports/intake-qa.md"],
       artifacts: [".cto-memory/reports/intake-qa.md"],
       handoffs: [
-        { from: "product-manager", to: "product-owner", status: "IN_REVIEW" },
-        { from: "product-owner", to: "product-manager", status: "ANSWERED" },
+        { from: "product-manager", to: "product-owner", status: "DONE", evidence: "Questions posted", at: "2026-12-06T10:00:00Z" },
+        { from: "product-owner", to: "product-manager", status: "ANSWERED", evidence: "Answers recorded in intake-qa.md", at: "2026-12-06T10:01:00Z" },
       ],
     });
     writeLedger(repo, {
@@ -874,7 +925,23 @@ test("cto-flow.mjs enforces mandatory requiredChain[] handoffs, HITL approvals, 
     run("git", ["commit", "-m", "baseline"], repo);
     const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
 
-    // 1. Shortened requiredChain on G-3 code ticket MUST be rejected by sync-ledger.mjs
+    // 1. Omitted or reversed or shortened requiredChain on G-3 code ticket MUST be rejected by sync-ledger.mjs
+    const tOmitted = makeTicket({ id: "T-30", gateId: "G-3", type: "task", frIds: ["FR-1"], ownedFiles: ["src/app.ts"], expectedArtifacts: ["src/app.ts"], artifacts: ["src/app.ts"] });
+    delete tOmitted.requiredChain;
+    writeLedger(repo, {
+      project: "flow-demo",
+      projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-06T10:00:00Z" },
+        { id: "G-2", status: "PASSED", hitlApprovedAt: "2026-12-06T10:05:00Z" },
+        { id: "G-3", status: "PENDING" },
+      ],
+      tickets: [tOmitted],
+    });
+    const omittedSync = run("node", [SYNC_LEDGER, "--repo", repo], repo);
+    assert.equal(omittedSync.code, 1, omittedSync.out);
+    assert.match(omittedSync.out, /missing mandatory requiredChain/);
+
     writeLedger(repo, {
       project: "flow-demo",
       projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
@@ -889,18 +956,47 @@ test("cto-flow.mjs enforces mandatory requiredChain[] handoffs, HITL approvals, 
           gateId: "G-3",
           type: "task",
           frIds: ["FR-1"],
-          requiredChain: ["project-manager", "builder"],
+          requiredChain: ["verifier", "reviewer", "builder", "project-manager"],
           ownedFiles: ["src/app.ts"],
           expectedArtifacts: ["src/app.ts"],
           artifacts: ["src/app.ts"],
         }),
       ],
     });
-    const shortChainSync = run("node", [SYNC_LEDGER, "--repo", repo], repo);
-    assert.equal(shortChainSync.code, 1, shortChainSync.out);
-    assert.match(shortChainSync.out, /cannot omit mandatory role "reviewer"/);
+    const reversedSync = run("node", [SYNC_LEDGER, "--repo", repo], repo);
+    assert.equal(reversedSync.code, 1, reversedSync.out);
+    assert.match(reversedSync.out, /violates mandatory ordered floor/);
 
-    // 2. Full requiredChain with incomplete handoffs + empty journal.json -> MUST FAIL G-3
+    // Direct check-gate.mjs invocation MUST also reject mandatory role floor violations even if ledger-data.js was synced manually
+    const spoofedLedger = {
+      project: "flow-demo",
+      projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-06T10:00:00Z" },
+        { id: "G-2", status: "PASSED", hitlApprovedAt: "2026-12-06T10:05:00Z" },
+        { id: "G-3", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({
+          id: "T-30",
+          gateId: "G-3",
+          type: "task",
+          frIds: ["FR-1"],
+          requiredChain: ["bot1", "bot2"],
+          handoffs: [{ from: "bot1", to: "bot2", status: "DONE", evidence: "fake", at: "2026-12-06T10:06:00Z" }],
+          ownedFiles: ["src/app.ts"],
+          expectedArtifacts: ["src/app.ts"],
+          artifacts: ["src/app.ts"],
+        }),
+      ],
+    };
+    writeLedger(repo, spoofedLedger);
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/ledger-data.js"), `window.__LEDGER_DATA__ = ${JSON.stringify(spoofedLedger)};\n`);
+    const directBypass = run("node", [CHECK_GATE, "G-3", "--repo", repo], repo);
+    assert.equal(directBypass.code, 1, directBypass.out);
+    assert.match(directBypass.out, /Mandatory role floor violated/);
+
+    // 2. Deleted journal.json + path traversal (/etc/passwd) + FAILED handoff status MUST FAIL
     writeLedger(repo, {
       project: "flow-demo",
       projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
@@ -916,23 +1012,54 @@ test("cto-flow.mjs enforces mandatory requiredChain[] handoffs, HITL approvals, 
           type: "task",
           frIds: ["FR-1"],
           requiredChain: ["project-manager", "builder", "reviewer", "verifier", "project-manager"],
-          handoffs: [{ from: "project-manager", to: "builder", status: "DONE", evidence: "Dispatched" }],
+          handoffs: [{ from: "project-manager", to: "builder", status: "DONE", evidence: "Dispatched", at: "2026-12-06T10:06:00Z" }],
+          ownedFiles: ["src/app.ts"],
+          expectedArtifacts: ["/etc/passwd"],
+          artifacts: ["/etc/passwd"],
+        }),
+      ],
+    }, { skipJournal: true });
+    fs.rmSync(path.join(repo, ".cto-memory/reports/journal.json"), { force: true });
+    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
+    const deletedJournalGate = run("node", [CHECK_GATE, "G-3", "--repo", repo], repo);
+    assert.equal(deletedJournalGate.code, 1, deletedJournalGate.out);
+    assert.match(deletedJournalGate.out, /\[FAIL\] All G-3 expectedArtifacts non-empty & recorded/);
+    assert.match(deletedJournalGate.out, /\[FAIL\] Glass-Box Decision Journal records G-3 reasoning & invoked skill/);
+
+    // 3. Reject missing flag values, non-array --findings, FAILED handoff status, and out-of-order handoffs
+    assert.equal(run("node", [CTO_FLOW, "record-step", "--gate", "G-3", "--title", "--skill", "skills/ticket-flow/SKILL.md", "--summary", "Valid summary text", "--repo", repo], repo).code, 1);
+    assert.equal(run("node", [CTO_FLOW, "record-step", "--gate", "G-3", "--title", "Bad", "--skill", "skills/ticket-flow/SKILL.md", "--summary", "Valid summary text", "--findings", '"not-an-array"', "--repo", repo], repo).code, 1);
+    assert.equal(run("node", [CTO_FLOW, "approve-hitl", "G-3", "--repo", repo], repo).code, 1);
+
+    writeLedger(repo, {
+      project: "flow-demo",
+      projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-06T10:00:00Z" },
+        { id: "G-2", status: "PASSED", hitlApprovedAt: "2026-12-06T10:05:00Z" },
+        { id: "G-3", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({
+          id: "T-30",
+          gateId: "G-3",
+          type: "task",
+          frIds: ["FR-1"],
+          requiredChain: ["project-manager", "builder", "reviewer", "verifier", "project-manager"],
+          handoffs: [{ from: "project-manager", to: "builder", status: "DONE", evidence: "Dispatched", at: "2026-12-06T10:06:00Z" }],
           ownedFiles: ["src/app.ts"],
           expectedArtifacts: ["src/app.ts"],
           artifacts: ["src/app.ts"],
         }),
       ],
-    });
+    }, { skipJournal: true });
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/journal.json"), JSON.stringify({ project: "flow-demo", updatedAt: "", entries: [] }));
-    const incompleteGate = run("node", [CTO_FLOW, "gate", "G-3", "--repo", repo], repo);
-    assert.equal(incompleteGate.code, 1, incompleteGate.out);
-    assert.match(incompleteGate.out, /\[FAIL\] All G-3 tickets completed their requiredChain\[\] role handoffs/);
-    assert.match(incompleteGate.out, /\[FAIL\] Glass-Box Decision Journal records G-3 reasoning & invoked skill/);
 
-    // 3. Invalid out-of-chain handoff MUST be rejected by cto-flow.mjs
-    const badHandoff = run("node", [CTO_FLOW, "handoff", "T-30", "--from", "builder", "--to", "cto", "--status", "DONE", "--evidence", "shortcut", "--repo", repo], repo);
-    assert.equal(badHandoff.code, 1, badHandoff.out);
-    assert.match(badHandoff.out, /is not in T-30\.requiredChain/);
+    // FAILED status and out-of-order handoff MUST be rejected
+    assert.equal(run("node", [CTO_FLOW, "handoff", "T-30", "--from", "builder", "--to", "reviewer", "--status", "FAILED", "--evidence", "broken", "--repo", repo], repo).code, 1);
+    const outOfOrder = run("node", [CTO_FLOW, "handoff", "T-30", "--from", "verifier", "--to", "project-manager", "--status", "DONE", "--evidence", "skip", "--repo", repo], repo);
+    assert.equal(outOfOrder.code, 1, outOfOrder.out);
+    assert.match(outOfOrder.out, /Out-of-order handoff/);
 
     // 4. Complete full chain via cto-flow.mjs handoff + record G-3 Glass-Box Journal entry -> PASS G-3
     assert.equal(run("node", [CTO_FLOW, "handoff", "T-30", "--from", "builder", "--to", "reviewer", "--status", "DONE", "--evidence", "Code implemented", "--repo", repo], repo).code, 0);
@@ -959,12 +1086,47 @@ test("cto-flow.mjs enforces mandatory requiredChain[] handoffs, HITL approvals, 
     const passGate = run("node", [CTO_FLOW, "gate", "G-3", "--repo", repo], repo);
     assert.equal(passGate.code, 0, passGate.out);
 
-    // 5. Verify cto-journal.html template structure
+    // 5. Behavioral VM check on templates/cto-journal.html (malformed findings, FAILED handoff pill, XSS/URI safety)
     const journalHtml = fs.readFileSync(path.join(KIT_DIR, "templates/cto-journal.html"), "utf8");
-    assert.match(journalHtml, /cto-journal-data\.js/);
-    assert.match(journalHtml, /ledger-data\.js/);
-    assert.match(journalHtml, /openTicketModal/);
-    assert.match(journalHtml, /ledger-viewer\.html\?ticket=/);
+    assert.match(journalHtml, /securityLevel:'strict',htmlLabels:false/);
+    const jScript = journalHtml.match(/<script>([\s\S]*?)<\/script>/);
+    assert.ok(jScript);
+    const jHelpers = jScript[1].slice(0, jScript[1].indexOf("function loadScript"));
+    const els = { "gate-strip": { innerHTML: "" }, timeline: { innerHTML: "" }, "ticket-modal": { innerHTML: "", open: false, showModal() {} } };
+    const jSandbox = {
+      location: { protocol: "file:" },
+      window: {},
+      document: { getElementById: (id) => els[id] || { innerHTML: "" } },
+    };
+    vm.runInNewContext(`${jHelpers}\nthis._exp = { state, render, openTicketModal, resolveArtifactHref, renderChain };`, jSandbox);
+    jSandbox._exp.state.ledger = {
+      gates: [{ id: "G-3", status: "PASSED" }],
+      tickets: [{
+        id: "T-30",
+        title: "Test",
+        status: "DONE",
+        requiredChain: ["builder", "reviewer"],
+        handoffs: [{ from: "builder", to: "reviewer", status: "FAILED", evidence: "err" }],
+      }],
+    };
+    jSandbox._exp.state.journal = {
+      entries: [{
+        id: "J-001",
+        gateId: "G-3",
+        skillPath: "skills/ticket-flow/SKILL.md",
+        title: "<script>xss</script>",
+        summary: "Summary",
+        findings: "not-an-array",
+        decisions: [null, { decision: "Ship", rationale: "Safe" }],
+        ticketIds: ["T-30"],
+      }],
+    };
+    jSandbox._exp.render();
+    assert.doesNotMatch(els.timeline.innerHTML, /<script>xss<\/script>/);
+    jSandbox._exp.openTicketModal("T-30");
+    assert.match(els["ticket-modal"].innerHTML, /status-pill GAP">FAILED/);
+    assert.doesNotMatch(els["ticket-modal"].innerHTML, /✓ builder/);
+    assert.equal(jSandbox._exp.resolveArtifactHref("data:text/html,boom"), "#");
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

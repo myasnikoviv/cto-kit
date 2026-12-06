@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { hasOrderedSubsequence, mandatoryFloorFor } from "./chain-policy.mjs";
 
 const ALLOWED_STATUSES = new Set(["BACKLOG", "TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"]);
 const ALLOWED_TYPES = new Set(["audit", "intake", "epic", "story", "task", "bug", "review", "security", "e2e", "retrospective", "self-healing", "bar-raiser"]);
@@ -116,22 +117,16 @@ for (const t of parsed.tickets) {
   if (t.acceptanceCriteria !== undefined && (!Array.isArray(t.acceptanceCriteria) || !t.acceptanceCriteria.every((x) => typeof x === "string"))) {
     errors.push(`${t.id}: acceptanceCriteria must be an array of strings`);
   }
-  if (t.requiredChain !== undefined) {
+  if (isLeafGateTicket && !Array.isArray(t.requiredChain)) {
+    errors.push(`${t.id}: executable gate ticket missing mandatory requiredChain[]`);
+  } else if (t.requiredChain !== undefined) {
     if (!Array.isArray(t.requiredChain) || t.requiredChain.length < 2 || !t.requiredChain.every((r) => typeof r === "string" && r.trim())) {
       errors.push(`${t.id}: requiredChain must be an array of >= 2 non-empty role names`);
     } else if (isLeafGateTicket) {
       const lower = t.requiredChain.map((r) => r.trim().toLowerCase());
-      if (t.gateId === "G-3" && ["task", "bug", "self-healing"].includes(t.type)) {
-        for (const reqRole of ["project-manager", "builder", "reviewer", "verifier"]) {
-          if (!lower.includes(reqRole)) {
-            errors.push(`${t.id}: G-3 code ticket requiredChain cannot omit mandatory role "${reqRole}"`);
-          }
-        }
-      }
-      if (t.type === "intake") {
-        if (!lower.includes("product-manager") || !lower.includes("product-owner")) {
-          errors.push(`${t.id}: intake ticket requiredChain must include product-manager and product-owner`);
-        }
+      const floor = mandatoryFloorFor(t);
+      if (floor && !hasOrderedSubsequence(lower, floor)) {
+        errors.push(`${t.id}: requiredChain [${t.requiredChain.join(" -> ")}] violates mandatory ordered floor [${floor.join(" -> ")}]`);
       }
     }
   }
