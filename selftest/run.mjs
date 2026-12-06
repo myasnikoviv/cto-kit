@@ -45,6 +45,7 @@ function defaultChainFor(gateId, type) {
   if (gateId === "G-4" && type === "review") return ["reviewer", "project-manager", "cto"];
   if (gateId === "G-4" && type === "retrospective") return ["project-manager", "cto"];
   if (gateId === "G-5" && type === "bar-raiser") return ["bar-raiser", "cto"];
+  if (gateId === "G-5") return ["project-manager", "cto"];
   return ["orchestrator", "cto"];
 }
 
@@ -85,6 +86,14 @@ function writeLedger(repoDir, ledger, opts = {}) {
     const journal = { project: ledger.project || "demo", updatedAt: "2026-12-06T10:00:00Z", entries };
     fs.writeFileSync(path.join(reportsDir, "journal.json"), JSON.stringify(journal, null, 2) + "\n");
     fs.writeFileSync(path.join(reportsDir, "cto-journal-data.js"), `window.__CTO_JOURNAL__ = ${JSON.stringify(journal)};\n`);
+  }
+  if (!opts.skipReceipt) {
+    const headSha = run("git", ["rev-parse", "HEAD"], repoDir).out.trim();
+    const treeSha = run("git", ["rev-parse", "HEAD^{tree}"], repoDir).out.trim();
+    const receipts = {
+      receipts: [{ headSha, treeSha, cleanTree: true, command: "npm test", exitCode: 0, ranAt: "2026-12-06T10:01:00Z" }],
+    };
+    fs.writeFileSync(path.join(reportsDir, "verification-receipts.json"), JSON.stringify(receipts, null, 2) + "\n");
   }
 }
 
@@ -187,7 +196,7 @@ test("check-gate.mjs G-1 rejects false-positive search.test.ts and enforces 3 au
       project: "demo",
       projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false },
       rulesMatrix: [{ rule: "Layer isolation", status: "GAP" }],
-      findings: [{ id: "F-1", area: "Documentation & Context", finding: "Missing ATL test", horizon: "Now", status: "OPEN" }],
+      findings: [{ id: "F-1", area: "Documentation & Context", finding: "Missing ATL test", horizon: "Now", status: "OPEN", ticketId: "T-01" }],
       gates: [{ id: "G-1", status: "PENDING", initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T12:00:00Z" }],
       tickets: [
         makeTicket({ id: "T-01", type: "audit", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
@@ -212,7 +221,7 @@ test("check-gate.mjs G-1 rejects false-positive search.test.ts and enforces 3 au
       project: "demo",
       projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false },
       rulesMatrix: [{ rule: "Layer isolation", status: "ENFORCED" }],
-      findings: [{ id: "F-1", area: "Documentation & Context", finding: "ATL added", horizon: "Now", status: "DONE" }],
+      findings: [{ id: "F-1", area: "Documentation & Context", finding: "ATL added", horizon: "Now", status: "DONE", ticketId: "T-03" }],
       gates: [{ id: "G-1", status: "PENDING", baselineSha, initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T12:00:00Z" }],
       tickets: [
         makeTicket({ id: "T-01", type: "audit", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
@@ -297,6 +306,34 @@ test("check-gate.mjs G-5 rejects NO-GO and REJECT even if ticket ID appears, and
     const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
 
     fs.mkdirSync(path.join(repo, ".cto-memory/reports"), { recursive: true });
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/cto-summary.html"), "<!doctype html><html><body>" + "x".repeat(120) + "</body></html>");
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/cto-summary-data.js"),
+      `const EN = {
+        title: "CTO Executive Summary Report",
+        lenses: [
+          { title: "Architecture", summary: "Hexagonal ports isolated cleanly.", info: { summary: "Architecture lens.", sections: [{ heading: "Details", bullets: ["Zero layer violations."] }] } },
+          { title: "Security", summary: "Zero high vulnerabilities.", info: { summary: "Security lens.", sections: [{ heading: "Details", bullets: ["0 blockers, 0 majors."] }] } },
+          { title: "Quality", summary: "Full automated coverage.", info: { summary: "Quality lens.", sections: [{ heading: "Details", bullets: ["All suites green."] }] } },
+          { title: "Operations", summary: "CI gates enforced.", info: { summary: "Operations lens.", sections: [{ heading: "Details", bullets: ["Deterministic checks active."] }] } }
+        ],
+        sections: [
+          { type: "kpi-strip", items: [{ label: "Tests", value: "10/10", info: { summary: "All automated verification suites passed cleanly.", sections: [{ heading: "Scope", bullets: ["Unit and ATL suites passed."] }] } }] },
+          { type: "radar-scorecard", axes: [{ label: "Arch", before: 50, after: 90, info: { summary: "Architecture fitness improved.", sections: [{ heading: "Delta", bullets: ["ATL enforced in CI."] }] } }] },
+          { type: "mermaid-tabs", tabs: [
+            { id: "before", label: "Before", code: "flowchart LR\\n A-->B", commentary: [{ heading: "Before", bullets: ["Legacy state."] }] },
+            { id: "after", label: "After", code: "flowchart LR\\n A-->C", commentary: [{ heading: "After", bullets: ["Clean boundaries."] }] },
+            { id: "target", label: "Target", code: "flowchart LR\\n A-->D", commentary: [{ heading: "Target", bullets: ["Scalable target."] }] }
+          ] },
+          { type: "roadmap-phases", phases: [{ title: "Next", items: [{ id: "T-90", title: "Production launch" }] }] },
+          { type: "time-budget", breakdown: [{ phase: "G-1", minutes: 5 }, { phase: "G-5", minutes: 5 }] },
+          { type: "pipeline", steps: [{ id: "G-5", name: "Sign-off" }] },
+          { type: "decision-log", items: [{ title: "ADR-1", summary: "Hexagonal ports isolated cleanly." }] }
+        ]
+      };
+      window.__CTO_SUMMARY__ = EN;
+      window.__CTO_SUMMARY_I18N__ = { en: EN };`,
+    );
     fs.writeFileSync(
       path.join(repo, ".cto-memory/reports/bar-raiser-report.md"),
       "Independent audit for T-99: Verdict: REJECT (NO-GO) due to 2 blockers.\n",
@@ -312,6 +349,7 @@ test("check-gate.mjs G-5 rejects NO-GO and REJECT even if ticket ID appears, and
         { id: "G-5", status: "PENDING" },
       ],
       tickets: [
+        makeTicket({ id: "T-90", status: "BACKLOG", gateId: null }),
         makeTicket({
           id: "T-99",
           type: "bar-raiser",
@@ -420,7 +458,10 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
       project: "demo-ui",
       projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
       rulesMatrix: [{ rule: "No inline styles", status: "ENFORCED" }],
-      findings: [{ id: "F-1", area: "UI & Design System", finding: "Verified tokens.css", horizon: "Now", status: "DONE" }],
+      findings: [
+        { id: "F-1", area: "UI & Design System", finding: "Verified tokens.css", horizon: "Now", status: "DONE", ticketId: "T-01A" },
+        { id: "F-2", area: "Documentation & Context", finding: "Doc audit verified", horizon: "Now", status: "DONE", ticketId: "T-01A" },
+      ],
       gates: [{ id: "G-1", status: "PENDING", baselineSha, initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T11:55:00Z" }, { id: "G-2", status: "PENDING" }],
       tickets: [
         makeTicket({ id: "T-01A", type: "audit", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
@@ -1123,6 +1164,7 @@ test("cto-flow.mjs enforces mandatory requiredChain[] handoffs, HITL approvals, 
     );
     assert.ok(fs.existsSync(path.join(repo, ".cto-memory/reports/cto-journal-data.js")));
 
+    assert.equal(run("node", [CTO_FLOW, "verify", "--cmd", "true", "--repo", repo], repo).code, 0);
     const passGate = run("node", [CTO_FLOW, "gate", "G-3", "--repo", repo], repo);
     assert.equal(passGate.code, 0, passGate.out);
 
@@ -1196,6 +1238,100 @@ test("cto-flow.mjs enforces mandatory requiredChain[] handoffs, HITL approvals, 
     assert.match(els["ticket-modal"].innerHTML, /status-pill GAP">FAILED/);
     assert.doesNotMatch(els["ticket-modal"].innerHTML, /✓ builder/);
     assert.equal(jSandbox._exp.resolveArtifactHref("data:text/html,boom"), "#");
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("check-gate.mjs & sync-ledger.mjs enforce verification receipts, real ATL assertions, God-file >350 LOC, bold G-4 blockers, and G-5 summary type", () => {
+  const repo = createTempGitRepo("feat/p0-hardening");
+  try {
+    fs.appendFileSync(path.join(repo, ".git/info/exclude"), "\n/.cto-memory/\n");
+    fs.mkdirSync(path.join(repo, "src"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+    fs.mkdirSync(path.join(repo, ".cto-memory/shared"), { recursive: true });
+    fs.mkdirSync(path.join(repo, ".cto-memory/reports"), { recursive: true });
+
+    // Empty test("todo", () => {}) ATL must fail G-1 assertion check; inverted HITL timestamps must fail; missing receipt must fail
+    fs.writeFileSync(path.join(repo, "src/architecture.test.ts"), 'test("todo", () => {});\n');
+    run("git", ["add", "src/architecture.test.ts"], repo);
+    run("git", ["commit", "-m", "empty atl"], repo);
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+
+    fs.writeFileSync(path.join(repo, ".cto-memory/shared/project-context.md"), "# Project Context\n## CI\nOnly mentioned CI.\n");
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/audit-security.md"), "# Security Audit\nVerified trust boundaries, dependency audit, and auth posture across all roots.\n");
+    writeLedger(repo, {
+      project: "p0-demo",
+      projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      rulesMatrix: [{ rule: "Boundaries", status: "ENFORCED" }],
+      findings: [{ id: "F-1", area: "Architecture", finding: "Unlinked finding", horizon: "Now", status: "OPEN" }],
+      gates: [{ id: "G-1", status: "PENDING", baselineSha, initApprovedAt: "2026-12-06T12:00:00Z", hitlApprovedAt: "2026-12-06T11:00:00Z" }],
+      tickets: [
+        makeTicket({ id: "T-01", type: "audit", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
+        makeTicket({ id: "T-02", type: "audit", gateId: "G-1", expectedArtifacts: [".cto-memory/reports/audit-security.md"], artifacts: [".cto-memory/reports/audit-security.md"] }),
+        makeTicket({ id: "T-03", type: "audit", gateId: "G-1", expectedArtifacts: ["src/architecture.test.ts"], artifacts: ["src/architecture.test.ts"] }),
+      ],
+    }, { skipReceipt: true });
+    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
+    const g1Bad = run("node", [CHECK_GATE, "G-1", "--repo", repo], repo);
+    assert.equal(g1Bad.code, 1, g1Bad.out);
+    assert.match(g1Bad.out, /\[FAIL\] G-1 ATL test contains executable assertions/);
+    assert.match(g1Bad.out, /\[FAIL\] G-1 verification receipt on current HEAD/);
+    assert.match(g1Bad.out, /\[FAIL\] G-1 Production Readiness findings\[\] populated/);
+    assert.match(g1Bad.out, /\[FAIL\] G-1 project-context\.md documents Code Roots, CI\/Supply-Chain & Documentation audit/);
+    assert.match(g1Bad.out, /\[FAIL\] G-1 Audit & Backlog HITL approved chronologically/);
+
+    // Newly added prod file > 350 LOC must fail G-3
+    fs.writeFileSync(path.join(repo, "src/godFile.ts"), Array.from({ length: 360 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n");
+    fs.writeFileSync(path.join(repo, "docs/SPEC.md"), "# Spec\n- FR-1: Check god file.\n- UC-1: Run flow.\n");
+    run("git", ["add", "src/godFile.ts", "docs/SPEC.md"], repo);
+    run("git", ["commit", "-m", "add god file"], repo);
+    writeLedger(repo, {
+      project: "p0-demo",
+      projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-06T10:00:00Z", hitlApprovedAt: "2026-12-06T10:05:00Z" },
+        { id: "G-2", status: "PASSED", hitlApprovedAt: "2026-12-06T10:10:00Z" },
+        { id: "G-3", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({ id: "T-10", gateId: "G-3", frIds: ["FR-1"], ucIds: ["UC-1"], ownedFiles: ["src/godFile.ts"], expectedArtifacts: ["src/godFile.ts"], artifacts: ["src/godFile.ts"] }),
+      ],
+    });
+    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
+    const g3God = run("node", [CHECK_GATE, "G-3", "--repo", repo], repo);
+    assert.equal(g3God.code, 1, g3God.out);
+    assert.match(g3God.out, /\[FAIL\] Code Quality: zero newly added prod source files > 350 LOC/);
+
+    // G-4 bold **Blockers:** 1 in security-report.md and missing positive verdict in review-report.md must fail
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/e2e-report.md"), "# E2E Report\n- UC-1: PASS verified end-to-end across backend API flow.\n");
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/security-report.md"), "# Security Report\nVerdict: PASS\n- **Blockers:** 1 critical SSRF issue discovered during red-team.\n");
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/review-report.md"), "# Review Report\nInspected all modules in src/ and noted several architectural observations without giving a final sign-off.\n");
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/retrospective.md"), "# Retrospective\nWhat went well: fast cycle. What to improve: add stricter receipt verification before handoff.\n");
+    writeLedger(repo, {
+      project: "p0-demo",
+      projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-06T10:00:00Z", hitlApprovedAt: "2026-12-06T10:05:00Z" },
+        { id: "G-2", status: "PASSED", hitlApprovedAt: "2026-12-06T10:10:00Z" },
+        { id: "G-3", status: "PASSED" },
+        { id: "G-4", status: "PENDING" },
+        { id: "G-5", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({ id: "T-20", type: "e2e", gateId: "G-4", expectedArtifacts: [".cto-memory/reports/e2e-report.md"], artifacts: [".cto-memory/reports/e2e-report.md"] }),
+        makeTicket({ id: "T-21", type: "security", gateId: "G-4", verdict: "PASS", blockers: 0, majors: 0, expectedArtifacts: [".cto-memory/reports/security-report.md"], artifacts: [".cto-memory/reports/security-report.md"] }),
+        makeTicket({ id: "T-22", type: "review", gateId: "G-4", blockers: 0, majors: 0, expectedArtifacts: [".cto-memory/reports/review-report.md"], artifacts: [".cto-memory/reports/review-report.md"] }),
+        makeTicket({ id: "T-23", type: "retrospective", gateId: "G-4", expectedArtifacts: [".cto-memory/reports/retrospective.md"], artifacts: [".cto-memory/reports/retrospective.md"] }),
+        makeTicket({ id: "T-24", type: "summary", gateId: "G-5", expectedArtifacts: [".cto-memory/reports/cto-summary.html"], artifacts: [".cto-memory/reports/cto-summary.html"] }),
+      ],
+    });
+    // Also proves sync-ledger.mjs accepts type="summary" in G-5
+    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
+    const g4Bad = run("node", [CHECK_GATE, "G-4", "--repo", repo], repo);
+    assert.equal(g4Bad.code, 1, g4Bad.out);
+    assert.match(g4Bad.out, /\[FAIL\] Security report substantive & matches PASS verdict/);
+    assert.match(g4Bad.out, /\[FAIL\] Review report substantive & matches clean verdict/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

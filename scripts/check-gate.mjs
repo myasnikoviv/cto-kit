@@ -858,9 +858,33 @@ if (!fs.existsSync(journalPath)) {
 }
 
 const missingExecLog = gateTickets
-  .filter((t) => !t.executionLog || typeof t.executionLog.durationMin !== "number" || !Number.isFinite(t.executionLog.durationMin) || t.executionLog.durationMin < 0)
+  .filter((t) => !t.executionLog || typeof t.executionLog.durationMin !== "number" || !Number.isFinite(t.executionLog.durationMin) || t.executionLog.durationMin <= 0)
   .map((t) => t.id);
-check(`All ${gateId} tickets have valid executionLog`, missingExecLog.length === 0, missingExecLog.length ? `Missing/invalid durationMin: ${missingExecLog.join(", ")}` : "Complete");
+check(`All ${gateId} tickets have valid executionLog (durationMin > 0)`, missingExecLog.length === 0, missingExecLog.length ? `Missing/invalid durationMin: ${missingExecLog.join(", ")}` : "Complete");
+
+function checkVerificationReceipt(stageLabel) {
+  const receiptsPath = path.join(repoRoot, ".cto-memory/reports/verification-receipts.json");
+  const headRes = runGit(["rev-parse", "HEAD"]);
+  const currentHead = headRes.ok ? headRes.out.trim() : "";
+  if (!fs.existsSync(receiptsPath)) {
+    check(`${stageLabel} verification receipt on current HEAD (cto-flow.mjs verify)`, false, "Missing .cto-memory/reports/verification-receipts.json — run: node .cto-kit/scripts/cto-flow.mjs verify --cmd \"<test/build cmd>\"");
+    return;
+  }
+  try {
+    const data = JSON.parse(fs.readFileSync(receiptsPath, "utf8"));
+    const list = Array.isArray(data?.receipts) ? data.receipts : [];
+    const valid = list.filter((r) => r && r.headSha === currentHead && r.exitCode === 0 && r.cleanTree === true && typeof r.command === "string" && r.command.trim().length > 0);
+    check(
+      `${stageLabel} verification receipt on current HEAD (cto-flow.mjs verify)`,
+      valid.length > 0,
+      valid.length > 0
+        ? `${valid.length} passing clean-tree receipt(s) for HEAD ${currentHead.slice(0, 7)}`
+        : `No passing clean-tree receipt for HEAD ${currentHead.slice(0, 7)} (found ${list.length} total) — re-run cto-flow.mjs verify after committing`,
+    );
+  } catch (err) {
+    check(`${stageLabel} verification receipt valid JSON`, false, err instanceof Error ? err.message : String(err));
+  }
+}
 
 const missingArtifacts = [];
 for (const t of gateTickets) {
@@ -904,9 +928,10 @@ if (gateId === "G-1") {
       const headFiles = new Set(runGit(["ls-tree", "-r", "--name-only", "HEAD"]).out.split("\n").filter(Boolean));
       const uncommitted = atlFiles.filter((f) => !headFiles.has(f));
       check("G-1 ATL baseline committed to HEAD", uncommitted.length === 0, uncommitted.length ? `Commit ATL baseline to HEAD: ${uncommitted.join(", ")}` : "Committed in HEAD");
-      const hasRealAssertions = atlFiles.some((f) => /\b(?:expect|assert|assertEquals|assertTrue|test|it)\s*\(|@Test\b/i.test(readText(f)));
-      check("G-1 ATL test contains executable assertions", hasRealAssertions, hasRealAssertions ? "Verified assertions" : "ATL test file has no assertions");
+      const hasRealAssertions = atlFiles.some((f) => /\b(?:expect|assert|assertEquals|assertTrue|assertFalse|assertThat|assert_eq|assert_ne|toBe|toEqual|toThrow|toContain|toMatch|toHaveLength)\s*\(|assert\s+\S|\bt\.(?:Fatal|Fatalf|Error|Errorf)\s*\(/i.test(readText(f)));
+      check("G-1 ATL test contains executable assertions", hasRealAssertions, hasRealAssertions ? "Verified assertions" : "ATL test file has no real assertion calls");
     }
+    checkVerificationReceipt("G-1");
     const auditTickets = gateTickets.filter((t) => t.type === "audit");
     check("G-1 has >= 3 atomic audit tickets (Code/CI/ATL, Docs/DX/UI, Security/AI)", auditTickets.length >= 3, `${auditTickets.length} audit ticket(s)`);
     const secAuditText = readText(".cto-memory/reports/audit-security.md");
@@ -914,15 +939,36 @@ if (gateId === "G-1") {
     const rulesMatrix = Array.isArray(ledger?.rulesMatrix) ? ledger.rulesMatrix : [];
     check("G-1 Docs vs CI rulesMatrix[] populated in ledger.json", rulesMatrix.length > 0, `${rulesMatrix.length} rule(s) audited`);
     const findingsArr = Array.isArray(ledger?.findings) ? ledger.findings : [];
-    check("G-1 Production Readiness findings[] populated in ledger.json", findingsArr.length > 0, `${findingsArr.length} finding(s) recorded`);
+    const hasDocFinding = findingsArr.some((f) => /doc|context/i.test(String(f?.area || "")));
+    const ticketIdSet = new Set(tickets.map((t) => t.id));
+    const unlinkedFindings = findingsArr
+      .filter((f) => typeof f?.ticketId !== "string" || !ticketIdSet.has(f.ticketId))
+      .map((f) => f?.id || "?");
+    check(
+      "G-1 Production Readiness findings[] populated, includes doc-audit & links to ledger tickets",
+      findingsArr.length > 0 && hasDocFinding && unlinkedFindings.length === 0,
+      findingsArr.length === 0
+        ? "0 findings recorded"
+        : !hasDocFinding
+          ? "Missing doc-audit finding (area matching Documentation/Context)"
+          : unlinkedFindings.length
+            ? `Finding(s) missing valid ticketId in ledger.tickets[]: ${unlinkedFindings.join(", ")}`
+            : `${findingsArr.length} finding(s) linked to tickets`,
+    );
     const g1GateSha = gatesArr.find((g) => g.id === "G-1")?.baselineSha;
     check("G-1 gates[G-1].baselineSha recorded & valid git ref", verifyGitRef(g1GateSha), g1GateSha ? `sha=${g1GateSha}` : "Missing gates[G-1].baselineSha");
   }
   check("Shared project-context.md exists", artifactExistsNonEmpty(".cto-memory/shared/project-context.md"), ".cto-memory/shared/project-context.md");
   const ctxText = readText(".cto-memory/shared/project-context.md");
   if (track === "B") {
-    const hasCiOrRoots = /(?:CI|Workflow|Code\s+Roots|npm\s+audit|Supply[- ]Chain|Documentation|Doc[- ]Audit)/i.test(ctxText);
-    check("G-1 project-context.md documents Code Roots / CI / Documentation audit", ctxText.length >= 100 && hasCiOrRoots, `len=${ctxText.length}, ciOrRoots=${hasCiOrRoots}`);
+    const hasCodeRoots = /(?:code\s+roots?|director(?:y|ies)|module\s+map|file\s+structure|monorepo)/i.test(ctxText);
+    const hasCiAudit = /(?:\bci\b|workflow|\.github\/workflows|npm\s+audit|supply[- ]chain)/i.test(ctxText);
+    const hasDocAudit = /(?:doc(?:umentation)?[- ]audit|doc\s+freshness|stale\s+docs?|documentation\s+gaps?|readme)/i.test(ctxText);
+    check(
+      "G-1 project-context.md documents Code Roots, CI/Supply-Chain & Documentation audit",
+      ctxText.length >= 100 && hasCodeRoots && hasCiAudit && hasDocAudit,
+      `len=${ctxText.length}, codeRoots=${hasCodeRoots}, ci=${hasCiAudit}, docAudit=${hasDocAudit}`,
+    );
   }
   if (hasWebUi) {
     const uiSec = extractMarkdownSection(ctxText, /ui\s*(?:&|\/|and)?\s*design[- ]?system|frontend\s+styling|design\s+system/i);
@@ -941,10 +987,15 @@ if (gateId === "G-1") {
     g1InitHitl ? `Init approved at ${g1Gate.initApprovedAt}` : "Pause before initializing ledger.json and set gates[G-1].initApprovedAt",
   );
   const g1Hitl = typeof g1Gate?.hitlApprovedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(g1Gate.hitlApprovedAt.trim());
+  const g1ChronoOk = !g1InitHitl || !g1Hitl || Date.parse(g1Gate.initApprovedAt) <= Date.parse(g1Gate.hitlApprovedAt);
   check(
-    "G-1 Audit & Backlog HITL approved (gates[G-1].hitlApprovedAt)",
-    g1Hitl,
-    g1Hitl ? `Approved at ${g1Gate.hitlApprovedAt}` : "Pause after presenting audit links and set gates[G-1].hitlApprovedAt",
+    "G-1 Audit & Backlog HITL approved chronologically (gates[G-1].hitlApprovedAt >= initApprovedAt)",
+    g1Hitl && g1ChronoOk,
+    !g1Hitl
+      ? "Pause after presenting audit links and set gates[G-1].hitlApprovedAt"
+      : !g1ChronoOk
+        ? `initApprovedAt (${g1Gate.initApprovedAt}) > hitlApprovedAt (${g1Gate.hitlApprovedAt})`
+        : `Approved at ${g1Gate.hitlApprovedAt}`,
   );
 }
 
@@ -1350,11 +1401,26 @@ if (gateId === "G-3") {
       hasHitl ? `Approved at ${g2Gate.hitlApprovedAt}` : "Missing gates[G-2].hitlApprovedAt",
     );
   }
+  if (baseBranch) {
+    const addedFilesRes = runGit(["diff", "--name-only", "--diff-filter=A", `${baseBranch}...HEAD`]);
+    if (addedFilesRes.ok && addedFilesRes.out) {
+      const godFiles = [];
+      for (const rel of addedFilesRes.out.split("\n").map((s) => s.trim()).filter(Boolean)) {
+        if (rel.startsWith(".cto-memory/") || rel.startsWith(".cto-kit/") || /\.(?:test|spec)\.[A-Za-z0-9]+$/i.test(rel)) continue;
+        if (!/\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|kt|swift|cs)$/i.test(rel)) continue;
+        const lines = readText(rel).split("\n").length;
+        if (lines > 350) godFiles.push(`${rel}(${lines}L)`);
+      }
+      check("Code Quality: zero newly added prod source files > 350 LOC", godFiles.length === 0, godFiles.length ? `God-file(s) > 350 LOC: ${godFiles.join(", ")}` : "All newly added prod files <= 350 LOC");
+    }
+  }
+  checkVerificationReceipt("G-3");
   runAntiCheatAndHygieneChecks();
 }
 
 if (gateId === "G-4") {
   checkFeatureBranch(baseBranch);
+  checkVerificationReceipt("G-4");
   runAntiCheatAndHygieneChecks();
   const openSelfHealing = tickets.filter((t) => t.type === "self-healing" && t.status !== "DONE").map((t) => `${t.id}(${t.status})`);
   check("Zero open self-healing tickets (including BACKLOG)", openSelfHealing.length === 0, openSelfHealing.length ? `Open: ${openSelfHealing.join(", ")}` : "All resolved");
@@ -1432,8 +1498,9 @@ if (gateId === "G-4") {
     check("Security Red-Team PASS (explicit 0 Blocker/Major)", secPass,
       secTicket ? `${secTicket.id} verdict=${secTicket.verdict}, B:${secTicket.blockers}, M:${secTicket.majors}` : "Missing type=\"security\" ticket");
     const secReportText = readText(".cto-memory/reports/security-report.md");
-    const secReportConflict = /(?:verdict|status)[^\n]{0,30}\b(?:BLOCK|FAIL|REJECT)\b|\b(?:blockers?|majors?)\s*:\s*[1-9]\d*/i.test(secReportText);
-    const secReportOk = secReportText.trim().length >= 80 && /\bPASS\b/i.test(secReportText) && !secReportConflict;
+    const secReportNorm = secReportText.replace(/[*_`]/g, "");
+    const secReportConflict = /(?:verdict|status)[^\n]{0,30}\b(?:BLOCK|FAIL|REJECT)\b|\b(?:blockers?|majors?)\s*:\s*[1-9]\d*/i.test(secReportNorm);
+    const secReportOk = secReportText.trim().length >= 80 && /\bPASS\b/i.test(secReportNorm) && !secReportConflict;
     check("Security report substantive & matches PASS verdict (.cto-memory/reports/security-report.md)", secReportOk,
       !secReportText ? "Missing .cto-memory/reports/security-report.md" : `len=${secReportText.trim().length}, conflict=${secReportConflict}`);
   }
@@ -1445,10 +1512,12 @@ if (gateId === "G-4") {
   check("Independent Review DONE (explicit 0 Blocker/Major)", revClean,
     revTicket ? `${revTicket.id} (B:${revTicket.blockers}, M:${revTicket.majors})` : "Missing type=\"review\" ticket");
   const revReportText = readText(".cto-memory/reports/review-report.md");
-  const revReportConflict = /(?:verdict|status)[^\n]{0,30}\b(?:FAIL|REJECT|BLOCK)\b|\b(?:blockers?|majors?)\s*:\s*[1-9]\d*/i.test(revReportText);
-  const revReportOk = revReportText.trim().length >= 80 && !revReportConflict;
+  const revReportNorm = revReportText.replace(/[*_`]/g, "");
+  const revReportConflict = /(?:verdict|status)[^\n]{0,30}\b(?:FAIL|REJECT|BLOCK)\b|\b(?:blockers?|majors?)\s*:\s*[1-9]\d*/i.test(revReportNorm);
+  const revReportPositive = /\b(?:PASS|PASSED|APPROVE|APPROVED|CLEAN|0\s+blockers?)\b/i.test(revReportNorm);
+  const revReportOk = revReportText.trim().length >= 80 && revReportPositive && !revReportConflict;
   check("Review report substantive & matches clean verdict (.cto-memory/reports/review-report.md)", revReportOk,
-    !revReportText ? "Missing .cto-memory/reports/review-report.md" : `len=${revReportText.trim().length}, conflict=${revReportConflict}`);
+    !revReportText ? "Missing .cto-memory/reports/review-report.md" : `len=${revReportText.trim().length}, positive=${revReportPositive}, conflict=${revReportConflict}`);
 
   const retroTicket = gateTickets.filter((t) => t.type === "retrospective").slice(-1)[0];
   check("Milestone Retrospective ticket DONE", Boolean(retroTicket), retroTicket ? `${retroTicket.id} DONE` : "Missing type=\"retrospective\" ticket");
@@ -1461,6 +1530,7 @@ if (gateId === "G-4") {
 
 if (gateId === "G-5") {
   checkFeatureBranch(baseBranch);
+  checkVerificationReceipt("G-5");
   runAntiCheatAndHygieneChecks();
   const openSelfHealing = tickets.filter((t) => t.type === "self-healing" && t.status !== "DONE").map((t) => `${t.id}(${t.status})`);
   check("Zero open self-healing tickets (including BACKLOG)", openSelfHealing.length === 0, openSelfHealing.length ? `Open: ${openSelfHealing.join(", ")}` : "All resolved");
@@ -1507,9 +1577,9 @@ if (gateId === "G-5") {
   const reportFresh = reportText.length >= 50 && (!brTicket || (Boolean(verdictLineRe && verdictLineRe.test(reportText)) && !negativeVerdictRe.test(reportText)));
   check("Latest Bar-Raiser report saved & matches latest verdict", reportFresh, reportFresh ? latestReportRel : `Missing, empty, or conflicting ${latestReportRel}`);
 
-  // Validate CTO Executive Summary when present (or required by G-5 summary ticket)
+  // Validate CTO Executive Summary (mandatory on Track B; conditional on Track A)
   const hasSummaryTicket = gateTickets.some((t) => (Array.isArray(t.expectedArtifacts) ? t.expectedArtifacts : []).some((a) => String(typeof a === "string" ? a : a?.path || "").includes("cto-summary-data.js")));
-  if (hasSummaryTicket || exists(".cto-memory/reports/cto-summary-data.js")) {
+  if (track === "B" || hasSummaryTicket || exists(".cto-memory/reports/cto-summary-data.js")) {
     const checkSummaryScript = path.join(path.dirname(new URL(import.meta.url).pathname), "check-summary.mjs");
     try {
       execFileSync(process.execPath, [checkSummaryScript, "--repo", repoRoot], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });

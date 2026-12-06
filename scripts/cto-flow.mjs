@@ -513,6 +513,9 @@ if (cmd === "verify") {
     process.exit(1);
   }
   const headSha = execFileSync("git", ["-C", repoRoot, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const treeSha = execFileSync("git", ["-C", repoRoot, "rev-parse", "HEAD^{tree}"], { encoding: "utf8" }).trim();
+  const dirtyProd = execFileSync("git", ["-C", repoRoot, "status", "--porcelain", "--", ".", ":!.cto-memory"], { encoding: "utf8" }).trim();
+  const cleanTree = dirtyProd.length === 0;
   let exitCode = 0;
   try {
     execFileSync(process.env.SHELL || "/bin/sh", ["-c", verifyCmd], { cwd: repoRoot, stdio: "inherit" });
@@ -522,9 +525,9 @@ if (cmd === "verify") {
   const receiptsPath = path.join(repoRoot, ".cto-memory/reports/verification-receipts.json");
   const receipts = loadJson(receiptsPath, { receipts: [] });
   if (!Array.isArray(receipts.receipts)) receipts.receipts = [];
-  receipts.receipts.push({ headSha, command: verifyCmd, exitCode, ranAt: new Date().toISOString() });
+  receipts.receipts.push({ headSha, treeSha, cleanTree, command: verifyCmd, exitCode, ranAt: new Date().toISOString() });
   writeJsonAtomic(receiptsPath, receipts);
-  console.log(`Recorded verification receipt for HEAD ${headSha.slice(0, 7)}: exitCode=${exitCode}`);
+  console.log(`Recorded verification receipt for HEAD ${headSha.slice(0, 7)} (cleanTree=${cleanTree}): exitCode=${exitCode}`);
   process.exit(exitCode);
 }
 
