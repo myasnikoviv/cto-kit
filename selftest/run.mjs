@@ -141,6 +141,9 @@ function writeLedger(repoDir, ledger, opts = {}) {
         ticketIds: [],
         fileTree: g.id === "G-1" ? [{ dir: "src/", layer: "App", files: [{ path: "src/architecture.test.ts", role: "ATL", loc: 10, issues: [] }] }] : [],
         mermaid: g.id === "G-1" ? "flowchart LR\n  A[App] --> B[Service]" : "",
+        diagramBreakdown: g.id === "G-1" ? { howItWorks: "App routes requests through a clean service layer with isolated domain boundaries.", pros: ["Clean ports"], cons: ["Legacy debt tracked"] } : undefined,
+        directoryAudit: g.id === "G-1" ? { verdict: "PARTIAL", summary: "Directories separate UI and services cleanly, with minor legacy coupling logged.", linkedTickets: [] } : undefined,
+        aiPipelineAudit: g.id === "G-1" && ledger.projectProfile?.hasAiPipeline ? { verdict: "PARTIAL", summary: "AI adapter is isolated behind a port, with guardrails tracked in backlog.", gaps: ["Add guardrails"], linkedTickets: [] } : undefined,
       })),
       ...hitlJournalEntries,
     ];
@@ -230,6 +233,22 @@ test("sync-ledger.mjs rejects duplicate IDs, oversized gate tickets, and concurr
     assert.match(res.out, /executable gate ticket missing non-empty acceptanceCriteria\[\]/);
     assert.match(res.out, /executable gate ticket missing non-empty verificationCommands\[\]/);
     assert.match(res.out, /Concurrent IN_PROGRESS ownedFiles overlap/);
+
+    // Stub BACKLOG ticket missing scope/AC/verificationCommands MUST fail sync-ledger.mjs
+    writeLedger(repo, {
+      project: "demo",
+      projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false },
+      gates: [{ id: "G-1", status: "PENDING" }],
+      tickets: [
+        { id: "B-1", title: "Stub backlog", type: "task", status: "BACKLOG", points: 1, gateId: null, parentId: null, description: "Too short" },
+      ],
+    });
+    const stubBacklog = run("node", [SYNC_LEDGER, "--repo", repo], repo);
+    assert.equal(stubBacklog.code, 1, stubBacklog.out);
+    assert.match(stubBacklog.out, /BACKLOG ticket missing substantive description/);
+    assert.match(stubBacklog.out, /BACKLOG ticket missing non-empty scope\[\]/);
+    assert.match(stubBacklog.out, /BACKLOG ticket missing non-empty acceptanceCriteria\[\]/);
+    assert.match(stubBacklog.out, /BACKLOG ticket missing non-empty verificationCommands\[\]/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

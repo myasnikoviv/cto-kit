@@ -179,6 +179,18 @@ function validateJournalLocalization(entries, rel) {
         errors.push(`Localization parity error in ${rel}[${id}].ru.diagramBreakdown: missing translated howItWorks`);
       }
     }
+    if (je.directoryAudit && typeof je.directoryAudit === "object") {
+      const rd = ru.directoryAudit;
+      if (!rd || typeof rd !== "object" || !hasCyrillic(rd.summary)) {
+        errors.push(`Localization parity error in ${rel}[${id}].ru.directoryAudit: missing translated summary`);
+      }
+    }
+    if (je.aiPipelineAudit && typeof je.aiPipelineAudit === "object") {
+      const ra = ru.aiPipelineAudit;
+      if (!ra || typeof ra !== "object" || !hasCyrillic(ra.summary)) {
+        errors.push(`Localization parity error in ${rel}[${id}].ru.aiPipelineAudit: missing translated summary`);
+      }
+    }
   }
 }
 

@@ -121,6 +121,21 @@ for (const t of parsed.tickets) {
   if (t.points !== undefined && (typeof t.points !== "number" || !Number.isFinite(t.points) || t.points < 1)) {
     errors.push(`${t.id}: invalid points "${t.points}"`);
   }
+  const isLeafBacklogTicket = t.status === "BACKLOG" && t.type !== "epic" && !(t.type === "story" && parentIds.has(t.id));
+  if (isLeafBacklogTicket) {
+    if (typeof t.description !== "string" || t.description.trim().length < 20) {
+      errors.push(`${t.id}: BACKLOG ticket missing substantive description (>= 20 chars)`);
+    }
+    if (!Array.isArray(t.scope) || t.scope.length === 0) {
+      errors.push(`${t.id}: BACKLOG ticket missing non-empty scope[]`);
+    }
+    if (!Array.isArray(t.acceptanceCriteria) || t.acceptanceCriteria.length === 0) {
+      errors.push(`${t.id}: BACKLOG ticket missing non-empty acceptanceCriteria[]`);
+    }
+    if (!Array.isArray(t.verificationCommands) || t.verificationCommands.length === 0) {
+      errors.push(`${t.id}: BACKLOG ticket missing non-empty verificationCommands[]`);
+    }
+  }
   const isLeafGateTicket = t.gateId && t.status !== "BACKLOG" && t.type !== "epic" && !(t.type === "story" && parentIds.has(t.id));
   if (isLeafGateTicket && (typeof t.points !== "number" || t.points > 2)) {
     errors.push(`${t.id}: executable gate ticket must be 1–2 pts (got ${t.points})`);

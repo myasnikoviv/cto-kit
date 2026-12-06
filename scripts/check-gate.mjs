@@ -941,7 +941,12 @@ if (!fs.existsSync(journalPath)) {
         Array.isArray(e.findings) && e.findings.length > 0 &&
         Array.isArray(e.decisions) && e.decisions.length > 0 &&
         Array.isArray(e.fileTree) && e.fileTree.length > 0 &&
-        typeof e.mermaid === "string" && e.mermaid.trim().length >= 15,
+        typeof e.mermaid === "string" && e.mermaid.trim().length >= 15 &&
+        typeof e.diagramBreakdown?.howItWorks === "string" && e.diagramBreakdown.howItWorks.trim().length >= 30 &&
+        Array.isArray(e.diagramBreakdown?.pros) && e.diagramBreakdown.pros.length > 0 &&
+        Array.isArray(e.diagramBreakdown?.cons) && e.diagramBreakdown.cons.length > 0 &&
+        typeof e.directoryAudit?.summary === "string" && e.directoryAudit.summary.trim().length >= 30 &&
+        (!hasAiPipeline || (typeof e.aiPipelineAudit?.summary === "string" && e.aiPipelineAudit.summary.trim().length >= 30)),
     );
     const expectedJsPrefix = `window.__CTO_JOURNAL__ = ${JSON.stringify(journalObj)};\n`;
     const journalJsSynced = fs.existsSync(journalDataJsPath) && fs.readFileSync(journalDataJsPath, "utf8").startsWith(expectedJsPrefix);

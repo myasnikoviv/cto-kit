@@ -164,6 +164,8 @@
         colRule: "Rule / Skill",
         decisionsTitle: (n) => `Decisions & Rationale (${n})`,
         diagramTitle: "Architecture & Directory ATL Map",
+        dirAuditTitle: "Directory Layout & Domain Separation Audit",
+        aiAuditTitle: "AI Pipeline Architecture Audit",
         treeTitle: "Directory & ATL Health Map (click badges)",
         prosTitle: "✓ Strengths (Pros)",
         consTitle: "⚠ Weaknesses & Risks (Cons)",
@@ -194,6 +196,8 @@
         colRule: "Правило / Скилл",
         decisionsTitle: (n) => `Принятые решения и обоснование (${n})`,
         diagramTitle: "Архитектура и ATL-карта директорий",
+        dirAuditTitle: "Аудит структуры директорий и разделения доменов",
+        aiAuditTitle: "Аудит архитектуры AI-пайплайна",
         treeTitle: "Карта директорий и ATL-правил (кликните кружочки)",
         prosTitle: "✓ Сильные стороны (Pros)",
         consTitle: "⚠ Слабые места и риски (Cons)",
@@ -481,6 +485,15 @@
             ${(() => {
               const decisions = Array.isArray(e.decisions) ? e.decisions.filter((d) => d !== null && d !== undefined) : [];
               return decisions.length ? `<div class="sub-block"><h4>${esc(tUi.decisionsTitle(decisions.length))}</h4><div class="decision-list">${decisions.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${esc(typeof d === "object" ? d.decision : d)}</strong>${typeof d === "object" && d.rationale ? ` — <span style="color:var(--muted)">${esc(d.rationale)}</span>` : ""}</span></div>`).join("")}</div></div>` : "";
+            })()}
+            ${(() => {
+              const renderAuditBox = (box, title) => {
+                if (!box || typeof box !== "object" || !box.summary) return "";
+                const items = Array.isArray(box.violations || box.gaps) ? (box.violations || box.gaps).filter((x) => typeof x === "string" && x.trim()) : [];
+                const tks = Array.isArray(box.linkedTickets) ? box.linkedTickets.filter(Boolean) : [];
+                return `<div class="sub-block"><h4>${esc(title)} ${box.verdict ? `<span class="status-pill ${statusPillClass(box.verdict)}" style="margin-left:6px;">${esc(box.verdict)}</span>` : ""}</h4><div class="mermaid-caption">${esc(box.summary)}</div>${items.length ? `<ul style="margin:8px 0 0 18px;font-size:12.5px;line-height:1.5;color:var(--text);">${items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>` : ""}${tks.length ? `<div class="chip-list" style="margin-top:8px;">${tks.map((tid) => { const tk = ticketMap.get(tid); return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "BACKLOG")}">${esc(tk?.status || "BACKLOG")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`; }).join("")}</div>` : ""}</div>`;
+              };
+              return renderAuditBox(e.aiPipelineAudit, tUi.aiAuditTitle) + renderAuditBox(e.directoryAudit, tUi.dirAuditTitle);
             })()}
             ${(e.mermaid || (Array.isArray(e.fileTree) && e.fileTree.length)) ? `<div class="sub-block"><h4>${esc(tUi.diagramTitle)}</h4><div class="arch-stack">${e.mermaid ? `<div class="mermaid-box"><pre class="mermaid">${esc(e.mermaid)}</pre></div>` : ""}${e.diagramBreakdown?.howItWorks ? `<div class="mermaid-caption">${esc(e.diagramBreakdown.howItWorks)}</div>` : (e.mermaidCaption ? `<div class="mermaid-caption">${esc(e.mermaidCaption)}</div>` : "")}${(() => {
               const pros = Array.isArray(e.diagramBreakdown?.pros) ? e.diagramBreakdown.pros.filter((x) => typeof x === "string" && x.trim()) : [];
