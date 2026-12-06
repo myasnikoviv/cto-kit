@@ -155,6 +155,19 @@ append_exclude "/.cto-memory/"
 if [ -f "$KIT_DIR/templates/ledger-viewer.html" ]; then
   cp "$KIT_DIR/templates/ledger-viewer.html" "$TARGET_DIR/.cto-memory/reports/ledger-viewer.html"
 fi
+if [ -f "$KIT_DIR/templates/cto-journal.html" ]; then
+  cp "$KIT_DIR/templates/cto-journal.html" "$TARGET_DIR/.cto-memory/reports/cto-journal.html"
+fi
+if [ ! -f "$TARGET_DIR/.cto-memory/reports/journal.json" ]; then
+  cat > "$TARGET_DIR/.cto-memory/reports/journal.json" <<'EOF'
+{
+  "project": "target-repo",
+  "updatedAt": "",
+  "entries": []
+}
+EOF
+  printf 'window.__CTO_JOURNAL__ = {"project":"target-repo","updatedAt":"","entries":[]};\n' > "$TARGET_DIR/.cto-memory/reports/cto-journal-data.js"
+fi
 
 echo "cto-kit attached to $TARGET_DIR (Node $(node -v))"
 if [ "$COPY_MODE" -eq 1 ]; then

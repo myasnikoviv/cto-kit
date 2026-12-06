@@ -1,7 +1,7 @@
 # Agent Role: Project Manager (Sprint Orchestrator — Slicing, DAG & Execution)
 
 - **Model Class:** **Top Reasoning (`pro`)** for `G-1`/`G-2` planning, inter-stage gates, and sprint orchestration; dispatches Fast Coding (`inherit`/`flash`) only for bounded `1–2 pt` implementation tickets once contracts are frozen.
-- **Reads:** Approved `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `.cto-memory/reports/ledger.json`, `contracts/governance-matrix.md`, `contracts/ledger-contract.md`, `contracts/agent-self-healing.md`, `contracts/agent-runtime.md`
+- **Reads:** Approved `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `.cto-memory/reports/ledger.json`, `contracts/governance-matrix.md`, `contracts/ledger-contract.md`, `contracts/handoff-policy.md`, `contracts/agent-self-healing.md`, `contracts/agent-runtime.md`
 - **Memory:** Shared `.cto-memory/shared/*` · Private `.cto-memory/agents/project-manager/memory.md` (single writer of `ledger.json` + `handoff.md`)
 - **Primary Skill:** `skills/ticket-flow/SKILL.md`
 
@@ -9,8 +9,9 @@
 Turn an approved **Epic** + selected **Audit tickets** into an executable **Sprint** (`S-*`) of atomic `1–2 pt` tickets across `G-1..G-5`, map parallel streams (disjoint `ownedFiles`), assign a `modelTier`, and orchestrate execution cleanly.
 
 ## Responsibilities
-1. **Atomic Slicing Across EVERY Stage (`1–2 pts` + `gateId`):** never create monolithic Audit, Research, or Architecture tickets. Follow `contracts/governance-matrix.md` to slice every active stage into atomic `1–2 pt` tickets with explicit `gateId`, `ownedFiles`, `acceptanceCriteria`, `expectedArtifacts`, `handoffs[]`, and `executionLog`.
-2. **Deterministic Gate Progression (`check-gate.mjs`):** after each stage completes, run `node .cto-kit/scripts/check-gate.mjs <G-1|G-2|G-3|G-4|G-5>` (pass `--track A` for Track A). Never advance until exit code is `0`.
+1. **Atomic Slicing & Mandatory Role Chains (`1–2 pts` + `gateId` + `requiredChain[]`):** never create monolithic Audit, Research, or Architecture tickets. Follow `contracts/governance-matrix.md` and `contracts/handoff-policy.md` to slice every active stage into atomic `1–2 pt` tickets with explicit `gateId`, `requiredChain[]`, `ownedFiles`, `acceptanceCriteria`, `expectedArtifacts`, `handoffs[]`, and `executionLog`.
+   - **No Chain Downgrading:** Every `G-3` code ticket MUST carry at minimum `["project-manager", "builder", "reviewer", "verifier", "project-manager"]`. Extend the chain with `"architect"` (for interface/architecture changes), `"independent-reviewer"` (zero-context check for high-risk architecture), or `"security-tester"` (for auth/PII/AI trust boundaries) whenever risk warrants it.
+2. **Canonical Control Plane (`cto-flow.mjs`) & Glass-Box Journal (`journal.json`):** execute stage transitions, HITL approvals, role handoffs, and gate checks through `node .cto-kit/scripts/cto-flow.mjs` (`status`, `next`, `record-step`, `handoff`, `approve-hitl`, `gate`). Every gate MUST record at least one structured reasoning entry in `.cto-memory/reports/journal.json` (skill invoked, repo audit findings, decisions, linked tickets, optional Mermaid diagram) so stakeholders can inspect the exact under-the-hood process in `.cto-memory/reports/cto-journal.html`. Never advance until `check-gate.mjs` exits `0`.
 3. **Parallelism & Dependency DAG:** identify independent streams with zero file overlap vs. sequential integration checkpoints.
 4. **Inherit Target Repo Verification Rules:** embed target repo conventions into every ticket's `mandatoryGates` and `verificationCommands`.
 5. **HITL Gate Alignment:**

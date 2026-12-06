@@ -116,6 +116,25 @@ for (const t of parsed.tickets) {
   if (t.acceptanceCriteria !== undefined && (!Array.isArray(t.acceptanceCriteria) || !t.acceptanceCriteria.every((x) => typeof x === "string"))) {
     errors.push(`${t.id}: acceptanceCriteria must be an array of strings`);
   }
+  if (t.requiredChain !== undefined) {
+    if (!Array.isArray(t.requiredChain) || t.requiredChain.length < 2 || !t.requiredChain.every((r) => typeof r === "string" && r.trim())) {
+      errors.push(`${t.id}: requiredChain must be an array of >= 2 non-empty role names`);
+    } else if (isLeafGateTicket) {
+      const lower = t.requiredChain.map((r) => r.trim().toLowerCase());
+      if (t.gateId === "G-3" && ["task", "bug", "self-healing"].includes(t.type)) {
+        for (const reqRole of ["project-manager", "builder", "reviewer", "verifier"]) {
+          if (!lower.includes(reqRole)) {
+            errors.push(`${t.id}: G-3 code ticket requiredChain cannot omit mandatory role "${reqRole}"`);
+          }
+        }
+      }
+      if (t.type === "intake") {
+        if (!lower.includes("product-manager") || !lower.includes("product-owner")) {
+          errors.push(`${t.id}: intake ticket requiredChain must include product-manager and product-owner`);
+        }
+      }
+    }
+  }
 }
 
 for (const t of parsed.tickets) {

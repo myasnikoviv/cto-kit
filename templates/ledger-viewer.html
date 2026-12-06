@@ -83,6 +83,9 @@
     .text-chip { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-size: 12px; color: var(--text); }
     .cmd-chip { display: block; padding: 6px 10px; border-radius: 6px; background: #090d14; border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--pass); margin-bottom: 4px; }
     .check-item { font-size: 13px; padding: 3px 0; display: flex; gap: 8px; align-items: flex-start; }
+    .chain-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+    .chain-node { padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); }
+    .chain-node.done { border-color: rgba(34,197,94,.5); color: var(--pass); }
     .empty { padding: 40px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 10px; }
   </style>
 </head>
@@ -99,6 +102,7 @@
       <button class="view-btn" data-view="linear">Linear Tree</button>
       <button class="view-btn" data-view="epics">Epics &amp; Sprints</button>
       <button class="view-btn" data-view="audit">Audit Scorecard</button>
+      <a class="file-btn" style="text-decoration:none;" href="./cto-journal.html">🧠 Decision Journal ↗</a>
       <button id="reload-btn" title="Reload ledger">↻ Reload</button>
       <label class="file-btn" style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="auto-refresh" style="display:inline;" />Auto (3s)</label>
       <label class="file-btn" id="pick-file-btn">Open ledger.json<input type="file" id="file-input" accept=".json" /></label>
@@ -192,6 +196,19 @@
       }).join("")}</div></div>`;
     };
 
+    const renderRequiredChain = (t) => {
+      const chain = Array.isArray(t.requiredChain) ? t.requiredChain : [];
+      if (!chain.length) return "";
+      const handoffs = Array.isArray(t.handoffs) ? t.handoffs : [];
+      return `<div class="modal-section"><h4>Required Handoff Chain</h4><div class="chain-strip">${chain.map((role, i) => {
+        const passed = i === 0
+          ? handoffs.some((h) => String(h.from || "").toLowerCase() === String(role).toLowerCase())
+          : handoffs.some((h) => String(h.from || "").toLowerCase() === String(chain[i - 1]).toLowerCase() && String(h.to || "").toLowerCase() === String(role).toLowerCase());
+        return `${i > 0 ? "<span>→</span>" : ""}<span class="chain-node ${passed ? "done" : ""}">${passed ? "✓ " : ""}${esc(role)}</span>`;
+      }).join("")}</div></div>`;
+    };
+
+    let initialDeepLinkHandled = false;
     function loadJson(data) {
       state.data = data;
       document.getElementById("project-name").textContent = `Ledger · ${data.project || "project"}`;
@@ -203,6 +220,11 @@
       ef.innerHTML = `<option value="ALL">All Epics</option>` + (data.epics || []).map((e) => `<option value="${esc(e.id)}">${esc(e.id)}: ${esc(e.title)}</option>`).join("");
       ef.value = state.epic;
       render();
+      if (!initialDeepLinkHandled) {
+        initialDeepLinkHandled = true;
+        const ticketParam = new URLSearchParams(location.search).get("ticket");
+        if (ticketParam) openModal(ticketParam.trim());
+      }
     }
 
     function filteredTickets() {
@@ -242,6 +264,7 @@
         <div class="modal-body">
           ${t.description ? `<div class="modal-section"><h4>Description</h4><div style="font-size:13px;line-height:1.5;">${esc(t.description)}</div></div>` : ""}
           ${(t.frIds?.length || t.ucIds?.length || (t.mockupPath && !/^(?:n\/a|none)$/i.test(t.mockupPath))) ? `<div class="modal-section"><h4>Spec Traceability</h4><div class="tags">${(t.frIds || []).map((f) => `<span class="tag">${esc(f)}</span>`).join("")}${(t.ucIds || []).map((u) => `<span class="tag epic">${esc(u)}</span>`).join("")}${t.mockupPath && !/^(?:n\/a|none)$/i.test(t.mockupPath) ? `<a class="tag child" style="text-decoration:none;" href="${esc(resolveArtifactHref(t.mockupPath))}" target="_blank" rel="noopener">🌐 Mockup: ${esc(t.mockupPath)} ↗</a>` : ""}</div></div>` : ""}
+          ${renderRequiredChain(t)}
           ${renderVisualArtifacts(t)}
           <div class="grid-2" style="margin:0;">
             <div class="modal-section"><h4>Scope</h4>${renderItemChips(t.scope)}</div>

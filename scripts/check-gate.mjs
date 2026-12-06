@@ -711,6 +711,51 @@ const missingHandoffs = gateTickets.filter((t) => {
 }).map((t) => t.id);
 check(`All ${gateId} tickets have valid handoffs[]`, missingHandoffs.length === 0, missingHandoffs.length ? `Missing/malformed: ${missingHandoffs.join(", ")}` : "Complete");
 
+const chainGaps = [];
+for (const t of gateTickets) {
+  const chain = Array.isArray(t.requiredChain) ? t.requiredChain : [];
+  if (chain.length >= 2) {
+    const handoffs = Array.isArray(t.handoffs) ? t.handoffs : [];
+    const missingPairs = [];
+    for (let i = 0; i < chain.length - 1; i += 1) {
+      const from = String(chain[i]).trim().toLowerCase();
+      const to = String(chain[i + 1]).trim().toLowerCase();
+      const hit = handoffs.some(
+        (h) =>
+          String(h?.from || "").trim().toLowerCase() === from &&
+          String(h?.to || "").trim().toLowerCase() === to &&
+          String(h?.status || "").trim().length > 0,
+      );
+      if (!hit) missingPairs.push(`${chain[i]}->${chain[i + 1]}`);
+    }
+    if (missingPairs.length) chainGaps.push(`${t.id}[${missingPairs.join(", ")}]`);
+  }
+}
+if (gateTickets.some((t) => Array.isArray(t.requiredChain) && t.requiredChain.length >= 2)) {
+  check(
+    `All ${gateId} tickets completed their requiredChain[] role handoffs`,
+    chainGaps.length === 0,
+    chainGaps.length ? `Uncompleted chain transitions: ${chainGaps.join("; ")}` : "All required role transitions recorded",
+  );
+}
+
+const journalPath = path.join(repoRoot, ".cto-memory/reports/journal.json");
+if (fs.existsSync(journalPath)) {
+  try {
+    const journalObj = JSON.parse(fs.readFileSync(journalPath, "utf8"));
+    const gateEntries = (Array.isArray(journalObj?.entries) ? journalObj.entries : []).filter(
+      (e) => e && e.gateId === gateId && typeof e.skillPath === "string" && e.skillPath.trim() && typeof e.summary === "string" && e.summary.trim().length >= 10,
+    );
+    check(
+      `Glass-Box Decision Journal records ${gateId} reasoning & invoked skill`,
+      gateEntries.length > 0,
+      gateEntries.length > 0 ? `${gateEntries.length} journal entry(ies) for ${gateId}` : `Missing ${gateId} entry in .cto-memory/reports/journal.json (run cto-flow.mjs record-step)`,
+    );
+  } catch (err) {
+    check(`Glass-Box Decision Journal valid JSON`, false, err instanceof Error ? err.message : String(err));
+  }
+}
+
 const missingExecLog = gateTickets
   .filter((t) => !t.executionLog || typeof t.executionLog.durationMin !== "number" || !Number.isFinite(t.executionLog.durationMin) || t.executionLog.durationMin < 0)
   .map((t) => t.id);
@@ -939,6 +984,8 @@ if (gateId === "G-2") {
     }),
   );
   const intakeQaText = readText(".cto-memory/reports/intake-qa.md");
+  const contextSec = extractMarkdownSection(intakeQaText, /Pre-Intake\s+Context|Context\s+Brief/i);
+  const hasContextBrief = contextSec.length >= 30 || /\bContext\s*:/i.test(intakeQaText);
   const hasQaPairs = /(?:\bQ1\b|Question\s*1|##\s*Questions)/i.test(intakeQaText) && /\b(?:Answer|Selected|Decision)\s*:\s*\S+/i.test(intakeQaText);
   const assumptionsSec = extractMarkdownSection(intakeQaText, /Assumptions|Gray\s+Areas|Edge\s+Cases/i);
   const assumptionBullets = (intakeQaText.match(/(?:^|\n)\s*[-*]\s*\*?\*?A\d+\b[^\n]{15,}/gi) || []).join("\n");
@@ -956,11 +1003,11 @@ if (gateId === "G-2") {
         : "Intake ticket handoffs[] missing answered response from product-owner/user",
   );
   check(
-    "G-2 Interactive Intake Q&A artifact with Gray Areas / Explicit Assumptions (.cto-memory/reports/intake-qa.md)",
-    intakeQaText.length >= 60 && hasQaPairs && hasAssumptions && !qaHasPlaceholder,
+    "G-2 Interactive Intake Q&A artifact with Pre-Intake Context & Gray Areas / Explicit Assumptions (.cto-memory/reports/intake-qa.md)",
+    intakeQaText.length >= 60 && hasContextBrief && hasQaPairs && hasAssumptions && !qaHasPlaceholder,
     !intakeQaText
       ? "Missing .cto-memory/reports/intake-qa.md"
-      : `len=${intakeQaText.length}, qaPairs=${hasQaPairs}, assumptionsLen=${assumptionsBody.length}, dismissive=${assumptionsDismissive}, placeholder=${qaHasPlaceholder}`,
+      : `len=${intakeQaText.length}, contextBrief=${hasContextBrief}, qaPairs=${hasQaPairs}, assumptionsLen=${assumptionsBody.length}, dismissive=${assumptionsDismissive}, placeholder=${qaHasPlaceholder}`,
   );
 
   const specText = readText("docs/SPEC.md");

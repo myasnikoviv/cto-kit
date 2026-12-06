@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CTO Glass-Box Decision Journal</title>
+  <style>
+    :root {
+      --bg: #0b0f17; --surface: #121826; --surface2: #182135; --border: #24304a;
+      --text: #e6edf7; --muted: #8b9bb8; --accent: #5b9cf6; --purple: #a78bfa;
+      --pass: #22c55e; --partial: #f59e0b; --warn: #f59e0b; --gap: #ef4444; --cyan: #22d3ee;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    header { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: rgba(11,15,23,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    button, select, a.nav-btn { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 6px 11px; font-size: 12px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+    button:hover, a.nav-btn:hover { border-color: var(--accent); }
+    main { max-width: 1160px; margin: 0 auto; padding: 20px; }
+    .gate-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 20px; }
+    .gate-pill { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; }
+    .gate-pill .g-id { font-weight: 700; font-size: 13px; }
+    .gate-pill .g-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .timeline { display: flex; flex-direction: column; gap: 16px; }
+    .entry { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .entry-head { padding: 14px 18px; background: var(--surface2); border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .entry-title { font-size: 16px; font-weight: 700; margin: 0; }
+    .entry-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+    .tag { font-size: 11px; padding: 2px 8px; border-radius: 5px; background: #1e293b; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .tag.gate { background: rgba(91,156,246,.16); color: var(--accent); font-weight: 700; }
+    .tag.skill { background: rgba(167,139,250,.16); color: var(--purple); }
+    .tag.cmd { background: #090d14; color: var(--pass); border: 1px solid var(--border); }
+    .status-pill { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .PASS, .PASSED, .DONE { background: rgba(34,197,94,.16); color: var(--pass); }
+    .PARTIAL, .PENDING, .IN_PROGRESS, .IN_REVIEW { background: rgba(245,158,11,.16); color: var(--partial); }
+    .GAP, .FAIL, .BLOCKED { background: rgba(239,68,68,.16); color: var(--gap); }
+    .BACKLOG, .TODO, .SKIPPED { background: rgba(148,163,184,.16); color: var(--muted); }
+    .context-box { background: rgba(91,156,246,.08); border: 1px solid rgba(91,156,246,.35); border-radius: 8px; padding: 12px 14px; font-size: 13px; line-height: 1.5; }
+    .context-box h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+    .sub-block { background: rgba(255,255,255,.02); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+    .sub-block h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .decision-list { display: flex; flex-direction: column; gap: 6px; }
+    .decision-item { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ticket-btn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); color: var(--text); font-size: 12px; cursor: pointer; }
+    .ticket-btn:hover { border-color: var(--accent); background: rgba(91,156,246,.12); }
+    .mermaid-box { background: #090d14; border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; }
+    .mermaid-box pre { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--cyan); white-space: pre-wrap; }
+    dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; max-width: 800px; width: 94%; padding: 0; box-shadow: 0 24px 60px rgba(0,0,0,.65); }
+    dialog::backdrop { background: rgba(5,8,14,.75); backdrop-filter: blur(3px); }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border); background: var(--surface2); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .modal-body { padding: 18px 20px; max-height: 76vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .file-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--cyan); text-decoration: none; }
+    a.file-chip:hover, button.file-chip:hover { border-color: var(--accent); cursor: pointer; }
+    .text-chip { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-size: 12px; }
+    .chain-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+    .chain-node { padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); }
+    .chain-node.done { border-color: rgba(34,197,94,.5); color: var(--pass); }
+    .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .media-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .media-thumb { width: 100%; height: 140px; object-fit: cover; display: block; cursor: zoom-in; background: #090d14; }
+    .media-video { width: 100%; max-height: 180px; display: block; background: #090d14; }
+    .media-mockup { display: flex; align-items: center; justify-content: center; height: 92px; background: linear-gradient(135deg, rgba(91,156,246,.14), rgba(167,139,250,.14)); color: var(--accent); font-size: 13px; font-weight: 600; text-decoration: none; }
+    .media-meta { padding: 8px 10px; display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); }
+    .media-meta a { color: var(--cyan); text-decoration: none; }
+    dialog#media-lightbox { max-width: 92vw; width: auto; background: #070b12; }
+    .lightbox-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+    .lightbox-body img { max-width: 86vw; max-height: 78vh; border-radius: 6px; }
+    .empty { padding: 40px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="project-name">CTO Glass-Box Decision Journal</span>
+      <span class="badge" id="updated-at">Loading...</span>
+    </div>
+    <div class="controls">
+      <select id="gate-filter">
+        <option value="ALL">All Gates</option>
+        <option value="G-1">G-1</option>
+        <option value="G-2">G-2</option>
+        <option value="G-3">G-3</option>
+        <option value="G-4">G-4</option>
+        <option value="G-5">G-5</option>
+      </select>
+      <a class="nav-btn" href="./ledger-viewer.html">📋 Ledger Viewer ↗</a>
+      <button id="reload-btn" type="button">↻ Reload</button>
+    </div>
+  </header>
+  <main>
+    <div class="gate-strip" id="gate-strip"></div>
+    <div class="timeline" id="timeline"><div class="empty">No journal entries yet.</div></div>
+  </main>
+  <dialog id="ticket-modal"></dialog>
+  <dialog id="media-lightbox"></dialog>
+
+  <script>
+    let state = { journal: null, ledger: null, gate: "ALL" };
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const isFileLike = (s) => typeof s === "string" && !/\s/.test(s.trim()) && (s.includes("/") || /\.[a-z0-9]{1,8}$/i.test(s.trim()));
+    const isGlobLike = (s) => /[*?]/.test(String(s || ""));
+    const isImageFile = (s) => /\.(?:png|jpe?g|webp|gif|svg)$/i.test(String(s || "").trim());
+    const isVideoFile = (s) => /\.(?:mp4|webm|mov)$/i.test(String(s || "").trim());
+    const isHtmlFile = (s) => /\.html?$/i.test(String(s || "").trim());
+    const resolveArtifactHref = (raw) => {
+      const p = String(raw || "").trim().replace(/\\/g, "/");
+      if (!p || isGlobLike(p)) return "#";
+      if (/^(?:javascript|vbscript|data):/i.test(p) || p.startsWith("//")) return "#";
+      if (/^(?:https?:|file:)/i.test(p)) return p;
+      const clean = p.replace(/^\.\//, "");
+      if (clean.startsWith(".cto-memory/reports/")) return `./${clean.slice(".cto-memory/reports/".length)}`;
+      if (p.startsWith("/")) return location.protocol === "file:" ? `file://${p}` : p;
+      return `../../${clean}`;
+    };
+
+    const renderChain = (t) => {
+      const chain = Array.isArray(t.requiredChain) ? t.requiredChain : [];
+      if (!chain.length) return "";
+      const handoffs = Array.isArray(t.handoffs) ? t.handoffs : [];
+      return `<div class="sub-block"><h4>Required Handoff Chain</h4><div class="chain-strip">${chain.map((role, i) => {
+        const passed = i === 0
+          ? handoffs.some((h) => String(h.from || "").toLowerCase() === String(role).toLowerCase())
+          : handoffs.some((h) => String(h.from || "").toLowerCase() === String(chain[i - 1]).toLowerCase() && String(h.to || "").toLowerCase() === String(role).toLowerCase());
+        return `${i > 0 ? "<span>→</span>" : ""}<span class="chain-node ${passed ? "done" : ""}">${passed ? "✓ " : ""}${esc(role)}</span>`;
+      }).join("")}</div></div>`;
+    };
+
+    const renderVisualArtifacts = (t) => {
+      const seen = new Set();
+      const rawPaths = [
+        ...(Array.isArray(t.artifacts) ? t.artifacts : []),
+        ...(Array.isArray(t.expectedArtifacts) ? t.expectedArtifacts : []),
+        ...(t.mockupPath && !/^(?:n\/a|none)$/i.test(String(t.mockupPath).trim()) ? [t.mockupPath] : []),
+      ].map((a) => (typeof a === "string" ? a : a?.path || "").trim()).filter(Boolean);
+      const visuals = rawPaths.filter((p) => {
+        if (isGlobLike(p)) return false;
+        const norm = p.replace(/\\/g, "/").replace(/^\.\//, "");
+        if (seen.has(norm)) return false;
+        if ((isImageFile(norm) || isVideoFile(norm) || isHtmlFile(norm)) && resolveArtifactHref(p) !== "#") {
+          seen.add(norm);
+          return true;
+        }
+        return false;
+      });
+      if (!visuals.length) return "";
+      return `<div class="sub-block"><h4>Visual Artifacts (${visuals.length})</h4><div class="media-grid">${visuals.map((p) => {
+        const href = resolveArtifactHref(p);
+        const name = p.split("/").pop() || p;
+        if (isImageFile(p)) {
+          return `<div class="media-card"><img class="media-thumb" src="${esc(href)}" alt="${esc(name)}" data-lightbox-src="${esc(href)}" data-lightbox-label="${esc(p)}" loading="lazy" /><div class="media-meta"><span>🖼 ${esc(name)}</span><a href="${esc(href)}" target="_blank" rel="noopener">Open ↗</a></div></div>`;
+        }
+        if (isVideoFile(p)) {
+          return `<div class="media-card"><video class="media-video" controls preload="metadata" src="${esc(href)}"></video><div class="media-meta"><span>🎬 ${esc(name)}</span><a href="${esc(href)}" target="_blank" rel="noopener">Open ↗</a></div></div>`;
+        }
+        return `<div class="media-card"><a class="media-mockup" href="${esc(href)}" target="_blank" rel="noopener">🌐 Open Interactive Mockup ↗</a><div class="media-meta"><span>${esc(name)}</span><a href="${esc(href)}" target="_blank" rel="noopener">Open ↗</a></div></div>`;
+      }).join("")}</div></div>`;
+    };
+
+    const renderChips = (items, emptyText = "None") => {
+      if (!items?.length) return `<span style="color:var(--muted);font-size:12px;">${emptyText}</span>`;
+      return `<div class="chip-list">${items.map((item) => {
+        const x = typeof item === "string" ? item : (item?.path || item?.title || JSON.stringify(item));
+        if (!isFileLike(x)) return `<span class="text-chip">${esc(x)}</span>`;
+        if (isGlobLike(x)) return `<span class="file-chip">📄 ${esc(x)}</span>`;
+        const href = resolveArtifactHref(x);
+        if (href === "#") return `<span class="file-chip">📄 ${esc(x)}</span>`;
+        if (isImageFile(x)) return `<button type="button" class="file-chip" data-lightbox-src="${esc(href)}" data-lightbox-label="${esc(x)}">🖼 ${esc(x)}</button>`;
+        return `<a class="file-chip" href="${esc(href)}" target="_blank" rel="noopener">${isVideoFile(x) ? "🎬" : isHtmlFile(x) ? "🌐" : "📄"} ${esc(x)}</a>`;
+      }).join("")}</div>`;
+    };
+
+    function openLightbox(src, label) {
+      const lb = document.getElementById("media-lightbox");
+      lb.innerHTML = `<div class="lightbox-body"><div style="width:100%;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);"><span>🖼 ${esc(label)}</span><div style="display:flex;gap:8px;"><a class="file-chip" href="${esc(src)}" target="_blank" rel="noopener">Open original ↗</a><button type="button" onclick="document.getElementById('media-lightbox').close()">✕</button></div></div><img src="${esc(src)}" alt="${esc(label)}" /></div>`;
+      if (!lb.open) lb.showModal();
+    }
+
+    function openTicketModal(id) {
+      const t = (state.ledger?.tickets || []).find((x) => x.id === id);
+      const modal = document.getElementById("ticket-modal");
+      if (!t) {
+        modal.innerHTML = `<div class="modal-head"><strong>Ticket ${esc(id)} not found in ledger-data.js</strong><button type="button" onclick="document.getElementById('ticket-modal').close()">✕</button></div>`;
+        if (!modal.open) modal.showModal();
+        return;
+      }
+      modal.innerHTML = `
+        <div class="modal-head">
+          <div>
+            <div class="meta-row" style="margin-bottom:6px;">
+              <span class="status-pill ${esc(t.status)}">${esc(t.status)}</span>
+              <span class="tag">${esc(t.id)}</span>
+              ${t.gateId ? `<span class="tag gate">${esc(t.gateId)}</span>` : ""}
+              <span class="tag">${esc(t.points ?? "?")} pts</span>
+              <a class="nav-btn" style="padding:2px 8px;font-size:11px;" href="./ledger-viewer.html?ticket=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Open in Ledger ↗</a>
+            </div>
+            <h2 style="margin:0;font-size:17px;">${esc(t.title)}</h2>
+          </div>
+          <button type="button" onclick="document.getElementById('ticket-modal').close()">✕</button>
+        </div>
+        <div class="modal-body">
+          ${t.description ? `<div class="sub-block"><h4>Description</h4><div style="font-size:13px;line-height:1.5;">${esc(t.description)}</div></div>` : ""}
+          ${renderChain(t)}
+          ${renderVisualArtifacts(t)}
+          <div class="grid-2">
+            <div class="sub-block"><h4>Expected Artifacts</h4>${renderChips(t.expectedArtifacts)}</div>
+            <div class="sub-block"><h4>Produced Artifacts</h4>${renderChips(t.artifacts, "Pending execution")}</div>
+          </div>
+          ${t.handoffs?.length ? `<div class="sub-block"><h4>Role Handoffs (${t.handoffs.length})</h4>${t.handoffs.map((h) => `<div class="decision-item"><span class="status-pill PASS">${esc(h.status)}</span><span><strong>${esc(h.from)} → ${esc(h.to)}</strong>${h.evidence ? ` · ${esc(h.evidence)}` : ""}</span></div>`).join("")}</div>` : ""}
+        </div>`;
+      if (!modal.open) modal.showModal();
+    }
+
+    function render() {
+      const gates = state.ledger?.gates || [];
+      document.getElementById("gate-strip").innerHTML = ["G-1", "G-2", "G-3", "G-4", "G-5"].map((gid) => {
+        const g = gates.find((x) => x.id === gid);
+        const st = g?.status || "PENDING";
+        const hitl = [g?.initApprovedAt ? "Init HITL ✓" : "", g?.hitlApprovedAt ? "Gate HITL ✓" : ""].filter(Boolean).join(" · ");
+        return `<div class="gate-pill"><div><div class="g-id">${esc(gid)}</div><div class="g-sub">${esc(hitl || "Awaiting sign-off")}</div></div><span class="status-pill ${esc(st)}">${esc(st)}</span></div>`;
+      }).join("");
+
+      const entries = (state.journal?.entries || []).filter((e) => state.gate === "ALL" || e.gateId === state.gate);
+      const timeline = document.getElementById("timeline");
+      if (!entries.length) {
+        timeline.innerHTML = `<div class="empty">No decision journal entries for filter "${esc(state.gate)}".</div>`;
+        return;
+      }
+      const ticketMap = new Map((state.ledger?.tickets || []).map((t) => [t.id, t]));
+      timeline.innerHTML = entries.map((e) => `
+        <article class="entry">
+          <div class="entry-head">
+            <div>
+              <div class="meta-row" style="margin-bottom:4px;">
+                <span class="tag gate">${esc(e.gateId)}</span>
+                <span class="tag">${esc(e.id)}</span>
+                <span class="tag skill">⚙ ${esc(e.skillPath)}</span>
+                ${e.command ? `<span class="tag cmd">$ ${esc(e.command)}</span>` : ""}
+              </div>
+              <h3 class="entry-title">${esc(e.title)}</h3>
+            </div>
+            <span class="badge">${esc(String(e.timestamp || "").slice(0, 16).replace("T", " "))}</span>
+          </div>
+          <div class="entry-body">
+            <div style="font-size:13.5px;line-height:1.55;">${esc(e.summary)}</div>
+            ${e.contextBrief ? `<div class="context-box"><h4>Pre-Intake / Decision Context Brief</h4><div>${esc(e.contextBrief)}</div></div>` : ""}
+            ${e.findings?.length ? `<div class="sub-block"><h4>Audit Parameters & Findings (${e.findings.length})</h4><table><thead><tr><th>Area / Parameter</th><th>Status</th><th>Observation & Gap</th><th>Rule / Skill</th></tr></thead><tbody>${e.findings.map((f) => `<tr><td><strong>${esc(f.area)}</strong></td><td><span class="status-pill ${esc(f.status || "PARTIAL")}">${esc(f.status || "INFO")}</span></td><td>${esc(f.observation || f.finding || "")}</td><td><code>${esc(f.rule || e.skillPath)}</code></td></tr>`).join("")}</tbody></table></div>` : ""}
+            ${e.decisions?.length ? `<div class="sub-block"><h4>Decisions & Rationale (${e.decisions.length})</h4><div class="decision-list">${e.decisions.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${esc(d.decision || d)}</strong>${d.rationale ? ` — <span style="color:var(--muted)">${esc(d.rationale)}</span>` : ""}</span></div>`).join("")}</div></div>` : ""}
+            ${e.mermaid ? `<div class="sub-block"><h4>Architecture / Process Flow</h4><div class="mermaid-box"><pre class="mermaid">${esc(e.mermaid)}</pre></div></div>` : ""}
+            ${e.ticketIds?.length ? `<div class="sub-block"><h4>Linked Ledger Tickets (click to inspect)</h4><div class="chip-list">${e.ticketIds.map((tid) => { const tk = ticketMap.get(tid); return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`; }).join("")}</div></div>` : ""}
+          </div>
+        </article>
+      `).join("");
+
+      if (window.mermaid?.run) {
+        try { window.mermaid.run({ querySelector: ".mermaid" }); } catch {}
+      }
+    }
+
+    function loadScript(src) {
+      return new Promise((resolve) => {
+        const s = document.createElement("script");
+        s.src = `${src}?t=${Date.now()}`;
+        s.onload = () => resolve(true);
+        s.onerror = () => resolve(false);
+        document.body.appendChild(s);
+      });
+    }
+
+    async function boot() {
+      await Promise.all([loadScript("./cto-journal-data.js"), loadScript("./ledger-data.js")]);
+      state.journal = window.__CTO_JOURNAL__ || { entries: [] };
+      state.ledger = window.__LEDGER_DATA__ || { gates: [], tickets: [] };
+      document.getElementById("project-name").textContent = `Glass-Box Journal · ${state.journal.project || state.ledger.project || "project"}`;
+      document.getElementById("updated-at").textContent = state.journal.updatedAt ? `Updated ${state.journal.updatedAt.slice(0, 16).replace("T", " ")}` : "Loaded";
+      render();
+    }
+
+    document.getElementById("gate-filter").addEventListener("change", (e) => { state.gate = e.target.value; render(); });
+    document.getElementById("reload-btn").addEventListener("click", boot);
+    document.addEventListener("click", (e) => {
+      const lb = e.target.closest("[data-lightbox-src]");
+      if (lb) { openLightbox(lb.dataset.lightboxSrc, lb.dataset.lightboxLabel || ""); return; }
+      const tk = e.target.closest("[data-ticket-id]");
+      if (tk) openTicketModal(tk.dataset.ticketId);
+    });
+    boot();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js" defer onload="if(window.mermaid){mermaid.initialize({startOnLoad:false,theme:'dark'});if(document.querySelector('.mermaid'))mermaid.run({querySelector:'.mermaid'});}"></script>
+</body>
+</html>
