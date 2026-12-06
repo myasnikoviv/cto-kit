@@ -73,7 +73,10 @@ if (summary) {
   const phases = Array.isArray(roadmapSec?.phases) ? roadmapSec.phases : [];
   const roadmapItems = phases.flatMap((p) => (Array.isArray(p.items) ? p.items : []));
   const backlogTickets = Array.isArray(ledger?.tickets) ? ledger.tickets.filter((t) => t.status === "BACKLOG") : [];
-  check("roadmap-phases grounded in real ledger BACKLOG tickets", roadmapItems.length > 0 && (!ledger || backlogTickets.length > 0), `${roadmapItems.length} roadmap item(s), ${backlogTickets.length} BACKLOG ticket(s) in ledger.json`);
+  const roadmapBlob = JSON.stringify(roadmapItems);
+  const linkedBacklog = backlogTickets.filter((t) => t.id && roadmapBlob.includes(t.id));
+  const backlogLinkOk = !ledger || backlogTickets.length === 0 || linkedBacklog.length > 0;
+  check("roadmap-phases grounded in real ledger BACKLOG tickets", roadmapItems.length > 0 && (!ledger || backlogTickets.length > 0) && backlogLinkOk, `${roadmapItems.length} roadmap item(s), ${linkedBacklog.length}/${backlogTickets.length} BACKLOG ticket ID(s) linked`);
 
   const timeSec = byType("time-budget");
   const breakdown = Array.isArray(timeSec?.breakdown) ? timeSec.breakdown : [];

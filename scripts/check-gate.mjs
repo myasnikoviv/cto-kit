@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { hasOrderedSubsequence, mandatoryFloorFor } from "./chain-policy.mjs";
+import { hasOrderedSubsequence, isAllowedTypeForGate, mandatoryFloorFor } from "./chain-policy.mjs";
 
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
 const IGNORE_DIRS = new Set([
@@ -344,9 +344,19 @@ function checkCleanGitAndDocs() {
   check("Git working tree clean", st.ok && st.out.length === 0, !st.ok ? `git error: ${st.out}` : st.out.length ? "Uncommitted changes present" : "Clean");
 
   const docsDir = path.join(repoRoot, "docs");
-  const leakedInternal = fs.existsSync(docsDir)
-    ? fs.readdirSync(docsDir).filter((f) => CTO_KIT_INTERNAL_FILES.has(f.toLowerCase()))
-    : [];
+  const leakedInternal = [];
+  const internalRe = /^(?:ledger(?:[-.]data|[-.]viewer)?\.(?:json|js|html)|cto-(?:summary|journal)(?:-data)?\.(?:html|js)|journal\.json|audit-security\.md|intake-qa\.md|bar-raiser.*\.md)$/i;
+  const scanDocs = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) scanDocs(full);
+      else if (CTO_KIT_INTERNAL_FILES.has(entry.name.toLowerCase()) || internalRe.test(entry.name)) {
+        leakedInternal.push(path.relative(repoRoot, full).replace(/\\/g, "/"));
+      }
+    }
+  };
+  scanDocs(docsDir);
   check("docs/ free of cto-kit internal dashboards/ledgers", leakedInternal.length === 0,
     leakedInternal.length ? `Move to .cto-memory/reports/: ${leakedInternal.join(", ")}` : "Clean docs/");
 }
@@ -395,7 +405,12 @@ try {
 }
 
 const profile = ledger?.projectProfile || {};
-const track = trackOverride || String(profile.track || "B").toUpperCase();
+const profileTrack = String(profile.track || "B").toUpperCase();
+if (trackOverride && trackOverride === "A" && profileTrack === "B") {
+  console.error(`\n=== CTO-KIT GOVERNANCE GATE: ${gateId} (BLOCKED) ===\n  [FAIL] Track downgrade blocked — cannot pass --track A against a Track B ledger.json\n`);
+  process.exit(1);
+}
+const track = trackOverride || profileTrack;
 const baseBranch = detectBaseBranch(profile.baseBranch);
 
 if (track === "A" && (gateId === "G-2" || gateId === "G-5")) {
@@ -683,8 +698,12 @@ if (gateIndex > 0) {
   const missingHitl = [];
   if (track === "B") {
     const g1 = gatesArr.find((g) => g.id === "G-1");
-    if (g1 && g1.status === "PASSED" && !hasIso(g1.initApprovedAt) && !hasIso(g1.hitlApprovedAt)) {
-      missingHitl.push("G-1.initApprovedAt/hitlApprovedAt");
+    if (g1 && g1.status === "PASSED") {
+      if (!hasIso(g1.initApprovedAt)) missingHitl.push("G-1.initApprovedAt");
+      if (!hasIso(g1.hitlApprovedAt)) missingHitl.push("G-1.hitlApprovedAt");
+      if (hasIso(g1.initApprovedAt) && hasIso(g1.hitlApprovedAt) && Date.parse(g1.initApprovedAt) > Date.parse(g1.hitlApprovedAt)) {
+        missingHitl.push("G-1.initApprovedAt>hitlApprovedAt");
+      }
     }
     if (gateIndex >= 2) {
       const g2 = gatesArr.find((g) => g.id === "G-2");
@@ -727,7 +746,11 @@ const COMPLETED_HANDOFF_STATUSES = new Set(["DONE", "ANSWERED", "APPROVED", "VER
 const chainGaps = [];
 const missingChainTickets = [];
 const floorViolations = [];
+const badGateTypes = [];
 for (const t of gateTickets) {
+  if (!isAllowedTypeForGate(gateId, t.type)) {
+    badGateTypes.push(`${t.id}(${t.type})`);
+  }
   const chain = Array.isArray(t.requiredChain) ? t.requiredChain : [];
   if (chain.length < 2) {
     missingChainTickets.push(t.id);
@@ -741,10 +764,11 @@ for (const t of gateTickets) {
   }
   const handoffs = Array.isArray(t.handoffs) ? t.handoffs : [];
   const missingPairs = [];
+  let prevTs = -Infinity;
   for (let i = 0; i < chain.length - 1; i += 1) {
     const from = String(chain[i]).trim().toLowerCase();
     const to = String(chain[i + 1]).trim().toLowerCase();
-    const hit = handoffs.some(
+    const matches = handoffs.filter(
       (h) =>
         String(h?.from || "").trim().toLowerCase() === from &&
         String(h?.to || "").trim().toLowerCase() === to &&
@@ -752,11 +776,20 @@ for (const t of gateTickets) {
         typeof h?.evidence === "string" &&
         h.evidence.trim().length > 0 &&
         typeof h?.at === "string" &&
-        /^\d{4}-\d{2}-\d{2}/.test(h.at.trim()),
+        /^\d{4}-\d{2}-\d{2}/.test(h.at.trim()) &&
+        !Number.isNaN(Date.parse(h.at)),
     );
-    if (!hit) missingPairs.push(`${chain[i]}->${chain[i + 1]}`);
+    const chronoMatch = matches.find((h) => Date.parse(h.at) >= prevTs);
+    if (!chronoMatch) {
+      missingPairs.push(`${chain[i]}->${chain[i + 1]}`);
+    } else {
+      prevTs = Date.parse(chronoMatch.at);
+    }
   }
   if (missingPairs.length) chainGaps.push(`${t.id}[${missingPairs.join(", ")}]`);
+}
+if (badGateTypes.length > 0) {
+  check(`All ${gateId} tickets have allowed types`, false, `Disallowed ticket type(s): ${badGateTypes.join(", ")}`);
 }
 check(
   `All ${gateId} tickets completed their requiredChain[] role handoffs`,
@@ -766,8 +799,8 @@ check(
     : floorViolations.length
       ? `Mandatory role floor violated: ${floorViolations.join("; ")}`
       : chainGaps.length
-        ? `Uncompleted/invalid chain transitions: ${chainGaps.join("; ")}`
-        : "All required role transitions recorded with completion status, evidence & timestamp",
+        ? `Uncompleted/out-of-order chain transitions: ${chainGaps.join("; ")}`
+        : "All required role transitions recorded chronologically with completion status, evidence & timestamp",
 );
 
 const journalPath = path.join(repoRoot, ".cto-memory/reports/journal.json");
@@ -797,18 +830,27 @@ if (!fs.existsSync(journalPath)) {
       const cb = typeof e.contextBrief === "string" ? e.contextBrief.trim() : "";
       return cb.length >= 30 && !/^(?:none|n\/a|tbd|pending|not applicable)\b/i.test(cb);
     });
+    const g1VisualOk = gateId !== "G-1" || track !== "B" || gateEntries.some(
+      (e) =>
+        Array.isArray(e.findings) && e.findings.length > 0 &&
+        Array.isArray(e.decisions) && e.decisions.length > 0 &&
+        Array.isArray(e.fileTree) && e.fileTree.length > 0 &&
+        typeof e.mermaid === "string" && e.mermaid.trim().length >= 15,
+    );
     const expectedJsPrefix = `window.__CTO_JOURNAL__ = ${JSON.stringify(journalObj)};\n`;
     const journalJsSynced = fs.existsSync(journalDataJsPath) && fs.readFileSync(journalDataJsPath, "utf8").startsWith(expectedJsPrefix);
     check(
       `Glass-Box Decision Journal records ${gateId} reasoning & invoked skill`,
-      gateEntries.length > 0 && g2HasContext && journalJsSynced,
+      gateEntries.length > 0 && g2HasContext && g1VisualOk && journalJsSynced,
       gateEntries.length === 0
         ? `Missing substantive ${gateId} record-step entry in .cto-memory/reports/journal.json`
         : !g2HasContext
           ? `G-2 journal entry missing Pre-Intake contextBrief (>= 30 chars)`
-          : !journalJsSynced
-            ? "cto-journal-data.js out of sync with journal.json (run cto-flow.mjs sync)"
-            : `${gateEntries.length} verified reasoning entry(ies) for ${gateId}`,
+          : !g1VisualOk
+            ? `G-1 Track B journal entry must include findings[], decisions[], fileTree[], and mermaid diagram`
+            : !journalJsSynced
+              ? "cto-journal-data.js out of sync with journal.json (run cto-flow.mjs sync)"
+              : `${gateEntries.length} verified reasoning entry(ies) for ${gateId}`,
     );
   } catch (err) {
     check(`Glass-Box Decision Journal valid JSON`, false, err instanceof Error ? err.message : String(err));
@@ -862,11 +904,27 @@ if (gateId === "G-1") {
       const headFiles = new Set(runGit(["ls-tree", "-r", "--name-only", "HEAD"]).out.split("\n").filter(Boolean));
       const uncommitted = atlFiles.filter((f) => !headFiles.has(f));
       check("G-1 ATL baseline committed to HEAD", uncommitted.length === 0, uncommitted.length ? `Commit ATL baseline to HEAD: ${uncommitted.join(", ")}` : "Committed in HEAD");
+      const hasRealAssertions = atlFiles.some((f) => /\b(?:expect|assert|assertEquals|assertTrue|test|it)\s*\(|@Test\b/i.test(readText(f)));
+      check("G-1 ATL test contains executable assertions", hasRealAssertions, hasRealAssertions ? "Verified assertions" : "ATL test file has no assertions");
     }
+    const auditTickets = gateTickets.filter((t) => t.type === "audit");
+    check("G-1 has >= 3 atomic audit tickets (Code/CI/ATL, Docs/DX/UI, Security/AI)", auditTickets.length >= 3, `${auditTickets.length} audit ticket(s)`);
+    const secAuditText = readText(".cto-memory/reports/audit-security.md");
+    check("G-1 security audit report (.cto-memory/reports/audit-security.md >= 60 chars)", secAuditText.trim().length >= 60, `len=${secAuditText.trim().length}`);
+    const rulesMatrix = Array.isArray(ledger?.rulesMatrix) ? ledger.rulesMatrix : [];
+    check("G-1 Docs vs CI rulesMatrix[] populated in ledger.json", rulesMatrix.length > 0, `${rulesMatrix.length} rule(s) audited`);
+    const findingsArr = Array.isArray(ledger?.findings) ? ledger.findings : [];
+    check("G-1 Production Readiness findings[] populated in ledger.json", findingsArr.length > 0, `${findingsArr.length} finding(s) recorded`);
+    const g1GateSha = gatesArr.find((g) => g.id === "G-1")?.baselineSha;
+    check("G-1 gates[G-1].baselineSha recorded & valid git ref", verifyGitRef(g1GateSha), g1GateSha ? `sha=${g1GateSha}` : "Missing gates[G-1].baselineSha");
   }
   check("Shared project-context.md exists", artifactExistsNonEmpty(".cto-memory/shared/project-context.md"), ".cto-memory/shared/project-context.md");
+  const ctxText = readText(".cto-memory/shared/project-context.md");
+  if (track === "B") {
+    const hasCiOrRoots = /(?:CI|Workflow|Code\s+Roots|npm\s+audit|Supply[- ]Chain|Documentation|Doc[- ]Audit)/i.test(ctxText);
+    check("G-1 project-context.md documents Code Roots / CI / Documentation audit", ctxText.length >= 100 && hasCiOrRoots, `len=${ctxText.length}, ciOrRoots=${hasCiOrRoots}`);
+  }
   if (hasWebUi) {
-    const ctxText = readText(".cto-memory/shared/project-context.md");
     const uiSec = extractMarkdownSection(ctxText, /ui\s*(?:&|\/|and)?\s*design[- ]?system|frontend\s+styling|design\s+system/i);
     const hasSubstance = uiSec.length >= 30 && !/^(?:n\/a|none|todo|no\s+(?:audit|ui)\s+needed)/i.test(uiSec);
     check(
@@ -1034,6 +1092,7 @@ function runAntiCheatAndHygieneChecks() {
 }
 
 if (gateId === "G-2") {
+  checkFeatureBranch(baseBranch);
   const intakeTickets = gateTickets.filter((t) => t.type === "intake");
   const hasPoHandoff = intakeTickets.some((t) =>
     (Array.isArray(t.handoffs) ? t.handoffs : []).some((h) => {
@@ -1090,13 +1149,14 @@ if (gateId === "G-2") {
   const nfrSec = extractMarkdownSection(specActive, /Non-Functional|\bNFR\b/i);
   const hasNfr = nfrSec.length >= 15 || /(?:^|\n)\s*[-*]\s*\*?\*?NFR\b[^\n]{10,}/i.test(specActive);
   const hasAc = /\bAC-1\b/i.test(specActive) && /\bGiven\b/i.test(specActive) && /\bWhen\b/i.test(specActive) && /\bThen\b/i.test(specActive);
+  const hasUc1Any = /\bUC-1\b/i.test(specActive);
   const edgeLimitsSec = extractMarkdownSection(specActive, /Edge\s+Cases|Non-Guarantees|Anti-Goals/i);
   const edgeLimitsDismissive = /^(?:none|n\/a|tbd|not applicable|no edge cases)\b/i.test(edgeLimitsSec.replace(/^[-*#\s]+/, ""));
   const hasEdgeLimits = edgeLimitsSec.length >= 30 && !edgeLimitsDismissive;
   check(
-    "docs/SPEC.md filled (>= 10 lines) with FR-1, NFR & Given/When/Then AC-1",
-    specLines >= 10 && hasFr && hasNfr && hasAc && !specIsTemplate,
-    `${specLines} lines, FR-1=${hasFr}, NFR=${hasNfr}, AC-1(G/W/T)=${hasAc}, templatePlaceholder=${specIsTemplate}`,
+    "docs/SPEC.md filled (>= 10 lines) with FR-1, UC-1, NFR & Given/When/Then AC-1",
+    specLines >= 10 && hasFr && hasUc1Any && hasNfr && hasAc && !specIsTemplate,
+    `${specLines} lines, FR-1=${hasFr}, UC-1=${hasUc1Any}, NFR=${hasNfr}, AC-1(G/W/T)=${hasAc}, templatePlaceholder=${specIsTemplate}`,
   );
   check(
     "docs/SPEC.md documents Edge Cases, Anti-Goals & Known Non-Guarantees (Limits)",
@@ -1371,7 +1431,11 @@ if (gateId === "G-4") {
       typeof secTicket.majors === "number" && secTicket.majors === 0;
     check("Security Red-Team PASS (explicit 0 Blocker/Major)", secPass,
       secTicket ? `${secTicket.id} verdict=${secTicket.verdict}, B:${secTicket.blockers}, M:${secTicket.majors}` : "Missing type=\"security\" ticket");
-    check("Security report exists on disk", artifactExistsNonEmpty(".cto-memory/reports/security-report.md"), ".cto-memory/reports/security-report.md");
+    const secReportText = readText(".cto-memory/reports/security-report.md");
+    const secReportConflict = /(?:verdict|status)[^\n]{0,30}\b(?:BLOCK|FAIL|REJECT)\b|\b(?:blockers?|majors?)\s*:\s*[1-9]\d*/i.test(secReportText);
+    const secReportOk = secReportText.trim().length >= 80 && /\bPASS\b/i.test(secReportText) && !secReportConflict;
+    check("Security report substantive & matches PASS verdict (.cto-memory/reports/security-report.md)", secReportOk,
+      !secReportText ? "Missing .cto-memory/reports/security-report.md" : `len=${secReportText.trim().length}, conflict=${secReportConflict}`);
   }
 
   const revTicket = gateTickets.filter((t) => t.type === "review").slice(-1)[0];
@@ -1380,11 +1444,17 @@ if (gateId === "G-4") {
     typeof revTicket.majors === "number" && revTicket.majors === 0;
   check("Independent Review DONE (explicit 0 Blocker/Major)", revClean,
     revTicket ? `${revTicket.id} (B:${revTicket.blockers}, M:${revTicket.majors})` : "Missing type=\"review\" ticket");
-  check("Review report exists on disk", artifactExistsNonEmpty(".cto-memory/reports/review-report.md"), ".cto-memory/reports/review-report.md");
+  const revReportText = readText(".cto-memory/reports/review-report.md");
+  const revReportConflict = /(?:verdict|status)[^\n]{0,30}\b(?:FAIL|REJECT|BLOCK)\b|\b(?:blockers?|majors?)\s*:\s*[1-9]\d*/i.test(revReportText);
+  const revReportOk = revReportText.trim().length >= 80 && !revReportConflict;
+  check("Review report substantive & matches clean verdict (.cto-memory/reports/review-report.md)", revReportOk,
+    !revReportText ? "Missing .cto-memory/reports/review-report.md" : `len=${revReportText.trim().length}, conflict=${revReportConflict}`);
 
   const retroTicket = gateTickets.filter((t) => t.type === "retrospective").slice(-1)[0];
   check("Milestone Retrospective ticket DONE", Boolean(retroTicket), retroTicket ? `${retroTicket.id} DONE` : "Missing type=\"retrospective\" ticket");
-  check("Retrospective report exists on disk", artifactExistsNonEmpty(".cto-memory/reports/retrospective.md"), ".cto-memory/reports/retrospective.md");
+  const retroText = readText(".cto-memory/reports/retrospective.md");
+  check("Retrospective report substantive (.cto-memory/reports/retrospective.md >= 80 chars)", retroText.trim().length >= 80,
+    !retroText ? "Missing .cto-memory/reports/retrospective.md" : `len=${retroText.trim().length}`);
 
   checkCleanGitAndDocs();
 }
@@ -1395,19 +1465,26 @@ if (gateId === "G-5") {
   const openSelfHealing = tickets.filter((t) => t.type === "self-healing" && t.status !== "DONE").map((t) => `${t.id}(${t.status})`);
   check("Zero open self-healing tickets (including BACKLOG)", openSelfHealing.length === 0, openSelfHealing.length ? `Open: ${openSelfHealing.join(", ")}` : "All resolved");
 
-  // Multi-round Bar-Raiser audit trail: every bar-raiser ticket must have its own persisted non-empty report artifact
+  // Multi-round Bar-Raiser audit trail: every bar-raiser ticket must have its own unique persisted non-empty report artifact
   const brTickets = gateTickets.filter((t) => t.type === "bar-raiser");
   const missingBrReports = [];
+  const seenBrReportPaths = new Set();
+  const dupBrReports = [];
   for (const bt of brTickets) {
     const reports = (Array.isArray(bt.artifacts) ? bt.artifacts : [])
-      .map((a) => String(typeof a === "string" ? a : a?.path || ""))
+      .map((a) => String(typeof a === "string" ? a : a?.path || "").replace(/\\/g, "/").replace(/^\.\//, ""))
       .filter((p) => /\.md$/i.test(p));
-    if (reports.length === 0 || !reports.some((p) => artifactExistsNonEmpty(p) && readText(p).length >= 50)) {
+    const validRep = reports.find((p) => artifactExistsNonEmpty(p) && readText(p).length >= 50);
+    if (!validRep) {
       missingBrReports.push(bt.id);
+    } else if (seenBrReportPaths.has(validRep)) {
+      dupBrReports.push(`${bt.id}:${validRep}`);
+    } else {
+      seenBrReportPaths.add(validRep);
     }
   }
-  check("All Bar-Raiser rounds have immutable report artifacts on disk", brTickets.length > 0 && missingBrReports.length === 0,
-    brTickets.length === 0 ? "No type=\"bar-raiser\" tickets" : missingBrReports.length ? `Missing report for: ${missingBrReports.join(", ")}` : `${brTickets.length} round(s) archived`);
+  check("All Bar-Raiser rounds (<= 3) have unique immutable report artifacts on disk", brTickets.length > 0 && brTickets.length <= 3 && missingBrReports.length === 0 && dupBrReports.length === 0,
+    brTickets.length === 0 ? "No type=\"bar-raiser\" tickets" : brTickets.length > 3 ? `${brTickets.length} rounds (> 3 requires HITL escalation)` : missingBrReports.length ? `Missing report for: ${missingBrReports.join(", ")}` : dupBrReports.length ? `Duplicate report path reused: ${dupBrReports.join(", ")}` : `${brTickets.length} unique round(s) archived`);
 
   const brTicket = brTickets.slice(-1)[0];
   const verdict = String(brTicket?.verdict || "");

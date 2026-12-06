@@ -506,6 +506,28 @@ if (cmd === "approve-hitl") {
   process.exit(0);
 }
 
+if (cmd === "verify") {
+  const verifyCmd = typeof flags.cmd === "string" ? flags.cmd.trim() : "";
+  if (!verifyCmd) {
+    console.error("Usage: cto-flow.mjs verify --cmd \"<test/build command>\" [--repo <path>]");
+    process.exit(1);
+  }
+  const headSha = execFileSync("git", ["-C", repoRoot, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  let exitCode = 0;
+  try {
+    execFileSync(process.env.SHELL || "/bin/sh", ["-c", verifyCmd], { cwd: repoRoot, stdio: "inherit" });
+  } catch (err) {
+    exitCode = err.status ?? 1;
+  }
+  const receiptsPath = path.join(repoRoot, ".cto-memory/reports/verification-receipts.json");
+  const receipts = loadJson(receiptsPath, { receipts: [] });
+  if (!Array.isArray(receipts.receipts)) receipts.receipts = [];
+  receipts.receipts.push({ headSha, command: verifyCmd, exitCode, ranAt: new Date().toISOString() });
+  writeJsonAtomic(receiptsPath, receipts);
+  console.log(`Recorded verification receipt for HEAD ${headSha.slice(0, 7)}: exitCode=${exitCode}`);
+  process.exit(exitCode);
+}
+
 if (cmd === "gate") {
   const gateId = String(positional[1] || "").toUpperCase();
   if (!VALID_GATES.includes(gateId)) {

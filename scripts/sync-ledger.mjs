@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { hasOrderedSubsequence, mandatoryFloorFor } from "./chain-policy.mjs";
+import { hasOrderedSubsequence, isAllowedTypeForGate, mandatoryFloorFor } from "./chain-policy.mjs";
 
 const ALLOWED_STATUSES = new Set(["BACKLOG", "TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"]);
 const ALLOWED_TYPES = new Set(["audit", "intake", "epic", "story", "task", "bug", "review", "security", "e2e", "retrospective", "self-healing", "bar-raiser"]);
@@ -58,6 +58,12 @@ const seenIds = new Set();
 const parentIds = new Set(parsed.tickets.map((t) => t.parentId).filter(Boolean));
 
 const profile = parsed.projectProfile || {};
+if (profile.track !== undefined && !["A", "B"].includes(String(profile.track).toUpperCase())) {
+  errors.push(`projectProfile.track must be "A" or "B" (got "${profile.track}")`);
+}
+if (profile.executionMode !== undefined && !["strict", "autonomous"].includes(String(profile.executionMode).toLowerCase())) {
+  errors.push(`projectProfile.executionMode must be "strict" or "autonomous"`);
+}
 if (profile.hasWebUi !== undefined && typeof profile.hasWebUi !== "boolean") {
   errors.push("projectProfile.hasWebUi must be a boolean");
 }
@@ -66,6 +72,34 @@ if (profile.uiScreensChanged !== undefined && typeof profile.uiScreensChanged !=
 }
 if (profile.hasAiPipeline !== undefined && typeof profile.hasAiPipeline !== "boolean") {
   errors.push("projectProfile.hasAiPipeline must be a boolean");
+}
+if (parsed.rulesMatrix !== undefined) {
+  if (!Array.isArray(parsed.rulesMatrix)) {
+    errors.push("rulesMatrix must be an array");
+  } else {
+    for (const r of parsed.rulesMatrix) {
+      if (!r || typeof r !== "object" || typeof r.rule !== "string" || !r.rule.trim() || typeof r.status !== "string" || !r.status.trim()) {
+        errors.push("rulesMatrix[] entries must have non-empty string rule and status");
+      }
+    }
+  }
+}
+if (parsed.findings !== undefined) {
+  if (!Array.isArray(parsed.findings)) {
+    errors.push("findings must be an array");
+  } else {
+    for (const f of parsed.findings) {
+      if (
+        !f || typeof f !== "object" ||
+        typeof f.id !== "string" || !f.id.trim() ||
+        typeof f.area !== "string" || !f.area.trim() ||
+        typeof f.finding !== "string" || !f.finding.trim() ||
+        !["Now", "Next", "Later"].includes(String(f.horizon || ""))
+      ) {
+        errors.push(`findings[${f?.id || "?"}]: must have id, area, finding, and horizon (Now|Next|Later)`);
+      }
+    }
+  }
 }
 
 for (const t of parsed.tickets) {
@@ -89,6 +123,9 @@ for (const t of parsed.tickets) {
     errors.push(`${t.id}: executable gate ticket must be 1–2 pts (got ${t.points})`);
   }
   if (isLeafGateTicket) {
+    if (!isAllowedTypeForGate(t.gateId, t.type)) {
+      errors.push(`${t.id}: type "${t.type}" is not allowed in ${t.gateId}`);
+    }
     if (typeof t.description !== "string" || t.description.trim().length < 10) {
       errors.push(`${t.id}: executable gate ticket missing non-empty description (>= 10 chars)`);
     }
@@ -100,6 +137,22 @@ for (const t of parsed.tickets) {
     }
     if (!Array.isArray(t.verificationCommands) || t.verificationCommands.length === 0) {
       errors.push(`${t.id}: executable gate ticket missing non-empty verificationCommands[]`);
+    }
+    if (t.gateId === "G-3") {
+      if (!Array.isArray(t.ownedFiles) || t.ownedFiles.length === 0) {
+        errors.push(`${t.id}: G-3 ticket missing non-empty ownedFiles[]`);
+      }
+      if (!Array.isArray(t.outOfScope) || t.outOfScope.length === 0) {
+        errors.push(`${t.id}: G-3 ticket missing non-empty outOfScope[]`);
+      }
+    }
+    if (t.status === "DONE" && t.executionLog) {
+      if (typeof t.executionLog.durationMin !== "number" || t.executionLog.durationMin <= 0) {
+        errors.push(`${t.id}: DONE ticket executionLog.durationMin must be > 0`);
+      }
+      if (t.executionLog.attempts !== undefined && (typeof t.executionLog.attempts !== "number" || t.executionLog.attempts < 1 || t.executionLog.attempts > 3)) {
+        errors.push(`${t.id}: executionLog.attempts must be 1..3 (escalate to HITL after 3)`);
+      }
     }
   }
   if (t.frIds !== undefined && (!Array.isArray(t.frIds) || !t.frIds.every((x) => typeof x === "string" && x.trim()))) {
