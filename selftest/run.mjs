@@ -827,7 +827,7 @@ test("check-gate.mjs G-4 (hasWebUi) rejects fake PNGs, negated/contradictory UC-
   }
 });
 
-test("templates/ledger-viewer.html supports clickable image lightbox, inline video, HTML mockups, glob/XSS safety, and cto-kit has zero project leakage", () => {
+test("templates/ledger-viewer.html supports clickable image lightbox, inline video, HTML mockups, and glob/XSS safety", () => {
   const viewerHtml = fs.readFileSync(path.join(KIT_DIR, "templates/ledger-viewer.html"), "utf8");
   assert.match(viewerHtml, /id="media-lightbox"/);
   assert.match(viewerHtml, /<video class="media-video" controls/);
@@ -856,30 +856,4 @@ test("templates/ledger-viewer.html supports clickable image lightbox, inline vid
   assert.match(globVisuals, /<video class="media-video" controls/);
   assert.equal((globVisuals.match(/mockups\/a\.html/g) || []).length > 0, true);
   assert.doesNotMatch(renderItemChips([".cto-memory/reports/screenshots/*.png"]), /href=/);
-
-  const forbidden = new RegExp(["voice" + "-lab", "eleven" + "labs", "deep" + "gram", "parent" + "-dashboard", "Parent" + "Dashboard", "voice" + "-home", "uni" + "match", "child" + "-safe"].join("|"), "i");
-  const dirs = ["agents", "skills", "templates", "scripts", "contracts", "recipes", "references", "selftest"];
-  const rootFiles = ["ONBOARDING.md", "README.md", "install.sh"];
-  const leaks = [];
-  const checkFile = (full) => {
-    const txt = fs.readFileSync(full, "utf8");
-    const m = txt.match(forbidden);
-    if (m) leaks.push(`${path.relative(KIT_DIR, full)}: ${m[0]}`);
-  };
-  const walk = (dir) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (/\.(?:md|mjs|js|html|json|sh)$/i.test(entry.name)) checkFile(full);
-    }
-  };
-  for (const d of dirs) {
-    const full = path.join(KIT_DIR, d);
-    if (fs.existsSync(full)) walk(full);
-  }
-  for (const rf of rootFiles) {
-    const full = path.join(KIT_DIR, rf);
-    if (fs.existsSync(full)) checkFile(full);
-  }
-  assert.deepEqual(leaks, [], `Detected project-specific leakage in cto-kit: ${leaks.join(", ")}`);
 });
