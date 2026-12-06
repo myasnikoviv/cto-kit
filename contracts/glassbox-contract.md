@@ -25,12 +25,12 @@
 ```
 
 ## 3. Standard Composable UI Primitives (`blocks[]`)
-Every agent composes its output from these 7 standard primitives (zero custom HTML, zero ad-hoc fields):
+Every agent composes its output from these 7 standard primitives (zero custom HTML, zero ad-hoc fields). Every ticket ID (`T-XXX`, `B-XXX`, `E-XXX`) mentioned anywhere inside `callout`, `table`, `pros-cons`, `mermaid.caption`, `decisions`, or `summary` is automatically rendered as a clickable link opening that ticket in the modal — **never abbreviate ticket lists with ranges like `B-006..009`; always enumerate explicit ticket IDs**:
 1. `callout`: `{ "type": "callout", "tone": "info|pass|warn|gap", "badge": "PARTIAL", "title": "...", "body": "...", "items": ["..."], "ticketIds": ["B-001"] }`
-2. `table`: `{ "type": "table", "title": "...", "columns": ["Area", "Status", "Observation", "Rule", "Tickets"], "rows": [["..."]] }` (status pills `PASS|PARTIAL|GAP`, clickable `#Lstart-Lend` file/skill links, and clickable `B-0XX`/`T-0XX`/`E-0XX` ticket chips are rendered automatically)
+2. `table`: `{ "type": "table", "title": "...", "columns": ["Area", "Status", "Observation", "Rule", "Tickets"], "rows": [["..."]] }` (`columns[]` + non-empty `rows[][]` required; status pills `PASS|PARTIAL|GAP`, clickable `#Lstart-Lend` file/skill links, and clickable `B-0XX`/`T-0XX`/`E-0XX` ticket links are rendered automatically)
 3. `pros-cons`: `{ "type": "pros-cons", "title": "...", "pros": ["..."], "cons": ["..."] }`
-4. `mermaid`: `{ "type": "mermaid", "title": "...", "code": "flowchart LR\n...", "caption": "..." }`
-5. `file-tree`: `{ "type": "file-tree", "title": "...", "dirs": [{ "dir": "src/", "layer": "...", "files": [{ "path": "...", "role": "...", "loc": 100, "issues": [...] }] }] }`
+4. `mermaid`: `{ "type": "mermaid", "title": "...", "code": "flowchart LR\n...", "caption": ">= 40 chars explaining WHY this architecture was chosen and its key trade-offs" }` (**`caption` is mandatory** and enforced by `check-artifacts.mjs` — never emit a bare diagram without rationale)
+5. `file-tree`: `{ "type": "file-tree", "title": "...", "dirs": [{ "dir": "src/", "layer": "...", "files": [{ "path": "...", "role": "...", "loc": 100, "issues": [...] }] }], "caption": "optional summary" }` **OR** `{ "type": "file-tree", "title": "...", "tree": "project/\n├── src/...", "caption": "optional summary" }` (must have non-empty `dirs[]` or non-empty `tree` string — empty `file-tree` blocks fail `check-artifacts.mjs`)
 6. `decisions`: `{ "type": "decisions", "title": "...", "items": [{ "decision": "...", "rationale": "..." }] }`
 7. `ticket-groups`: `{ "type": "ticket-groups", "title": "...", "ticketIds": ["E-001", "B-001"] }` (automatically groups tickets by parent `epic` from `ledger.json`)
 

@@ -236,8 +236,36 @@ if (fs.existsSync(reportsDir)) {
             }
             if (je && Array.isArray(je.blocks)) {
               je.blocks.forEach((b, bi) => {
-                if (b?.type === "mermaid" && typeof b.code === "string" && b.code.trim()) {
-                  validateMermaid(b.code, `${rel}[${je.id || "?"}].blocks[${bi}]`);
+                const ctx = `${rel}[${je.id || "?"}].blocks[${bi}]`;
+                if (!b || typeof b !== "object") {
+                  errors.push(`Block schema error in ${ctx}: block must be an object`);
+                  return;
+                }
+                if (b.type === "mermaid") {
+                  if (typeof b.code !== "string" || !b.code.trim()) {
+                    errors.push(`Block schema error in ${ctx} (mermaid): missing non-empty code`);
+                  } else {
+                    validateMermaid(b.code, ctx);
+                  }
+                  if (typeof b.caption !== "string" || b.caption.trim().length < 40) {
+                    errors.push(`Block schema error in ${ctx} (mermaid): missing mandatory caption (>= 40 chars explaining WHY this architecture was chosen)`);
+                  }
+                } else if (b.type === "file-tree") {
+                  const hasDirs = Array.isArray(b.dirs || b.fileTree) && (b.dirs || b.fileTree).length > 0;
+                  const hasAscii = typeof (b.tree || b.text) === "string" && String(b.tree || b.text).trim().length >= 20;
+                  if (!hasDirs && !hasAscii) {
+                    errors.push(`Block schema error in ${ctx} (file-tree): must provide non-empty dirs[] or tree string (>= 20 chars)`);
+                  }
+                } else if (b.type === "table") {
+                  const cols = Array.isArray(b.columns) ? b.columns : (Array.isArray(b.headers) ? b.headers : []);
+                  const rows = Array.isArray(b.rows) ? b.rows : [];
+                  if (!cols.length || !rows.length) {
+                    errors.push(`Block schema error in ${ctx} (table): must provide non-empty columns[] and rows[]`);
+                  }
+                } else if (b.type === "ticket-groups") {
+                  if (!Array.isArray(b.ticketIds) || b.ticketIds.length === 0) {
+                    errors.push(`Block schema error in ${ctx} (ticket-groups): must provide non-empty ticketIds[]`);
+                  }
                 }
               });
             }

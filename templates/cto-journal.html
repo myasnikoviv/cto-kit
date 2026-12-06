@@ -90,6 +90,9 @@
     .file-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--cyan); text-decoration: none; }
     a.file-chip:hover, button.file-chip:hover { border-color: var(--accent); cursor: pointer; }
     .text-chip { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-size: 12px; }
+    .inline-ticket-link { display: inline-flex; align-items: center; padding: 1px 6px; margin: 0 1px; border-radius: 5px; font-size: 11.5px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(59,130,246,.16); border: 1px solid rgba(59,130,246,.45); color: #93c5fd; cursor: pointer; vertical-align: baseline; line-height: 1.3; }
+    .inline-ticket-link:hover { background: rgba(59,130,246,.32); border-color: var(--accent); color: #fff; }
+    .tree-ascii { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.45; color: #cbd5e1; white-space: pre; overflow-x: auto; }
     .chain-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
     .chain-node { padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); }
     .chain-node.done { border-color: rgba(34,197,94,.5); color: var(--pass); }
@@ -437,6 +440,16 @@
     }
 
     const isTicketId = (s) => /^(?:T|B|E|S|F)-\d{1,4}[A-Z]?$/.test(String(s || "").trim());
+    function escRich(val, ticketMap) {
+      const escaped = esc(val);
+      if (!ticketMap || ticketMap.size === 0) return escaped;
+      return escaped.replace(/\b((?:T|B|E|S|F)-\d{1,4}[A-Z]?)\b/g, (match) => {
+        const tk = ticketMap.get(match);
+        if (!tk) return match;
+        const tip = `${match}${tk.priority ? ` [${tk.priority}]` : ""}${tk.title ? `: ${tk.title}` : ""}`;
+        return `<button type="button" class="inline-ticket-link" data-ticket-id="${esc(match)}" title="${esc(tip)}">${esc(match)}</button>`;
+      });
+    }
     function renderTicketBtn(tid, ticketMap) {
       const tk = ticketMap.get(tid);
       const prio = tk?.priority ? `<span class="tag">${esc(tk.priority)}</span>` : "";
@@ -477,7 +490,7 @@
       }
       if (isTicketId(s)) return renderTicketBtn(s, ticketMap);
       if (isTextDocFile(s)) return `<button type="button" class="skill-btn" data-doc-ref="${esc(s)}">📄 ${esc(s)}</button>`;
-      return esc(s);
+      return escRich(s, ticketMap);
     }
     function renderBlock(b, entryId, ticketMap, tUi) {
       if (!b || typeof b !== "object") return "";
@@ -485,10 +498,10 @@
         case "callout": {
           const items = Array.isArray(b.items) ? b.items.filter((x) => typeof x === "string" && x.trim()) : [];
           const tks = Array.isArray(b.ticketIds) ? b.ticketIds.filter(Boolean) : [];
-          return `<div class="sub-block"><h4>${esc(b.title || "")}${b.badge ? ` <span class="status-pill ${statusPillClass(b.badge)}" style="margin-left:6px;">${esc(b.badge)}</span>` : ""}</h4>${b.body ? `<div class="mermaid-caption">${esc(b.body)}</div>` : ""}${items.length ? `<ul style="margin:8px 0 0 18px;font-size:12.5px;line-height:1.5;color:var(--text);">${items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>` : ""}${tks.length ? `<div class="chip-list" style="margin-top:8px;">${tks.map((tid) => renderTicketBtn(tid, ticketMap)).join("")}</div>` : ""}</div>`;
+          return `<div class="sub-block"><h4>${esc(b.title || "")}${b.badge ? ` <span class="status-pill ${statusPillClass(b.badge)}" style="margin-left:6px;">${esc(b.badge)}</span>` : ""}</h4>${b.body ? `<div class="mermaid-caption">${escRich(b.body, ticketMap)}</div>` : ""}${items.length ? `<ul style="margin:8px 0 0 18px;font-size:12.5px;line-height:1.5;color:var(--text);">${items.map((it) => `<li>${escRich(it, ticketMap)}</li>`).join("")}</ul>` : ""}${tks.length ? `<div class="chip-list" style="margin-top:8px;">${tks.map((tid) => renderTicketBtn(tid, ticketMap)).join("")}</div>` : ""}</div>`;
         }
         case "table": {
-          const cols = Array.isArray(b.columns) ? b.columns : [];
+          const cols = Array.isArray(b.columns) ? b.columns : (Array.isArray(b.headers) ? b.headers : []);
           const rows = Array.isArray(b.rows) ? b.rows : [];
           if (!rows.length) return "";
           return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<table>${cols.length ? `<thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>` : ""}<tbody>${rows.map((r) => `<tr>${(Array.isArray(r) ? r : []).map((cell, ci) => `<td>${ci === 0 ? `<strong>${renderTableCell(cell, ticketMap)}</strong>` : renderTableCell(cell, ticketMap)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -497,18 +510,23 @@
           const pros = Array.isArray(b.pros) ? b.pros.filter((x) => typeof x === "string" && x.trim()) : [];
           const cons = Array.isArray(b.cons) ? b.cons.filter((x) => typeof x === "string" && x.trim()) : [];
           if (!pros.length && !cons.length) return "";
-          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<div class="pros-cons-grid">${pros.length ? `<div class="pc-card pros"><h5>${esc(tUi.prosTitle)}</h5><ul>${pros.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}${cons.length ? `<div class="pc-card cons"><h5>${esc(tUi.consTitle)}</h5><ul>${cons.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}</div></div>`;
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<div class="pros-cons-grid">${pros.length ? `<div class="pc-card pros"><h5>${esc(tUi.prosTitle)}</h5><ul>${pros.map((p) => `<li>${escRich(p, ticketMap)}</li>`).join("")}</ul></div>` : ""}${cons.length ? `<div class="pc-card cons"><h5>${esc(tUi.consTitle)}</h5><ul>${cons.map((c) => `<li>${escRich(c, ticketMap)}</li>`).join("")}</ul></div>` : ""}</div></div>`;
         }
         case "mermaid": {
           if (!b.code) return "";
-          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<div class="arch-stack"><div class="mermaid-box"><pre class="mermaid">${esc(b.code)}</pre></div>${b.caption ? `<div class="mermaid-caption">${esc(b.caption)}</div>` : ""}</div></div>`;
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<div class="arch-stack"><div class="mermaid-box"><pre class="mermaid">${esc(b.code)}</pre></div>${b.caption ? `<div class="mermaid-caption">${escRich(b.caption, ticketMap)}</div>` : ""}</div></div>`;
         }
-        case "file-tree":
-          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}${renderFileTree(b.dirs || b.fileTree, entryId)}</div>`;
+        case "file-tree": {
+          const structured = renderFileTree(b.dirs || b.fileTree, entryId);
+          const ascii = typeof b.tree === "string" && b.tree.trim() ? b.tree.trim() : (typeof b.text === "string" && b.text.trim() ? b.text.trim() : "");
+          const bodyHtml = structured || (ascii ? `<div class="mermaid-box"><pre class="tree-ascii">${esc(ascii)}</pre></div>` : "");
+          if (!bodyHtml) return "";
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}${bodyHtml}${b.caption ? `<div class="mermaid-caption">${escRich(b.caption, ticketMap)}</div>` : ""}</div>`;
+        }
         case "decisions": {
           const items = Array.isArray(b.items) ? b.items.filter(Boolean) : [];
           if (!items.length) return "";
-          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<div class="decision-list">${items.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${esc(typeof d === "object" ? d.decision : d)}</strong>${typeof d === "object" && d.rationale ? ` — <span style="color:var(--muted)">${esc(d.rationale)}</span>` : ""}</span></div>`).join("")}</div></div>`;
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<div class="decision-list">${items.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${escRich(typeof d === "object" ? d.decision : d, ticketMap)}</strong>${typeof d === "object" && d.rationale ? ` — <span style="color:var(--muted)">${escRich(d.rationale, ticketMap)}</span>` : ""}</span></div>`).join("")}</div></div>`;
         }
         case "ticket-groups":
           return renderTicketGroups(b.ticketIds, ticketMap, b.title || tUi.ticketsTitle);
@@ -561,9 +579,9 @@
             <span class="badge">${esc(String(e.timestamp || "").slice(0, 16).replace("T", " "))}</span>
           </div>
           <div class="entry-body">
-            <div style="font-size:13.5px;line-height:1.55;">${esc(e.summary)}</div>
+            <div style="font-size:13.5px;line-height:1.55;">${escRich(e.summary, ticketMap)}</div>
             ${Array.isArray(e.blocks) && e.blocks.length ? e.blocks.map((b) => renderBlock(b, e.id, ticketMap, tUi)).join("") : ""}
-            ${e.contextBrief ? `<div class="context-box"><h4>${esc(tUi.contextTitle)}</h4><div>${esc(e.contextBrief)}</div></div>` : ""}
+            ${(!Array.isArray(e.blocks) || !e.blocks.length) && e.contextBrief ? `<div class="context-box"><h4>${esc(tUi.contextTitle)}</h4><div>${escRich(e.contextBrief, ticketMap)}</div></div>` : ""}
             ${(!Array.isArray(e.blocks) || !e.blocks.length) ? (() => {
               const findings = Array.isArray(e.findings) ? e.findings.filter((f) => f && typeof f === "object") : [];
               return findings.length ? `<div class="sub-block"><h4>${esc(tUi.findingsTitle(findings.length))}</h4><table><thead><tr><th>${esc(tUi.colArea)}</th><th>${esc(tUi.colStatus)}</th><th>${esc(tUi.colObs)}</th><th>${esc(tUi.colRule)}</th></tr></thead><tbody>${findings.map((f) => { const ruleStr = String(f.rule || e.skillPath || ""); const ruleHtml = isTextDocFile(ruleStr) ? `<button type="button" class="skill-btn" data-doc-ref="${esc(ruleStr)}">📄 ${esc(ruleStr)}</button>` : `<code>${esc(ruleStr)}</code>`; return `<tr><td><strong>${esc(f.area)}</strong></td><td><span class="status-pill ${esc(f.status || "PARTIAL")}">${esc(f.status || "INFO")}</span></td><td>${esc(f.observation || f.finding || "")}</td><td>${ruleHtml}</td></tr>`; }).join("")}</tbody></table></div>` : "";
