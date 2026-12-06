@@ -1092,11 +1092,22 @@ test("cto-flow.mjs enforces mandatory requiredChain[] handoffs, HITL approvals, 
     const jScript = journalHtml.match(/<script>([\s\S]*?)<\/script>/);
     assert.ok(jScript);
     const jHelpers = jScript[1].slice(0, jScript[1].indexOf("function loadScript"));
-    const els = { "gate-strip": { innerHTML: "" }, timeline: { innerHTML: "" }, "ticket-modal": { innerHTML: "", open: false, showModal() {} } };
+    const els = {
+      "project-name": { textContent: "" },
+      "ledger-link": { textContent: "" },
+      "reload-btn": { textContent: "" },
+      "gate-filter": { options: [{ textContent: "" }] },
+      "gate-strip": { innerHTML: "" },
+      timeline: { innerHTML: "" },
+      "ticket-modal": { innerHTML: "", open: false, showModal() {} },
+    };
     const jSandbox = {
       location: { protocol: "file:" },
       window: {},
-      document: { getElementById: (id) => els[id] || { innerHTML: "" } },
+      document: {
+        getElementById: (id) => els[id] || { innerHTML: "" },
+        querySelectorAll: () => [],
+      },
     };
     vm.runInNewContext(`${jHelpers}\nthis._exp = { state, render, openTicketModal, resolveArtifactHref, renderChain };`, jSandbox);
     jSandbox._exp.state.ledger = {
@@ -1118,11 +1129,19 @@ test("cto-flow.mjs enforces mandatory requiredChain[] handoffs, HITL approvals, 
         summary: "Summary",
         findings: "not-an-array",
         decisions: [null, { decision: "Ship", rationale: "Safe" }],
+        mermaid: "flowchart LR\n  A --> B",
+        mermaidCaption: "English diagram explanation",
+        ru: { title: "Заголовок RU", mermaidCaption: "Пояснение схемы на русском" },
         ticketIds: ["T-30"],
       }],
     };
     jSandbox._exp.render();
     assert.doesNotMatch(els.timeline.innerHTML, /<script>xss<\/script>/);
+    assert.match(els.timeline.innerHTML, /English diagram explanation/);
+    jSandbox._exp.state.lang = "ru";
+    jSandbox._exp.render();
+    assert.match(els.timeline.innerHTML, /Заголовок RU/);
+    assert.match(els.timeline.innerHTML, /Пояснение схемы на русском/);
     jSandbox._exp.openTicketModal("T-30");
     assert.match(els["ticket-modal"].innerHTML, /status-pill GAP">FAILED/);
     assert.doesNotMatch(els["ticket-modal"].innerHTML, /✓ builder/);

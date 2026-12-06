@@ -52,6 +52,10 @@
     .ticket-btn:hover { border-color: var(--accent); background: rgba(91,156,246,.12); }
     .mermaid-box { background: #090d14; border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; }
     .mermaid-box pre { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--cyan); white-space: pre-wrap; }
+    .mermaid-caption { margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: rgba(255,255,255,.03); border-left: 3px solid var(--accent); font-size: 12.5px; line-height: 1.5; color: var(--text); }
+    .lang-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+    .lang-btn { border: 0; border-radius: 0; padding: 6px 10px; font-weight: 700; background: var(--surface2); color: var(--muted); }
+    .lang-btn.active { background: var(--accent); color: #0b0f17; }
     dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; max-width: 800px; width: 94%; padding: 0; box-shadow: 0 24px 60px rgba(0,0,0,.65); }
     dialog::backdrop { background: rgba(5,8,14,.75); backdrop-filter: blur(3px); }
     .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border); background: var(--surface2); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
@@ -91,7 +95,11 @@
         <option value="G-4">G-4</option>
         <option value="G-5">G-5</option>
       </select>
-      <a class="nav-btn" href="./ledger-viewer.html">📋 Ledger Viewer ↗</a>
+      <div class="lang-toggle" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-lang="en">EN</button>
+        <button type="button" class="lang-btn" data-lang="ru">RU</button>
+      </div>
+      <a class="nav-btn" id="ledger-link" href="./ledger-viewer.html">📋 Ledger Viewer ↗</a>
       <button id="reload-btn" type="button">↻ Reload</button>
     </div>
   </header>
@@ -103,7 +111,64 @@
   <dialog id="media-lightbox"></dialog>
 
   <script>
-    let state = { journal: null, ledger: null, gate: "ALL" };
+    let state = { journal: null, ledger: null, gate: "ALL", lang: "en" };
+    const UI_STRINGS = {
+      en: {
+        brand: "Glass-Box Journal",
+        allGates: "All Gates",
+        ledgerBtn: "📋 Ledger Viewer ↗",
+        reloadBtn: "↻ Reload",
+        awaiting: "Awaiting sign-off",
+        emptyFilter: (g) => `No decision journal entries for filter "${g}".`,
+        contextTitle: "Pre-Intake / Decision Context Brief",
+        findingsTitle: (n) => `Audit Parameters & Findings (${n})`,
+        colArea: "Area / Parameter",
+        colStatus: "Status",
+        colObs: "Observation & Gap",
+        colRule: "Rule / Skill",
+        decisionsTitle: (n) => `Decisions & Rationale (${n})`,
+        diagramTitle: "Architecture / Process Flow",
+        ticketsTitle: "Linked Ledger Tickets (click to inspect)",
+        openLedger: "Open in Ledger ↗",
+        descTitle: "Description",
+        chainTitle: "Required Handoff Chain",
+        visualsTitle: (n) => `Visual Artifacts (${n})`,
+        expectedTitle: "Expected Artifacts",
+        producedTitle: "Produced Artifacts",
+        handoffsTitle: (n) => `Role Handoffs (${n})`,
+      },
+      ru: {
+        brand: "Glass-Box Журнал решений",
+        allGates: "Все этапы",
+        ledgerBtn: "📋 Леджер тикетов ↗",
+        reloadBtn: "↻ Обновить",
+        awaiting: "Ожидает подтверждения",
+        emptyFilter: (g) => `Нет записей журнала для фильтра "${g}".`,
+        contextTitle: "Контекст перед интейком / принятием решений",
+        findingsTitle: (n) => `Параметры аудита и находки (${n})`,
+        colArea: "Область / Параметр",
+        colStatus: "Статус",
+        colObs: "Наблюдение и пробел",
+        colRule: "Правило / Скилл",
+        decisionsTitle: (n) => `Принятые решения и обоснование (${n})`,
+        diagramTitle: "Архитектура / Поток процесса",
+        ticketsTitle: "Связанные тикеты леджера (кликните для просмотра)",
+        openLedger: "Открыть в леджере ↗",
+        descTitle: "Описание",
+        chainTitle: "Обязательная цепочка ролей",
+        visualsTitle: (n) => `Визуальные артефакты (${n})`,
+        expectedTitle: "Ожидаемые артефакты",
+        producedTitle: "Созданные артефакты",
+        handoffsTitle: (n) => `Передачи ролей (Handoffs: ${n})`,
+      },
+    };
+    const tr = () => UI_STRINGS[state.lang] || UI_STRINGS.en;
+    const localizeEntry = (e) => {
+      if (state.lang === "ru" && e && e.ru && typeof e.ru === "object") {
+        return { ...e, ...e.ru };
+      }
+      return e;
+    };
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const COMPLETED_STATUSES = /^(?:DONE|ANSWERED|APPROVED|VERIFIED|PASSED|OK|CONFIRMED)$/i;
     const statusPillClass = (s) => {
@@ -226,18 +291,26 @@
     }
 
     function render() {
+      const tUi = tr();
+      document.getElementById("project-name").textContent = `${tUi.brand} · ${state.journal?.project || state.ledger?.project || "project"}`;
+      document.getElementById("ledger-link").textContent = tUi.ledgerBtn;
+      document.getElementById("reload-btn").textContent = tUi.reloadBtn;
+      const gf = document.getElementById("gate-filter");
+      if (gf.options[0]) gf.options[0].textContent = tUi.allGates;
+      document.querySelectorAll(".lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === state.lang));
+
       const gates = state.ledger?.gates || [];
       document.getElementById("gate-strip").innerHTML = ["G-1", "G-2", "G-3", "G-4", "G-5"].map((gid) => {
         const g = gates.find((x) => x.id === gid);
         const st = g?.status || "PENDING";
         const hitl = [g?.initApprovedAt ? "Init HITL ✓" : "", g?.hitlApprovedAt ? "Gate HITL ✓" : ""].filter(Boolean).join(" · ");
-        return `<div class="gate-pill"><div><div class="g-id">${esc(gid)}</div><div class="g-sub">${esc(hitl || "Awaiting sign-off")}</div></div><span class="status-pill ${esc(st)}">${esc(st)}</span></div>`;
+        return `<div class="gate-pill"><div><div class="g-id">${esc(gid)}</div><div class="g-sub">${esc(hitl || tUi.awaiting)}</div></div><span class="status-pill ${esc(st)}">${esc(st)}</span></div>`;
       }).join("");
 
-      const entries = (state.journal?.entries || []).filter((e) => state.gate === "ALL" || e.gateId === state.gate);
+      const entries = (state.journal?.entries || []).filter((e) => state.gate === "ALL" || e.gateId === state.gate).map(localizeEntry);
       const timeline = document.getElementById("timeline");
       if (!entries.length) {
-        timeline.innerHTML = `<div class="empty">No decision journal entries for filter "${esc(state.gate)}".</div>`;
+        timeline.innerHTML = `<div class="empty">${esc(tUi.emptyFilter(state.gate))}</div>`;
         return;
       }
       const ticketMap = new Map((state.ledger?.tickets || []).map((t) => [t.id, t]));
@@ -257,17 +330,17 @@
           </div>
           <div class="entry-body">
             <div style="font-size:13.5px;line-height:1.55;">${esc(e.summary)}</div>
-            ${e.contextBrief ? `<div class="context-box"><h4>Pre-Intake / Decision Context Brief</h4><div>${esc(e.contextBrief)}</div></div>` : ""}
+            ${e.contextBrief ? `<div class="context-box"><h4>${esc(tUi.contextTitle)}</h4><div>${esc(e.contextBrief)}</div></div>` : ""}
             ${(() => {
               const findings = Array.isArray(e.findings) ? e.findings.filter((f) => f && typeof f === "object") : [];
-              return findings.length ? `<div class="sub-block"><h4>Audit Parameters & Findings (${findings.length})</h4><table><thead><tr><th>Area / Parameter</th><th>Status</th><th>Observation & Gap</th><th>Rule / Skill</th></tr></thead><tbody>${findings.map((f) => `<tr><td><strong>${esc(f.area)}</strong></td><td><span class="status-pill ${esc(f.status || "PARTIAL")}">${esc(f.status || "INFO")}</span></td><td>${esc(f.observation || f.finding || "")}</td><td><code>${esc(f.rule || e.skillPath)}</code></td></tr>`).join("")}</tbody></table></div>` : "";
+              return findings.length ? `<div class="sub-block"><h4>${esc(tUi.findingsTitle(findings.length))}</h4><table><thead><tr><th>${esc(tUi.colArea)}</th><th>${esc(tUi.colStatus)}</th><th>${esc(tUi.colObs)}</th><th>${esc(tUi.colRule)}</th></tr></thead><tbody>${findings.map((f) => `<tr><td><strong>${esc(f.area)}</strong></td><td><span class="status-pill ${esc(f.status || "PARTIAL")}">${esc(f.status || "INFO")}</span></td><td>${esc(f.observation || f.finding || "")}</td><td><code>${esc(f.rule || e.skillPath)}</code></td></tr>`).join("")}</tbody></table></div>` : "";
             })()}
             ${(() => {
               const decisions = Array.isArray(e.decisions) ? e.decisions.filter((d) => d !== null && d !== undefined) : [];
-              return decisions.length ? `<div class="sub-block"><h4>Decisions & Rationale (${decisions.length})</h4><div class="decision-list">${decisions.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${esc(typeof d === "object" ? d.decision : d)}</strong>${typeof d === "object" && d.rationale ? ` — <span style="color:var(--muted)">${esc(d.rationale)}</span>` : ""}</span></div>`).join("")}</div></div>` : "";
+              return decisions.length ? `<div class="sub-block"><h4>${esc(tUi.decisionsTitle(decisions.length))}</h4><div class="decision-list">${decisions.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${esc(typeof d === "object" ? d.decision : d)}</strong>${typeof d === "object" && d.rationale ? ` — <span style="color:var(--muted)">${esc(d.rationale)}</span>` : ""}</span></div>`).join("")}</div></div>` : "";
             })()}
-            ${e.mermaid ? `<div class="sub-block"><h4>Architecture / Process Flow</h4><div class="mermaid-box"><pre class="mermaid">${esc(e.mermaid)}</pre></div></div>` : ""}
-            ${Array.isArray(e.ticketIds) && e.ticketIds.length ? `<div class="sub-block"><h4>Linked Ledger Tickets (click to inspect)</h4><div class="chip-list">${e.ticketIds.map((tid) => { const tk = ticketMap.get(tid); return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`; }).join("")}</div></div>` : ""}
+            ${e.mermaid ? `<div class="sub-block"><h4>${esc(tUi.diagramTitle)}</h4><div class="mermaid-box"><pre class="mermaid">${esc(e.mermaid)}</pre></div>${e.mermaidCaption ? `<div class="mermaid-caption">${esc(e.mermaidCaption)}</div>` : ""}</div>` : ""}
+            ${Array.isArray(e.ticketIds) && e.ticketIds.length ? `<div class="sub-block"><h4>${esc(tUi.ticketsTitle)}</h4><div class="chip-list">${e.ticketIds.map((tid) => { const tk = ticketMap.get(tid); return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`; }).join("")}</div></div>` : ""}
           </div>
         </article>
       `).join("");
@@ -316,6 +389,8 @@
     document.getElementById("gate-filter").addEventListener("change", (e) => { state.gate = e.target.value; render(); });
     document.getElementById("reload-btn").addEventListener("click", boot);
     document.addEventListener("click", (e) => {
+      const langBtn = e.target.closest("[data-lang]");
+      if (langBtn) { state.lang = langBtn.dataset.lang; render(); return; }
       const lb = e.target.closest("[data-lightbox-src]");
       if (lb) { openLightbox(lb.dataset.lightboxSrc, lb.dataset.lightboxLabel || ""); return; }
       const tk = e.target.closest("[data-ticket-id]");

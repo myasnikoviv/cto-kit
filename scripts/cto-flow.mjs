@@ -284,6 +284,21 @@ if (cmd === "record-step") {
       ? flags.tickets.split(",").map((s) => s.trim()).filter(Boolean)
       : [],
     mermaid: typeof flags.mermaid === "string" ? flags.mermaid.trim() : "",
+    mermaidCaption: typeof flags["mermaid-caption"] === "string" ? flags["mermaid-caption"].trim() : "",
+    ru: (() => {
+      if (flags.ru === undefined) return undefined;
+      try {
+        const parsed = JSON.parse(String(flags.ru));
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          console.error("--ru must be a JSON object");
+          process.exit(1);
+        }
+        return parsed;
+      } catch (err) {
+        console.error(`Invalid JSON for --ru: ${err.message}`);
+        process.exit(1);
+      }
+    })(),
   };
   journal.entries.push(entry);
   syncJournal(repoRoot, journal);
