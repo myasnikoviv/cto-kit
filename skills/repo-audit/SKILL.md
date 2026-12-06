@@ -30,7 +30,8 @@ Target repository root directory.
    - List every rule/invariant stated in documentation (layer boundaries, forbidden imports, dependency restrictions, performance invariants, test/linter requirements).
    - For each rule, verify: **is it automatically enforced in `test` / `build` / CI?** and **count exact occurrences** (blast radius) across all code roots.
    - Record the result in `Rule Enforcement Matrix` inside `.cto-memory/reports/ledger.json`.
-4. **Assess Production Readiness across 7 axes:**
+4. **Assess Production Readiness across 8 axes:**
+   - **Directory Layout, Architectural Pattern & Domain Separation:** evaluate how directories and modules are organized (clean/hexagonal vs. feature-sliced vs. flat), whether domain logic is isolated from UI/transport/SDKs, and flag misplaced or oversized (`> 350 LOC`) files. Record an interactive `fileTree[]` map alongside the As-Is Mermaid diagram in `.cto-memory/reports/journal.json` (with per-file ATL status badges and clickable rule violations).
    - **Module Boundaries & CI Enforcement** (gaps from Step 3 + missing linter/audit/type-check coverage on secondary roots like `worker/` or `scripts/`).
    - **Scalability & State** (where state lives, SPOF, multi-tenancy).
    - **Security & Privacy (PII / Compliance)** (auth/authz, secrets, validation, deletion, risks per `references/security/privacy-compliance.md` — EU GDPR, US CCPA, COPPA/GDPR-K for children's data).

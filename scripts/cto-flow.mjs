@@ -130,6 +130,18 @@ function collectJournalPreviews(repoRoot, journal) {
         if (f && typeof f.rule === "string") refs.add(f.rule);
       }
     }
+    const scanTree = (tree) => {
+      for (const d of (Array.isArray(tree) ? tree : [])) {
+        for (const f of (Array.isArray(d?.files) ? d.files : [])) {
+          if (typeof f?.path === "string") refs.add(f.path);
+          for (const iss of (Array.isArray(f?.issues) ? f.issues : [])) {
+            if (typeof iss?.rule === "string") refs.add(iss.rule);
+          }
+        }
+      }
+    };
+    scanTree(e.fileTree);
+    if (e.ru) scanTree(e.ru.fileTree);
   }
   for (const r of refs) {
     const hit = resolvePreviewFile(repoRoot, r);
@@ -340,6 +352,7 @@ if (cmd === "record-step") {
       : [],
     mermaid: typeof flags.mermaid === "string" ? flags.mermaid.trim() : "",
     mermaidCaption: typeof flags["mermaid-caption"] === "string" ? flags["mermaid-caption"].trim() : "",
+    fileTree: parseArrayFlag("file-tree", flags["file-tree"]),
     diagramBreakdown: (() => {
       if (flags["diagram-breakdown"] === undefined) return undefined;
       try {
