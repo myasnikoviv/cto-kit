@@ -8,7 +8,7 @@
     :root {
       --bg: #0b0f17; --surface: #131924; --surface2: #1b2333; --border: #263147;
       --text: #e6edf7; --muted: #8b9bb4; --accent: #5b9cf6;
-      --pass: #22c55e; --partial: #f59e0b; --gap: #ef4444; --purple: #a78bfa; --cyan: #22d3ee;
+      --pass: #22c55e; --partial: #f59e0b; --warn: #f59e0b; --gap: #ef4444; --purple: #a78bfa; --cyan: #22d3ee;
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
@@ -64,7 +64,22 @@
     .modal-section { background: rgba(255,255,255,.02); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
     .modal-section h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
     .chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
-    .file-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--cyan); }
+    .file-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--cyan); text-decoration: none; transition: border-color .15s, background .15s; }
+    a.file-chip:hover, button.file-chip:hover { border-color: var(--accent); background: rgba(91,156,246,.12); cursor: pointer; }
+    .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .media-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+    .media-thumb { width: 100%; height: 140px; object-fit: cover; display: block; cursor: zoom-in; background: #090d14; }
+    .media-video { width: 100%; max-height: 180px; display: block; background: #090d14; }
+    .media-mockup { display: flex; align-items: center; justify-content: center; height: 96px; background: linear-gradient(135deg, rgba(91,156,246,.14), rgba(167,139,250,.14)); color: var(--accent); font-size: 13px; font-weight: 600; text-decoration: none; gap: 6px; }
+    .media-mockup:hover { background: linear-gradient(135deg, rgba(91,156,246,.22), rgba(167,139,250,.22)); }
+    .media-meta { padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); }
+    .media-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .media-meta a { color: var(--cyan); text-decoration: none; flex-shrink: 0; font-weight: 600; }
+    .media-meta a:hover { text-decoration: underline; }
+    dialog#media-lightbox { max-width: 92vw; width: auto; background: #070b12; }
+    .lightbox-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+    .lightbox-body img { max-width: 86vw; max-height: 78vh; border-radius: 6px; border: 1px solid var(--border); }
+    .lightbox-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); }
     .text-chip { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-size: 12px; color: var(--text); }
     .cmd-chip { display: block; padding: 6px 10px; border-radius: 6px; background: #090d14; border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--pass); margin-bottom: 4px; }
     .check-item { font-size: 13px; padding: 3px 0; display: flex; gap: 8px; align-items: flex-start; }
@@ -94,6 +109,7 @@
     <div id="content"><div class="empty">Loading ledger...</div></div>
   </main>
   <dialog id="ticket-modal"></dialog>
+  <dialog id="media-lightbox"></dialog>
 
   <script>
     const STATUSES = ["BACKLOG", "TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"];
@@ -101,14 +117,79 @@
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const isFileLike = (s) => typeof s === "string" && !/\s/.test(s.trim()) && (s.includes("/") || /\.[a-z0-9]{1,8}$/i.test(s.trim()));
+    const isImageFile = (s) => /\.(?:png|jpe?g|webp|gif|svg)$/i.test(String(s || "").trim());
+    const isVideoFile = (s) => /\.(?:mp4|webm|mov)$/i.test(String(s || "").trim());
+    const isHtmlFile = (s) => /\.html?$/i.test(String(s || "").trim());
+    const isGlobLike = (s) => /[*?]/.test(String(s || ""));
+    const resolveArtifactHref = (raw) => {
+      const p = String(raw || "").trim().replace(/\\/g, "/");
+      if (!p || isGlobLike(p)) return "#";
+      if (/^(?:javascript|vbscript|data):/i.test(p) || p.startsWith("//")) return "#";
+      if (/^(?:https?:|file:)/i.test(p)) return p;
+      const clean = p.replace(/^\.\//, "");
+      if (clean.startsWith(".cto-memory/reports/")) return `./${clean.slice(".cto-memory/reports/".length)}`;
+      if (p.startsWith("/")) return location.protocol === "file:" ? `file://${p}` : p;
+      return `../../${clean}`;
+    };
+    const openLightbox = (src, label) => {
+      const lb = document.getElementById("media-lightbox");
+      lb.innerHTML = `
+        <div class="lightbox-body">
+          <div class="lightbox-bar">
+            <span>🖼 ${esc(label)}</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <a class="file-chip" href="${esc(src)}" target="_blank" rel="noopener">Open original ↗</a>
+              <button type="button" onclick="document.getElementById('media-lightbox').close()">✕</button>
+            </div>
+          </div>
+          <img src="${esc(src)}" alt="${esc(label)}" />
+        </div>`;
+      if (!lb.open) lb.showModal();
+    };
     const renderItemChips = (items, emptyText = "None") => {
       if (!items?.length) return `<span style="color:var(--muted);font-size:12px;">${emptyText}</span>`;
       return `<div class="chip-list">${items.map((item) => {
         const x = typeof item === "string" ? item : (item?.path || item?.title || JSON.stringify(item));
-        return isFileLike(x)
-          ? `<span class="file-chip">📄 ${esc(x)}</span>`
-          : `<span class="text-chip">${esc(x)}</span>`;
+        if (!isFileLike(x)) return `<span class="text-chip">${esc(x)}</span>`;
+        if (isGlobLike(x)) return `<span class="file-chip">📄 ${esc(x)}</span>`;
+        const href = resolveArtifactHref(x);
+        if (href === "#") return `<span class="file-chip">📄 ${esc(x)}</span>`;
+        if (isImageFile(x)) {
+          return `<button type="button" class="file-chip" data-lightbox-src="${esc(href)}" data-lightbox-label="${esc(x)}">🖼 ${esc(x)}</button>`;
+        }
+        const icon = isVideoFile(x) ? "🎬" : isHtmlFile(x) ? "🌐" : "📄";
+        return `<a class="file-chip" href="${esc(href)}" target="_blank" rel="noopener">${icon} ${esc(x)}</a>`;
       }).join("")}</div>`;
+    };
+    const renderVisualArtifacts = (t) => {
+      const seen = new Set();
+      const rawPaths = [
+        ...(Array.isArray(t.artifacts) ? t.artifacts : []),
+        ...(Array.isArray(t.expectedArtifacts) ? t.expectedArtifacts : []),
+        ...(t.mockupPath && !/^(?:n\/a|none)$/i.test(String(t.mockupPath).trim()) ? [t.mockupPath] : []),
+      ].map((a) => (typeof a === "string" ? a : a?.path || "").trim()).filter(Boolean);
+      const visuals = rawPaths.filter((p) => {
+        if (isGlobLike(p)) return false;
+        const norm = p.replace(/\\/g, "/").replace(/^\.\//, "");
+        if (seen.has(norm)) return false;
+        if ((isImageFile(norm) || isVideoFile(norm) || isHtmlFile(norm)) && resolveArtifactHref(p) !== "#") {
+          seen.add(norm);
+          return true;
+        }
+        return false;
+      });
+      if (!visuals.length) return "";
+      return `<div class="modal-section"><h4>Visual Artifacts (${visuals.length})</h4><div class="media-grid">${visuals.map((p) => {
+        const href = resolveArtifactHref(p);
+        const name = p.split("/").pop() || p;
+        if (isImageFile(p)) {
+          return `<div class="media-card"><img class="media-thumb" src="${esc(href)}" alt="${esc(name)}" data-lightbox-src="${esc(href)}" data-lightbox-label="${esc(p)}" loading="lazy" /><div class="media-meta"><span title="${esc(p)}">🖼 ${esc(name)}</span><a href="${esc(href)}" target="_blank" rel="noopener">Open ↗</a></div></div>`;
+        }
+        if (isVideoFile(p)) {
+          return `<div class="media-card"><video class="media-video" controls preload="metadata" src="${esc(href)}"></video><div class="media-meta"><span title="${esc(p)}">🎬 ${esc(name)}</span><a href="${esc(href)}" target="_blank" rel="noopener">Open ↗</a></div></div>`;
+        }
+        return `<div class="media-card"><a class="media-mockup" href="${esc(href)}" target="_blank" rel="noopener">🌐 Open Interactive Mockup ↗</a><div class="media-meta"><span title="${esc(p)}">${esc(name)}</span><a href="${esc(href)}" target="_blank" rel="noopener">Open ↗</a></div></div>`;
+      }).join("")}</div></div>`;
     };
 
     function loadJson(data) {
@@ -144,8 +225,8 @@
               <span class="tag">${esc(t.id)}</span>
               ${t.gateId ? `<span class="tag sprint">${esc(t.gateId)}</span>` : ""}
               <span class="tag type-${esc(t.type)}">${esc(t.type?.toUpperCase())}</span>
-              <span class="tag pts">${t.points ?? "?"} pts</span>
-              ${t.verdict ? `<span class="status-pill ${/^(?:PASS|PASSED|APPROVE|APPROVED|GO|Hire|Strong Hire)$/i.test(String(t.verdict).trim()) ? "PASS" : "GAP"}">${esc(t.verdict)}${typeof t.blockers === "number" ? ` (B:${t.blockers} M:${t.majors ?? 0})` : ""}</span>` : ""}
+              <span class="tag pts">${esc(t.points ?? "?")} pts</span>
+              ${t.verdict ? `<span class="status-pill ${/^(?:PASS|PASSED|APPROVE|APPROVED|GO|Hire|Strong Hire)$/i.test(String(t.verdict).trim()) ? "PASS" : "GAP"}">${esc(t.verdict)}${typeof t.blockers === "number" ? ` (B:${esc(t.blockers)} M:${esc(t.majors ?? 0)})` : ""}</span>` : ""}
               ${t.modelTier ? `<span class="tag">${esc(t.modelTier)}</span>` : ""}
               ${t.stream ? `<span class="tag">${esc(t.stream)}</span>` : ""}
             </div>
@@ -160,7 +241,8 @@
         </div>
         <div class="modal-body">
           ${t.description ? `<div class="modal-section"><h4>Description</h4><div style="font-size:13px;line-height:1.5;">${esc(t.description)}</div></div>` : ""}
-          ${(t.frIds?.length || t.ucIds?.length || (t.mockupPath && !/^(?:n\/a|none)$/i.test(t.mockupPath))) ? `<div class="modal-section"><h4>Spec Traceability</h4><div class="tags">${(t.frIds || []).map((f) => `<span class="tag">${esc(f)}</span>`).join("")}${(t.ucIds || []).map((u) => `<span class="tag epic">${esc(u)}</span>`).join("")}${t.mockupPath && !/^(?:n\/a|none)$/i.test(t.mockupPath) ? `<span class="tag child">Mockup: ${esc(t.mockupPath)}</span>` : ""}</div></div>` : ""}
+          ${(t.frIds?.length || t.ucIds?.length || (t.mockupPath && !/^(?:n\/a|none)$/i.test(t.mockupPath))) ? `<div class="modal-section"><h4>Spec Traceability</h4><div class="tags">${(t.frIds || []).map((f) => `<span class="tag">${esc(f)}</span>`).join("")}${(t.ucIds || []).map((u) => `<span class="tag epic">${esc(u)}</span>`).join("")}${t.mockupPath && !/^(?:n\/a|none)$/i.test(t.mockupPath) ? `<a class="tag child" style="text-decoration:none;" href="${esc(resolveArtifactHref(t.mockupPath))}" target="_blank" rel="noopener">🌐 Mockup: ${esc(t.mockupPath)} ↗</a>` : ""}</div></div>` : ""}
+          ${renderVisualArtifacts(t)}
           <div class="grid-2" style="margin:0;">
             <div class="modal-section"><h4>Scope</h4>${renderItemChips(t.scope)}</div>
             <div class="modal-section"><h4>Out of Scope</h4>${renderItemChips(t.outOfScope)}</div>
@@ -207,7 +289,7 @@
             <div class="card-top"><span>${esc(t.id)} · ${esc(t.type)}</span><span>${esc(t.sprintId || "backlog")}</span></div>
             <div class="card-title">${esc(t.title)}</div>
             <div class="tags">
-              <span class="tag pts">${t.points ?? "?"} pt</span>
+              <span class="tag pts">${esc(t.points ?? "?")} pt</span>
               ${t.gateId ? `<span class="tag sprint">${esc(t.gateId)}</span>` : ""}
               ${t.epicId ? `<span class="tag epic">${esc(t.epicId)}</span>` : ""}
               ${t.modelTier ? `<span class="tag">${esc(t.modelTier)}</span>` : ""}
@@ -234,7 +316,7 @@
             <span class="${t._isChild ? "indent" : ""}">${t._isChild ? "↳ " : ""}${esc(t.title)}</span>
             <span>${esc(t.sprintId || "-")}</span>
             <span><span class="status-pill ${esc(t.status)}">${esc(t.status)}</span></span>
-            <span>${t.points ?? "?"} pt</span>
+            <span>${esc(t.points ?? "?")} pt</span>
             <span>${esc(t.stream || "-")}</span>
           </div>`).join("") + `</div>`;
       }).join("") || `<div class="empty">No tickets match the current filter.</div>`;
@@ -256,7 +338,7 @@
           <div style="font-size:12px;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:10px;">
             <span>${items.length} tickets</span><span>${done} / ${pts} pts (${pct}%)</span>
           </div>
-          <div class="chip-list">${items.map((t) => `<span class="text-chip" style="cursor:pointer;" data-ticket-id="${esc(t.id)}"><span class="status-pill ${esc(t.status)}" style="margin-right:6px;">${esc(t.status)}</span>${esc(t.id)} (${t.points ?? "?"}pt)</span>`).join("")}</div>
+          <div class="chip-list">${items.map((t) => `<span class="text-chip" style="cursor:pointer;" data-ticket-id="${esc(t.id)}"><span class="status-pill ${esc(t.status)}" style="margin-right:6px;">${esc(t.status)}</span>${esc(t.id)} (${esc(t.points ?? "?")}pt)</span>`).join("")}</div>
         </div>`;
       };
       const gates = state.data?.gates || [];
@@ -334,6 +416,11 @@
       if (e.target.checked) state.timer = setInterval(refreshLedger, 3000);
     });
     document.addEventListener("click", (e) => {
+      const lbTarget = e.target.closest("[data-lightbox-src]");
+      if (lbTarget) {
+        openLightbox(lbTarget.dataset.lightboxSrc, lbTarget.dataset.lightboxLabel || "");
+        return;
+      }
       const target = e.target.closest("[data-ticket-id]");
       if (target) openModal(target.dataset.ticketId);
     });

@@ -11,8 +11,9 @@ Design clean, minimal-dependency, **first-pass-correct** architectures behind ve
 1. **Zero Dead Abstractions (Active Role Rule):**
    - Every port, adapter, orchestrator, or telemetry sink created MUST perform a **real, reachable runtime role** (even if minimal, e.g., 15–30 lines).
    - Never ship unused retry loops, dead dedup keys, unbounded in-memory arrays with no writer/reader, or no-op `"block"` actions. If a capability is only a future swap point, keep it as a thin interface + minimal working adapter.
-2. **Upstream Protocol & Lifecycle Verification:**
-   - Trace the repository's actual event/request/session lifecycle from source + docs (including streaming, teardown, disconnect, and error paths) and document exact triggers in `.cto-memory/shared/contracts.md`.
+2. **Upstream Protocol, Order-of-Arrival & Lifecycle Verification:**
+   - Trace the repository's actual event/request/session lifecycle from source + docs (including streaming, chunking, teardown, disconnect, and error paths) and document exact triggers in `.cto-memory/shared/contracts.md`.
+   - **Order-of-Arrival / Streaming Race Audit:** Explicitly verify what reaches the user or downstream consumer first — the action/media stream or the policy/safety check. If a third-party provider streams directly to the client, document the exact enforcement boundary (*reactive post-event detection* vs *pre-delivery buffering*) in `docs/ARCHITECTURE.md` and `docs/SPEC.md` (`Known Non-Guarantees`).
    - Verify external API schema & timeout constraints before freezing contracts (`client HTTP timeout > server outer timeout > sum(inner fallback timeouts)` and explicit `max_tokens`).
    - Separate authoritative `<policy_rules>` tags from `<untrusted_history>` in prompts, and specify an `erasureEpoch` guard whenever async persistence coexists with `DELETE / Reset`.
 3. **Day-1 Out-of-the-Box DX & Deployment Matrix:**

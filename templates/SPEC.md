@@ -38,11 +38,16 @@
 ## 6. UI & Screen Specification *(Required when `hasWebUi: true` and `uiScreensChanged !== false`)*
 | Screen ID | Route / Entry | Interactive HTML Mockup (HITL Approved) | Key Controls & Layout Sections | Required UI States | Design-System Reuse Contract |
 |---|---|---|---|---|---|
-| **S-1** | `<route or query param, e.g., ?parent>` | `.cto-memory/reports/mockups/<screen-1>.html` | `<header, form inputs, primary/secondary actions, lists, confirm>` | `default`, `loading`, `empty`, `error`, `offline`, `degraded`, `confirm-delete` | `<existing CSS tokens/stylesheets to reuse; dedicated stylesheet, no ad-hoc inline styles>` |
+| **S-1** | `<route or query param, e.g., ?settings>` | `.cto-memory/reports/mockups/<screen-1>.html` | `<header, form inputs, primary/secondary actions, lists, confirm>` | `default`, `loading`, `empty`, `error`, `offline`, `degraded`, `confirm-delete` | `<existing CSS tokens/stylesheets to reuse; dedicated stylesheet, no ad-hoc inline styles>` |
 
 ## 7. Acceptance Criteria (Given / When / Then)
 - [ ] **AC-1 (`FR-1`, `UC-1`):** **Given** `<precondition>`, **When** `<action>`, **Then** `<observable outcome>` → `<test/command>`
 - [ ] **AC-2 (`FR-2`, `UC-2`):** **Given** `<...>`, **When** `<...>`, **Then** `<...>` → `<test/command>`
 
-## 8. Out of Scope (Explicitly Deferred to Next / Later)
+## 8. Edge Cases, Anti-Goals & Known Non-Guarantees (Limits)
+- **Anti-Goals:** `<invariants, latency budgets, or UX behaviors that MUST NOT degrade>`
+- **Edge Cases & Protocol/Streaming Realities:** `<partial/chunked delivery, order-of-arrival races, concurrent writes/resets, offline/degraded transitions>`
+- **Hard Guarantees vs. Best-Effort Non-Guarantees:** `<explicitly name what is strictly guaranteed vs. reactive/best-effort — never present reactive checks as pre-delivery hard blocks>`
+
+## 9. Out of Scope (Explicitly Deferred to Next / Later)
 - `<what is intentionally deferred and why>`

@@ -472,7 +472,26 @@ function isValidImageFile(fullPath) {
     const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 && buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a;
     const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
     const isWebp = buf.slice(0, 4).toString("ascii") === "RIFF" && buf.slice(8, 12).toString("ascii") === "WEBP";
-    return isPng || isJpeg || isWebp;
+    const isGif = buf.slice(0, 6).toString("ascii") === "GIF87a" || buf.slice(0, 6).toString("ascii") === "GIF89a";
+    return isPng || isJpeg || isWebp || isGif;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function isValidVideoFile(fullPath) {
+  if (!fs.existsSync(fullPath)) return false;
+  const stat = fs.statSync(fullPath);
+  if (stat.size < 64) return false;
+  const fd = fs.openSync(fullPath, "r");
+  try {
+    const buf = Buffer.alloc(12);
+    fs.readSync(fd, buf, 0, 12, 0);
+    const isWebm = buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+    const boxSize = buf.readUInt32BE(0);
+    const boxType = buf.slice(4, 8).toString("ascii");
+    const isMp4OrMov = (boxSize === 0 || boxSize === 1 || boxSize >= 8) && (boxType === "ftyp" || boxType === "moov" || boxType === "wide" || boxType === "free");
+    return isWebm || isMp4OrMov;
   } finally {
     fs.closeSync(fd);
   }
@@ -496,8 +515,15 @@ function inspectUiGitDiff(baseRef) {
     if (/^(?:\/\/|\/\*|\*|<!--)/.test(trimmed)) return false;
     if (isJsx) {
       if (!/\bstyle\s*=\s*\{/.test(trimmed)) return false;
-      // Allow dynamic CSS custom properties like style={{ "--progress": pct }}
-      if (/\bstyle\s*=\s*\{\{\s*["']--[a-z0-9-]+["']\s*:/i.test(trimmed)) return false;
+      // Allow ONLY objects where EVERY property key is a CSS custom property (e.g., style={{ "--progress": pct }})
+      const objMatch = trimmed.match(/\bstyle\s*=\s*\{\{([^}]*)\}\}/);
+      if (objMatch) {
+        const inner = objMatch[1].trim();
+        const entries = inner.split(",").map((s) => s.trim()).filter(Boolean);
+        if (entries.length > 0 && entries.every((e) => /^["']--[a-z0-9-]+["']\s*:/i.test(e))) {
+          return false;
+        }
+      }
       return true;
     }
     return /(?:^|[\s:])style\s*=\s*["']/.test(trimmed);
@@ -639,6 +665,25 @@ if (gateIndex > 0) {
     missingPrev.length === 0,
     missingPrev.length ? `Must be PASSED in ledger.gates[]: ${missingPrev.join(", ")}` : `Track ${track} sequence OK`,
   );
+
+  // Enforce prior HITL approvals on Track B so downstream gates cannot bypass G-1/G-2 stops
+  const hasIso = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v.trim());
+  const missingHitl = [];
+  if (track === "B") {
+    const g1 = gatesArr.find((g) => g.id === "G-1");
+    if (g1 && g1.status === "PASSED" && !hasIso(g1.initApprovedAt) && !hasIso(g1.hitlApprovedAt)) {
+      missingHitl.push("G-1.initApprovedAt/hitlApprovedAt");
+    }
+    if (gateIndex >= 2) {
+      const g2 = gatesArr.find((g) => g.id === "G-2");
+      if (g2 && g2.status === "PASSED" && !hasIso(g2.hitlApprovedAt)) {
+        missingHitl.push("G-2.hitlApprovedAt");
+      }
+    }
+  }
+  if (missingHitl.length > 0) {
+    check("Prior HITL approvals recorded in ledger.gates[]", false, `Missing HITL approval timestamp(s): ${missingHitl.join(", ")}`);
+  }
 }
 
 const parentIds = new Set(tickets.map((t) => t.parentId).filter(Boolean));
@@ -887,11 +932,20 @@ function runAntiCheatAndHygieneChecks() {
 if (gateId === "G-2") {
   const intakeTickets = gateTickets.filter((t) => t.type === "intake");
   const hasPoHandoff = intakeTickets.some((t) =>
-    (Array.isArray(t.handoffs) ? t.handoffs : []).some((h) => /product[-_ ]?owner|user|stakeholder/i.test(`${h?.from || ""} ${h?.to || ""}`)),
+    (Array.isArray(t.handoffs) ? t.handoffs : []).some((h) => {
+      const fromPo = /product[-_ ]?owner|user|stakeholder/i.test(String(h?.from || ""));
+      const answeredStatus = /^(?:ANSWERED|APPROVED|DONE|OK|CONFIRMED)$/i.test(String(h?.status || "").trim());
+      return fromPo && answeredStatus;
+    }),
   );
   const intakeQaText = readText(".cto-memory/reports/intake-qa.md");
-  const hasQaPairs = /(?:\bQ1\b|Question\s*1|##\s*Questions)/i.test(intakeQaText) && /\b(?:Answer|Selected|Decision)\s*:/i.test(intakeQaText);
-  const qaHasPlaceholder = /<(?:user answer|pending|TBD)>/i.test(intakeQaText);
+  const hasQaPairs = /(?:\bQ1\b|Question\s*1|##\s*Questions)/i.test(intakeQaText) && /\b(?:Answer|Selected|Decision)\s*:\s*\S+/i.test(intakeQaText);
+  const assumptionsSec = extractMarkdownSection(intakeQaText, /Assumptions|Gray\s+Areas|Edge\s+Cases/i);
+  const assumptionBullets = (intakeQaText.match(/(?:^|\n)\s*[-*]\s*\*?\*?A\d+\b[^\n]{15,}/gi) || []).join("\n");
+  const assumptionsBody = (assumptionsSec || assumptionBullets).trim();
+  const assumptionsDismissive = /^(?:none|n\/a|tbd|not applicable|no assumptions)\b/i.test(assumptionsBody.replace(/^[-*#\s]+/, ""));
+  const hasAssumptions = assumptionsBody.length >= 20 && !assumptionsDismissive;
+  const qaHasPlaceholder = /<(?:user answer|pending|TBD)>|\b(?:Answer|Selected|Decision)\s*:\s*(?:TBD|N\/A|pending)\s*(?:\n|$)/i.test(intakeQaText);
   check(
     "G-2 PM Intake Q&A ticket with product-owner/user handoff",
     intakeTickets.length > 0 && hasPoHandoff,
@@ -899,12 +953,14 @@ if (gateId === "G-2") {
       ? "Missing type=\"intake\" ticket in G-2"
       : hasPoHandoff
         ? `${intakeTickets[0].id} answered by product-owner/user`
-        : "Intake ticket handoffs[] missing product-owner/user response",
+        : "Intake ticket handoffs[] missing answered response from product-owner/user",
   );
   check(
-    "G-2 Interactive Intake Q&A artifact (.cto-memory/reports/intake-qa.md)",
-    intakeQaText.length >= 60 && hasQaPairs && !qaHasPlaceholder,
-    !intakeQaText ? "Missing .cto-memory/reports/intake-qa.md" : `len=${intakeQaText.length}, qaPairs=${hasQaPairs}, placeholder=${qaHasPlaceholder}`,
+    "G-2 Interactive Intake Q&A artifact with Gray Areas / Explicit Assumptions (.cto-memory/reports/intake-qa.md)",
+    intakeQaText.length >= 60 && hasQaPairs && hasAssumptions && !qaHasPlaceholder,
+    !intakeQaText
+      ? "Missing .cto-memory/reports/intake-qa.md"
+      : `len=${intakeQaText.length}, qaPairs=${hasQaPairs}, assumptionsLen=${assumptionsBody.length}, dismissive=${assumptionsDismissive}, placeholder=${qaHasPlaceholder}`,
   );
 
   const specText = readText("docs/SPEC.md");
@@ -919,18 +975,38 @@ if (gateId === "G-2") {
   const archText = readText(archCandidate);
   const specLines = specText ? specText.split("\n").length : 0;
   const archLines = archText ? archText.split("\n").length : 0;
-  const specIsTemplate = /<(?:Feature \/ Task Name|e\.g\.,|configurable from|business problem|user roles?|concrete observable behavior|starting state|step 1 -> step 2|route or query param|existing CSS tokens|screen-1|precondition|observable outcome)/i.test(specText);
-  const archIsTemplate = /<Feature \/ System Increment>|<detected language/i.test(archText);
+  const specIsTemplate = /<(?:Feature \/ Task Name|e\.g\.,|configurable from|business problem|user roles?|concrete observable behavior|starting state|step 1 -> step 2|route or query param|existing CSS tokens|screen-1|precondition|observable outcome|invariants, latency budgets|partial\/chunked delivery|explicitly name what is strictly guaranteed)/i.test(specText);
+  const archIsTemplate = /<(?:Feature \/ System Increment|detected language|Brownfield Production Increment|existing DB, queue|dir|External API \/ DB|e\.g\., 5s timeout|explicit behavior|idempotencyKey \/ tx|state whether checks run pre-delivery|current boundary \+ production gap|scrubbing before logs|structured latency|Adapter A ->|tracked in \.cto-memory)/i.test(archText);
   const hasFr = /\bFR-1\b/i.test(specActive);
   const nfrSec = extractMarkdownSection(specActive, /Non-Functional|\bNFR\b/i);
   const hasNfr = nfrSec.length >= 15 || /(?:^|\n)\s*[-*]\s*\*?\*?NFR\b[^\n]{10,}/i.test(specActive);
   const hasAc = /\bAC-1\b/i.test(specActive) && /\bGiven\b/i.test(specActive) && /\bWhen\b/i.test(specActive) && /\bThen\b/i.test(specActive);
+  const edgeLimitsSec = extractMarkdownSection(specActive, /Edge\s+Cases|Non-Guarantees|Anti-Goals/i);
+  const edgeLimitsDismissive = /^(?:none|n\/a|tbd|not applicable|no edge cases)\b/i.test(edgeLimitsSec.replace(/^[-*#\s]+/, ""));
+  const hasEdgeLimits = edgeLimitsSec.length >= 30 && !edgeLimitsDismissive;
   check(
     "docs/SPEC.md filled (>= 10 lines) with FR-1, NFR & Given/When/Then AC-1",
     specLines >= 10 && hasFr && hasNfr && hasAc && !specIsTemplate,
     `${specLines} lines, FR-1=${hasFr}, NFR=${hasNfr}, AC-1(G/W/T)=${hasAc}, templatePlaceholder=${specIsTemplate}`,
   );
-  check(`${archCandidate} filled (>= 10 lines)`, archLines >= 10 && !archIsTemplate, `${archLines} lines, templatePlaceholder=${archIsTemplate}`);
+  check(
+    "docs/SPEC.md documents Edge Cases, Anti-Goals & Known Non-Guarantees (Limits)",
+    hasEdgeLimits && !specIsTemplate,
+    hasEdgeLimits ? `sectionLen=${edgeLimitsSec.length}` : `Missing substantive Edge Cases / Anti-Goals / Known Non-Guarantees section in docs/SPEC.md (len=${edgeLimitsSec.length}, dismissive=${edgeLimitsDismissive})`,
+  );
+  const contractsTextEarly = readText(".cto-memory/shared/contracts.md");
+  const archAndContracts = `${archText}\n${contractsTextEarly}`;
+  const orderSec = extractMarkdownSection(archAndContracts, /Order[- ]of[- ]Arrival|Enforcement\s+Boundary|Streaming\s+Race/i);
+  const orderInlineMatch = archAndContracts.match(/(?:^|\n)\s*(?:[-*]\s*)?\*{0,2}(?:Order[- ]of[- ]Arrival|Enforcement\s+Boundary|Streaming\s+Race)[^:\n]*:\*{0,2}\s*([^\n]+)/i);
+  const orderInlineBody = orderInlineMatch ? orderInlineMatch[1].replace(/^[\s*:`-]+|[\s*`]+$/g, "").trim() : "";
+  const orderBody = (orderSec || orderInlineBody).replace(/^[-*#\s]+/, "").trim();
+  const orderDismissive = /^(?:none|n\/a|tbd|not applicable)\b/i.test(orderBody);
+  const hasOrderBoundary = orderBody.length >= 15 && !orderDismissive;
+  check(
+    `${archCandidate} filled (>= 10 lines) with Order-of-Arrival / Enforcement Boundary`,
+    archLines >= 10 && !archIsTemplate && hasOrderBoundary,
+    `${archLines} lines, templatePlaceholder=${archIsTemplate}, orderBoundaryLen=${orderBody.length}, dismissive=${orderDismissive}`,
+  );
 
   if (hasWebUi && profile.uiScreensChanged === false) {
     const featSec = extractMarkdownSection(specActive, /Feature\s+Decomposition/i) || specActive;
@@ -986,6 +1062,23 @@ if (gateId === "G-2") {
           ? `Invalid mockup(s): ${mockupErrors.join("; ")}`
           : `${mockupTargets.length} verified mockup(s): ${mockupTargets.join(", ")}`,
     );
+
+    const g2TicketVisualRefs = new Set(
+      gateTickets.flatMap((t) => [
+        ...(Array.isArray(t.artifacts) ? t.artifacts : []),
+        ...(Array.isArray(t.expectedArtifacts) ? t.expectedArtifacts : []),
+        ...(typeof t.mockupPath === "string" ? [t.mockupPath] : []),
+      ]).map((a) => String(typeof a === "string" ? a : a?.path || "").replace(/\\/g, "/").replace(/^\.\//, "")),
+    );
+    const linkedMockups = mockupTargets.filter((m) => g2TicketVisualRefs.has(m.replace(/^\.\//, "")));
+    const missingMockupLinks = mockupTargets.filter((m) => !g2TicketVisualRefs.has(m.replace(/^\.\//, "")));
+    check(
+      "G-2 ledger ticket(s) attach all HTML mockup(s) for Ledger Viewer click-through",
+      mockupTargets.length > 0 && linkedMockups.length === mockupTargets.length,
+      linkedMockups.length === mockupTargets.length && mockupTargets.length > 0
+        ? `${linkedMockups.length}/${mockupTargets.length} mockup(s) linked in G-2 tickets`
+        : `Unlinked mockup(s) in G-2 tickets: ${missingMockupLinks.join(", ")}`,
+    );
   }
 
   const g2Gate = gatesArr.find((g) => g.id === "G-2");
@@ -1034,6 +1127,9 @@ if (gateId === "G-3") {
     }
   }
   check("Parallel batch ownedFiles disjoint", overlaps.length === 0, overlaps.length ? `Overlap: ${overlaps.join("; ")}` : "Disjoint");
+  if (track === "B") {
+    check("Track B docs/SPEC.md present & non-empty for G-3 traceability", Boolean(specNoOutOfScope && specNoOutOfScope.trim().length >= 30), specNoOutOfScope ? `${specNoOutOfScope.length} chars` : "Missing or empty docs/SPEC.md");
+  }
   if (track === "B" && specNoOutOfScope) {
     const toText = (v) => (Array.isArray(v) ? v.join(" ") : String(v || ""));
     const specUcsG3 = [...new Set((specNoOutOfScope.match(/\bUC-\d+\b/gi) || []).map((id) => id.toUpperCase()))];
@@ -1103,22 +1199,32 @@ if (gateId === "G-4") {
 
     if (uiScreensRequired) {
       const validShots = [];
+      const validVideos = [];
       for (const t of e2eTickets) {
         for (const a of (t.artifacts || [])) {
           const p = typeof a === "string" ? a : a?.path || "";
-          const norm = p.replace(/\\/g, "/");
-          const full = path.isAbsolute(p) ? p : path.join(repoRoot, p);
+          const norm = p.replace(/\\/g, "/").replace(/^\.\//, "");
+          if (!norm || path.isAbsolute(p) || norm.includes("..")) continue;
+          const full = path.join(repoRoot, norm);
           if (
-            /\.(png|jpg|jpeg|webp)$/i.test(norm) &&
-            norm.includes(".cto-memory/reports/screenshots/") &&
+            /\.(png|jpg|jpeg|webp|gif)$/i.test(norm) &&
+            norm.startsWith(".cto-memory/reports/screenshots/") &&
             isValidImageFile(full)
           ) {
             validShots.push(p);
+          } else if (
+            /\.(mp4|webm|mov)$/i.test(norm) &&
+            (norm.startsWith(".cto-memory/reports/screenshots/") || norm.startsWith(".cto-memory/reports/videos/")) &&
+            isValidVideoFile(full)
+          ) {
+            validVideos.push(p);
           }
         }
       }
-      check("Live E2E ticket with verified screenshot in .cto-memory/reports/screenshots/", e2eTickets.length > 0 && validShots.length > 0,
-        validShots.length ? `${validShots.length} verified screenshot(s)` : "Missing e2e ticket or valid PNG/JPEG/WEBP screenshot (>= 64B + magic header) in .cto-memory/reports/screenshots/");
+      check("Live E2E ticket with verified visual artifact (screenshot/video) in .cto-memory/reports/", e2eTickets.length > 0 && (validShots.length > 0 || validVideos.length > 0),
+        (validShots.length || validVideos.length)
+          ? `${validShots.length} screenshot(s), ${validVideos.length} video(s) linked in e2e ticket`
+          : "Missing e2e ticket or valid screenshot/video (>= 64B) in .cto-memory/reports/screenshots/ or videos/");
 
       const vis = evaluateVisualAcceptance(e2eReportText);
       const ucOk = specUcs.length > 0 && uncoveredUcs.length === 0;

@@ -144,6 +144,9 @@ for (const g of parsed.gates) {
   if (g?.hitlApprovedAt !== undefined && g.hitlApprovedAt !== null && (typeof g.hitlApprovedAt !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(g.hitlApprovedAt.trim()))) {
     errors.push(`gates[${g?.id}]: hitlApprovedAt must be an ISO date/timestamp string or null`);
   }
+  if (g?.initApprovedAt !== undefined && g.initApprovedAt !== null && (typeof g.initApprovedAt !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(g.initApprovedAt.trim()))) {
+    errors.push(`gates[${g?.id}]: initApprovedAt must be an ISO date/timestamp string or null`);
+  }
 }
 
 if (errors.length) {

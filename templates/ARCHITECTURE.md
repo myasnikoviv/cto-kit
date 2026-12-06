@@ -23,6 +23,8 @@ Transport / UI  ──▶  Application / Domain Services  ──▶  Ports (Inte
 |---|---|---|---|
 | `<External API / DB>` | `<e.g., 5s timeout, 1 retry>` | `<explicit behavior>` | `<idempotencyKey / tx>` |
 
+- **Order-of-Arrival & Enforcement Boundary:** `<state whether checks run pre-delivery (blocking buffer/proxy) or reactively post-event, and list any streaming/chunking races>`
+
 ## 4. Security, Privacy & Observability
 - **Auth & Access Control:** `<current boundary + production gap if deferred>`
 - **PII & Secrets:** `<scrubbing before logs/telemetry/external calls>`

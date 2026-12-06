@@ -137,8 +137,9 @@ if [ -d "$TARGET_DIR/.claude" ] && [ -d "$KIT_DIR/agents" ]; then
   done
 fi
 
-# 3. Initialize shared, private agent memory bus, and local reports/screenshots/mockups dirs (.cto-memory/)
+# 3. Initialize shared, private agent memory bus, and local reports/screenshots/videos/mockups dirs (.cto-memory/)
 mkdir -p "$TARGET_DIR/.cto-memory/reports/screenshots" \
+  "$TARGET_DIR/.cto-memory/reports/videos" \
   "$TARGET_DIR/.cto-memory/reports/mockups" \
   "$TARGET_DIR/.cto-memory/shared" \
   "$TARGET_DIR/.cto-memory/agents/orchestrator" \

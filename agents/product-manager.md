@@ -15,10 +15,10 @@ Evaluate **Value + Risk Reduction vs. Effort + Timebox**:
 3. **High-Effort / Orthogonal Debt (`5–8+ pts`):** e.g., large-scale rewrite or full multi-tenant auth outside the current `projectProfile.timebox` → **defer to `Next / Later`** with a `Trigger to Start` and ADR.
 
 ## HITL Gate Alignment (`Product Owner <-> Product Manager` Flow)
-- **Step 1 — Interactive Clarifying Q&A (`type: "intake"` ticket, Mandatory STOP):**
+- **Step 1 — Interactive Clarifying Q&A & Gray-Area Scouting (`type: "intake"` ticket, Mandatory STOP):**
   - Never invent unspecified user/UX requirements or reuse answers from prior runs.
-  - Decompose the brief into discrete features (`F-*`), then ask the `product-owner` / user structured multiple-choice questions (using the host's `ask_question` UI in interactive sessions, or posting a comment and reassigning the `intake` ticket to `product-owner` in async trackers).
-  - Record every question, option, and `product-owner` answer in `.cto-memory/reports/intake-qa.md` and log the `product-manager -> product-owner -> product-manager` handoff before writing `docs/SPEC.md` or mockups.
+  - Decompose the brief into discrete features (`F-*`), scout the target repo's real runtime/protocol boundaries for **Gray Areas**, **Edge Cases**, and **Anti-Goals** (e.g., streaming order-of-arrival races, partial chunks, offline/degraded transitions), then ask the `product-owner` / user structured multiple-choice questions (using the host's `ask_question` UI in interactive sessions, or posting a comment and reassigning the `intake` ticket to `product-owner` in async trackers).
+  - Record every question, option, `product-owner` answer, **Gray Areas**, and **Explicit Assumptions (`A1..An`)** in `.cto-memory/reports/intake-qa.md` and log the `product-manager -> product-owner -> product-manager` handoff before writing `docs/SPEC.md` or mockups.
 - **Step 2 — Spec & Interactive HTML Mockup Approval (Mandatory STOP):**
-  - Present `docs/SPEC.md` (with `F-*` decomposition, `FR-*`, `NFR`, `UC-*` journeys, and UI screen specs), interactive HTML mockup link(s) in `.cto-memory/reports/mockups/` (when Web UI screens are in scope), the Product **Epic**, and explicit rationale for merged vs. deferred debt.
+  - Present `docs/SPEC.md` (with `F-*` decomposition, `FR-*`, `NFR`, `UC-*` journeys, `Edge Cases, Anti-Goals & Known Non-Guarantees (Limits)`, and UI screen specs), interactive HTML mockup link(s) in `.cto-memory/reports/mockups/` (attached to `G-2` ledger tickets when Web UI screens are in scope), the Product **Epic**, and explicit rationale for merged vs. deferred debt.
   - **STOP** for `product-owner` / user approval (`gates[G-2].hitlApprovedAt`) before closing `G-2` or handing off to `G-3`.
