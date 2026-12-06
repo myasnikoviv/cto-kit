@@ -754,8 +754,15 @@ if (cmd === "request-hitl") {
   const gateId = String(positional[1] || "").toUpperCase();
   const kind = typeof flags.kind === "string" ? flags.kind.toLowerCase() : "gate";
   const summary = typeof flags.summary === "string" ? flags.summary.trim() : "";
+  const contextBrief = typeof flags["context-brief"] === "string" ? flags["context-brief"].trim() : "";
+  const contextBriefRu = typeof flags["context-brief-ru"] === "string" ? flags["context-brief-ru"].trim() : "";
   if (!isValidHitlPair(gateId, kind) || summary.length < 10) {
-    console.error("Usage: cto-flow.mjs request-hitl <G-1|G-2|G-5> [--kind init|intake|gate] --summary \"<>=10 chars presented to user>\" [--repo <path>]");
+    console.error("Usage: cto-flow.mjs request-hitl <G-1|G-2|G-5> [--kind init|intake|gate] --summary \"<>=10 chars>\" [--context-brief \"<>=80 chars>\"] [--repo <path>]");
+    process.exit(1);
+  }
+  const needsContextBrief = (gateId === "G-1" && kind === "init") || (gateId === "G-2" && kind === "intake");
+  if (needsContextBrief && contextBrief.length < 80) {
+    console.error(`Error: request-hitl ${gateId} --kind ${kind} requires --context-brief (>= 80 chars explaining repo audit/stack, gray areas, and trade-offs) so context-free questions cannot be sent to the user.`);
     process.exit(1);
   }
   const now = new Date().toISOString();
@@ -769,6 +776,7 @@ if (cmd === "request-hitl") {
     challengeId,
     requestedAt: now,
     summary,
+    contextBrief,
     approvedAt: null,
     userResponse: null,
     signedBy: null,
@@ -796,12 +804,17 @@ if (cmd === "request-hitl") {
     id: nextJournalId(journal.entries),
     kind: "hitl-request",
     gateId,
+    actor: "orchestrator",
     timestamp: now,
     title: `HITL Pause Requested (${gateId} · ${kind} · ${challengeId})`,
     skillPath: "contracts/governance-matrix.md",
     command: `node .cto-kit/scripts/cto-flow.mjs request-hitl ${gateId} --kind ${kind}`,
     summary: `[${challengeId}] ${summary}`,
-    contextBrief: "",
+    contextBrief,
+    blocks: [
+      ...(contextBrief ? [{ type: "callout", tone: "info", badge: "CONTEXT", title: "Pre-HITL Context Brief", body: contextBrief }] : []),
+      { type: "decisions", title: "Decision & Rationale", items: [{ decision: `Pause at ${gateId} (${kind})`, rationale: `Awaiting explicit Product Owner / User sign-off (${challengeId}).` }] },
+    ],
     findings: [],
     decisions: [{ decision: `Pause at ${gateId} (${kind})`, rationale: `Awaiting explicit Product Owner / User sign-off (${challengeId}).` }],
     ticketIds: [],
@@ -810,6 +823,10 @@ if (cmd === "request-hitl") {
     ru: {
       title: `Запрошена остановка HITL (${gateId} · ${kind} · ${challengeId})`,
       summary: summaryRu ? `[${challengeId}] ${summaryRu}` : `[${challengeId}] Запрошено подтверждение владельца продукта на этапе ${gateId} (${kind}): ${summary}`,
+      blocks: [
+        ...(contextBrief ? [{ type: "callout", tone: "info", badge: "КОНТЕКСТ", title: "Контекст перед вопросами / решением", body: contextBriefRu || `Контекст этапа ${gateId} (${kind}): ${contextBrief}` }] : []),
+        { type: "decisions", title: "Решение и обоснование", items: [{ decision: `Пауза на этапе ${gateId} (${kind})`, rationale: `Ожидание явного подтверждения от владельца продукта / пользователя (${challengeId}).` }] },
+      ],
       decisions: [{ decision: `Пауза на этапе ${gateId} (${kind})`, rationale: `Ожидание явного подтверждения от владельца продукта / пользователя (${challengeId}).` }],
     },
   });

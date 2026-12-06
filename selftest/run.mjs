@@ -1441,8 +1441,11 @@ test("cto-flow.mjs & check-gate.mjs enforce two-phase HITL parity (challengeId, 
     assert.equal(noReq.code, 1, noReq.out);
     assert.match(noReq.out, /without a prior 'cto-flow\.mjs request-hitl/);
 
-    // 2. request-hitl G-1 --kind init works BEFORE ledger.json exists and issues a challengeId
-    const reqInit = run("node", [CTO_FLOW, "request-hitl", "G-1", "--kind", "init", "--summary", "Detected React + TS + Worker roots; request permission to initialize ledger.", "--repo", repo], repo);
+    // 2. request-hitl G-1 --kind init WITHOUT --context-brief MUST FAIL; WITH --context-brief (>=80 chars) SUCCEEDS
+    const noCtx = run("node", [CTO_FLOW, "request-hitl", "G-1", "--kind", "init", "--summary", "Detected React + TS + Worker roots; request permission to initialize ledger.", "--repo", repo], repo);
+    assert.equal(noCtx.code, 1, noCtx.out);
+    assert.match(noCtx.out, /requires --context-brief/);
+    const reqInit = run("node", [CTO_FLOW, "request-hitl", "G-1", "--kind", "init", "--summary", "Detected React + TS + Worker roots; request permission to initialize ledger.", "--context-brief", "Detected React + TS + Worker code roots. Proposing Track B (full G-1..G-5 lifecycle) vs Track A (fast fix), strict interactive HITL pauses, and chat-mediated sign-off.", "--repo", repo], repo);
     assert.equal(reqInit.code, 0, reqInit.out);
     const chalMatch = reqInit.out.match(/HITL-G-1-INIT-[A-F0-9]{4}/);
     assert.ok(chalMatch, reqInit.out);
@@ -1558,7 +1561,7 @@ test("cto-flow.mjs next --json acts as a deterministic single-action state machi
     assert.equal(s1.mustStop, true);
 
     // 2. After request-hitl -> AWAIT_HITL (mustStop=true, carries challengeId)
-    const req = run("node", [CTO_FLOW, "request-hitl", "G-1", "--kind", "init", "--summary", "Detected TS + Vite repo; request HITL #0.", "--repo", repo], repo);
+    const req = run("node", [CTO_FLOW, "request-hitl", "G-1", "--kind", "init", "--summary", "Detected TS + Vite repo; request HITL #0.", "--context-brief", "Detected TypeScript + Vite repository with src/ root. Proposing Track B (full lifecycle G-1..G-5) vs Track A (quick fix), strict interactive mode, and chat sign-off.", "--repo", repo], repo);
     assert.equal(req.code, 0, req.out);
     const s2 = nextJson();
     assert.equal(s2.action, "AWAIT_HITL");
