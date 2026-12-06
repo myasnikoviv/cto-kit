@@ -406,6 +406,14 @@ try {
 
 const profile = ledger?.projectProfile || {};
 const profileTrack = String(profile.track || "B").toUpperCase();
+if (!["A", "B"].includes(profileTrack)) {
+  console.error(`\n=== CTO-KIT GOVERNANCE GATE: ${gateId} (BLOCKED) ===\n  [FAIL] Invalid projectProfile.track "${profileTrack}" — must be "A" or "B"\n`);
+  process.exit(1);
+}
+if (trackOverride && !["A", "B"].includes(trackOverride)) {
+  console.error(`\n=== CTO-KIT GOVERNANCE GATE: ${gateId} (BLOCKED) ===\n  [FAIL] Invalid --track "${trackOverride}" — must be "A" or "B"\n`);
+  process.exit(1);
+}
 if (trackOverride && trackOverride === "A" && profileTrack === "B") {
   console.error(`\n=== CTO-KIT GOVERNANCE GATE: ${gateId} (BLOCKED) ===\n  [FAIL] Track downgrade blocked — cannot pass --track A against a Track B ledger.json\n`);
   process.exit(1);
@@ -734,7 +742,8 @@ function checkTwoPhaseHitl(gateObj, targetGateId, kind, label) {
   const cpResp = typeof cp.userResponse === "string" ? cp.userResponse.trim() : "";
   const cpChal = typeof cp.challengeId === "string" ? cp.challengeId.trim() : "";
 
-  const chalOk = cpChal.length >= 8 && ledChal === cpChal;
+  const expectedChalPrefix = `HITL-${targetGateId}-${kind.toUpperCase()}-`;
+  const chalOk = cpChal.startsWith(expectedChalPrefix) && cpChal.length > expectedChalPrefix.length && ledChal === cpChal;
   const reqOk = hasIso(cpReqAt) && ledReqAt === cpReqAt;
   const appOk = hasIso(cpAppAt) && ledAppAt === cpAppAt;
   const nowLimit = Date.now() + 5000;

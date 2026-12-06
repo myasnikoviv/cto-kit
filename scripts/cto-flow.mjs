@@ -237,6 +237,17 @@ if (cmd === "sync") {
   }
   syncJournal(repoRoot);
   if (fs.existsSync(ledgerPath)) {
+    const ledgerObj = loadJson(ledgerPath, null);
+    const hitlSt = loadJson(path.join(repoRoot, ".cto-memory/reports/hitl-state.json"), null);
+    const initCp = hitlSt?.checkpoints?.["G-1:init"];
+    const g1 = Array.isArray(ledgerObj?.gates) ? ledgerObj.gates.find((g) => g.id === "G-1") : null;
+    if (g1 && initCp && initCp.approvedAt && !g1.initApprovedAt) {
+      g1.initRequestedAt = initCp.requestedAt;
+      g1.initApprovedAt = initCp.approvedAt;
+      g1.initUserResponse = initCp.userResponse;
+      g1.initChallengeId = initCp.challengeId;
+      writeJsonAtomic(ledgerPath, ledgerObj);
+    }
     const code = runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
     process.exit(code);
   }
@@ -781,6 +792,10 @@ if (cmd === "approve-hitl") {
   const cp = state?.checkpoints?.[key];
   if (!cp || !cp.requestedAt || Number.isNaN(Date.parse(cp.requestedAt)) || !cp.challengeId) {
     console.error(`Error: cannot approve ${gateId} (${kind}) without a prior 'cto-flow.mjs request-hitl ${gateId} --kind ${kind} --summary "..."' recorded in .cto-memory/reports/hitl-state.json.`);
+    process.exit(1);
+  }
+  if (cp.approvedAt) {
+    console.error(`Error: HITL checkpoint ${key} (${cp.challengeId}) is already approved at ${cp.approvedAt}. Run a new request-hitl to re-open.`);
     process.exit(1);
   }
   if (!challenge || challenge !== cp.challengeId) {

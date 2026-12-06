@@ -1465,7 +1465,27 @@ test("cto-flow.mjs & check-gate.mjs enforce two-phase HITL parity (challengeId, 
     const okApprove = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--challenge", challengeId, "--user-response", "Approved, initialize ledger", "--repo", repo], repo);
     assert.equal(okApprove.code, 0, okApprove.out);
 
-    // 7. Duplicate gates[].id MUST be rejected by sync-ledger.mjs AND check-gate.mjs
+    // 6b. Replaying approve-hitl on an already-approved checkpoint MUST FAIL
+    const replayApprove = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--challenge", challengeId, "--user-response", "Replay", "--repo", repo], repo);
+    assert.equal(replayApprove.code, 1, replayApprove.out);
+    assert.match(replayApprove.out, /already approved/);
+
+    // 7. Invalid --track X MUST be rejected by check-gate.mjs
+    writeLedger(repo, {
+      project: "hitl-demo",
+      projectProfile: { track: "B", hitlSignoff: "chat", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-06T10:00:00Z", hitlApprovedAt: "2026-12-06T10:05:00Z" },
+        { id: "G-2", status: "PASSED" },
+        { id: "G-3", status: "PENDING" },
+      ],
+      tickets: [makeTicket({ id: "T-1", gateId: "G-3", ownedFiles: ["src/a.ts"], expectedArtifacts: ["src/architecture.test.ts"], artifacts: ["src/architecture.test.ts"] })],
+    });
+    const invalidTrack = run("node", [CHECK_GATE, "G-3", "--track", "X", "--repo", repo], repo);
+    assert.equal(invalidTrack.code, 1, invalidTrack.out);
+    assert.match(invalidTrack.out, /Invalid --track "X"/);
+
+    // 8. Duplicate gates[].id MUST be rejected by sync-ledger.mjs AND check-gate.mjs
     writeLedger(repo, {
       project: "hitl-demo",
       projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
