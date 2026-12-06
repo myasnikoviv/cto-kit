@@ -862,6 +862,41 @@ const missingExecLog = gateTickets
   .map((t) => t.id);
 check(`All ${gateId} tickets have valid executionLog (durationMin > 0)`, missingExecLog.length === 0, missingExecLog.length ? `Missing/invalid durationMin: ${missingExecLog.join(", ")}` : "Complete");
 
+function checkTwoPhaseHitl(gateObj, targetGateId, kind, label) {
+  const hasIso = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v.trim()) && !Number.isNaN(Date.parse(v));
+  const hitlStatePath = path.join(repoRoot, ".cto-memory/reports/hitl-state.json");
+  let cp = null;
+  if (fs.existsSync(hitlStatePath)) {
+    try {
+      const st = JSON.parse(fs.readFileSync(hitlStatePath, "utf8"));
+      cp = st?.checkpoints?.[`${targetGateId}:${kind}`] || null;
+    } catch { /* handled via missing fields */ }
+  }
+  const reqAt = (kind === "init" ? gateObj?.initRequestedAt : gateObj?.hitlRequestedAt) || cp?.requestedAt;
+  const appAt = (kind === "init" ? gateObj?.initApprovedAt : gateObj?.hitlApprovedAt) || cp?.approvedAt;
+  const resp = String((kind === "init" ? gateObj?.initUserResponse : gateObj?.hitlUserResponse) || cp?.userResponse || "").trim();
+  const humanCliReq = String(profile?.hitlSignoff || "").toLowerCase() === "human-cli";
+  const humanSignedOk = !humanCliReq || cp?.signedBy === "human-tty";
+  const reqOk = hasIso(reqAt);
+  const appOk = hasIso(appAt);
+  const gapOk = !reqOk || !appOk || (Date.parse(appAt) - Date.parse(reqAt) >= 1000);
+  const respOk = resp.length >= 2 && !/^(?:tbd|n\/a|none|pending)$/i.test(resp);
+  const ok = reqOk && appOk && gapOk && respOk && humanSignedOk;
+  const detail = !reqOk
+    ? `Missing prior request-hitl (${targetGateId} --kind ${kind}) — run cto-flow.mjs request-hitl first`
+    : !appOk
+      ? `Missing approval (${kind === "init" ? "initApprovedAt" : "hitlApprovedAt"}) — run cto-flow.mjs approve-hitl after user replies`
+      : !gapOk
+        ? `requestedAt (${reqAt}) and approvedAt (${appAt}) violate chronological pause (>= 1s gap required)`
+        : !respOk
+          ? `Missing verbatim user response (${kind === "init" ? "initUserResponse" : "hitlUserResponse"})`
+          : !humanSignedOk
+            ? `hitlSignoff="human-cli" requires human-tty sign-off in .cto-memory/reports/hitl-state.json (got ${cp?.signedBy || "none"})`
+            : `Requested ${reqAt} -> Approved ${appAt} (${cp?.signedBy || "chat-mediated"})`;
+  check(label, ok, detail);
+  return { ok, reqAt, appAt };
+}
+
 function checkVerificationReceipt(stageLabel) {
   const receiptsPath = path.join(repoRoot, ".cto-memory/reports/verification-receipts.json");
   const headRes = runGit(["rev-parse", "HEAD"]);
@@ -990,23 +1025,15 @@ if (gateId === "G-1") {
     );
   }
   const g1Gate = gatesArr.find((g) => g.id === "G-1");
-  const g1InitHitl = typeof g1Gate?.initApprovedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(g1Gate.initApprovedAt.trim());
-  check(
-    "G-1 Ledger Init HITL approved (gates[G-1].initApprovedAt)",
-    g1InitHitl,
-    g1InitHitl ? `Init approved at ${g1Gate.initApprovedAt}` : "Pause before initializing ledger.json and set gates[G-1].initApprovedAt",
-  );
-  const g1Hitl = typeof g1Gate?.hitlApprovedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(g1Gate.hitlApprovedAt.trim());
-  const g1ChronoOk = !g1InitHitl || !g1Hitl || Date.parse(g1Gate.initApprovedAt) <= Date.parse(g1Gate.hitlApprovedAt);
-  check(
-    "G-1 Audit & Backlog HITL approved chronologically (gates[G-1].hitlApprovedAt >= initApprovedAt)",
-    g1Hitl && g1ChronoOk,
-    !g1Hitl
-      ? "Pause after presenting audit links and set gates[G-1].hitlApprovedAt"
-      : !g1ChronoOk
-        ? `initApprovedAt (${g1Gate.initApprovedAt}) > hitlApprovedAt (${g1Gate.hitlApprovedAt})`
-        : `Approved at ${g1Gate.hitlApprovedAt}`,
-  );
+  const g1InitRes = checkTwoPhaseHitl(g1Gate, "G-1", "init", "G-1 Ledger Init HITL approved (two-phase request-hitl -> approve-hitl)");
+  const g1AuditRes = checkTwoPhaseHitl(g1Gate, "G-1", "gate", "G-1 Audit & Backlog HITL approved (two-phase request-hitl -> approve-hitl)");
+  if (g1InitRes.ok && g1AuditRes.ok && Date.parse(g1InitRes.appAt) > Date.parse(g1AuditRes.appAt)) {
+    check(
+      "G-1 HITL checkpoints chronological (initApprovedAt <= hitlApprovedAt)",
+      false,
+      `initApprovedAt (${g1InitRes.appAt}) > hitlApprovedAt (${g1AuditRes.appAt})`,
+    );
+  }
 }
 
 function runAntiCheatAndHygieneChecks() {
@@ -1363,12 +1390,7 @@ if (gateId === "G-2") {
   }
 
   const g2Gate = gatesArr.find((g) => g.id === "G-2");
-  const hasHitl = typeof g2Gate?.hitlApprovedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(g2Gate.hitlApprovedAt.trim());
-  check(
-    "G-2 Spec & Mockups HITL approved (gates[G-2].hitlApprovedAt)",
-    hasHitl,
-    hasHitl ? `Approved at ${g2Gate.hitlApprovedAt}` : "Set gates[G-2].hitlApprovedAt after user/PO approves SPEC.md & mockups",
-  );
+  checkTwoPhaseHitl(g2Gate, "G-2", "gate", "G-2 Spec & Mockups HITL approved (two-phase request-hitl -> approve-hitl)");
 
   const contracts = readText(".cto-memory/shared/contracts.md");
   const hasHeadings = (contracts.match(/^##\s+/gm) || []).length >= 3;

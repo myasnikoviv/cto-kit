@@ -66,6 +66,22 @@ function handoffsForChain(chain) {
 function writeLedger(repoDir, ledger, opts = {}) {
   const reportsDir = path.join(repoDir, ".cto-memory/reports");
   fs.mkdirSync(reportsDir, { recursive: true });
+  if (!opts.rawHitl && Array.isArray(ledger.gates)) {
+    for (const g of ledger.gates) {
+      if (g.initApprovedAt && !g.initRequestedAt) {
+        g.initRequestedAt = new Date(Date.parse(g.initApprovedAt) - 60_000).toISOString();
+      }
+      if (g.initApprovedAt && !g.initUserResponse) {
+        g.initUserResponse = "Approved ledger initialization";
+      }
+      if (g.hitlApprovedAt && !g.hitlRequestedAt) {
+        g.hitlRequestedAt = new Date(Date.parse(g.hitlApprovedAt) - 60_000).toISOString();
+      }
+      if (g.hitlApprovedAt && !g.hitlUserResponse) {
+        g.hitlUserResponse = "Approved gate checkpoint";
+      }
+    }
+  }
   fs.writeFileSync(path.join(reportsDir, "ledger.json"), JSON.stringify(ledger, null, 2));
   if (!opts.skipJournal) {
     const entries = (ledger.gates || []).map((g, idx) => ({
@@ -1283,7 +1299,7 @@ test("check-gate.mjs & sync-ledger.mjs enforce verification receipts, real ATL a
     assert.match(g1Bad.out, /\[FAIL\] G-1 Docs vs CI rulesMatrix\[\] populated & includes strictness\/contract\/anti-pattern rule/);
     assert.match(g1Bad.out, /\[FAIL\] G-1 Production Readiness findings\[\] populated/);
     assert.match(g1Bad.out, /\[FAIL\] G-1 project-context\.md documents Code Roots, CI\/Supply-Chain, Documentation & Strictness\/Anti-Pattern audit/);
-    assert.match(g1Bad.out, /\[FAIL\] G-1 Audit & Backlog HITL approved chronologically/);
+    assert.match(g1Bad.out, /\[FAIL\] G-1 HITL checkpoints chronological/);
 
     // Newly added prod file > 350 LOC + loose `any` / `@ts-ignore` must fail G-3
     fs.writeFileSync(path.join(repo, "src/godFile.ts"), "// @ts-ignore\nexport const loose: any = 1;\n" + Array.from({ length: 360 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n");
@@ -1337,6 +1353,55 @@ test("check-gate.mjs & sync-ledger.mjs enforce verification receipts, real ATL a
     assert.equal(g4Bad.code, 1, g4Bad.out);
     assert.match(g4Bad.out, /\[FAIL\] Security report substantive & matches PASS verdict/);
     assert.match(g4Bad.out, /\[FAIL\] Review report substantive, checks SOLID\/strictness\/anti-patterns & matches clean verdict/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("cto-flow.mjs & check-gate.mjs enforce two-phase HITL (request-hitl -> cooldown -> approve-hitl --user-response + human-cli TTY guard)", () => {
+  const repo = createTempGitRepo("feat/two-phase-hitl");
+  try {
+    fs.appendFileSync(path.join(repo, ".git/info/exclude"), "\n/.cto-memory/\n");
+    fs.mkdirSync(path.join(repo, ".cto-memory/reports"), { recursive: true });
+
+    // 1. approve-hitl WITHOUT prior request-hitl MUST FAIL
+    const noReq = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--user-response", "Yes, proceed", "--repo", repo], repo);
+    assert.equal(noReq.code, 1, noReq.out);
+    assert.match(noReq.out, /without a prior 'cto-flow\.mjs request-hitl/);
+
+    // 2. request-hitl G-1 --kind init works BEFORE ledger.json exists and logs hitl-request to journal
+    const reqInit = run("node", [CTO_FLOW, "request-hitl", "G-1", "--kind", "init", "--summary", "Detected React + TS + Worker roots; request permission to initialize ledger.", "--repo", repo], repo);
+    assert.equal(reqInit.code, 0, reqInit.out);
+    assert.match(reqInit.out, /STOP — HITL requested \(G-1 · init/);
+    assert.ok(fs.existsSync(path.join(repo, ".cto-memory/reports/hitl-state.json")));
+
+    // 3. approve-hitl WITHOUT --user-response MUST FAIL
+    const noResp = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--repo", repo], repo);
+    assert.equal(noResp.code, 1, noResp.out);
+    assert.match(noResp.out, /--user-response is required/);
+
+    // 4. Instant self-approve (< 5000ms cooldown) MUST FAIL
+    const tooFast = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--user-response", "Yes", "--repo", repo], repo);
+    assert.equal(tooFast.code, 1, tooFast.out);
+    assert.match(tooFast.out, /HITL cooldown violated/);
+
+    // 5. human-cli / --human-only from non-TTY (agent) MUST FAIL
+    const humanOnly = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--user-response", "Yes", "--human-only", "--repo", repo], repo);
+    assert.equal(humanOnly.code, 1, humanOnly.out);
+    assert.match(humanOnly.out, /requires an interactive human terminal/);
+
+    // 6. Backdate requestedAt by 10s (simulating real human pause) -> approve-hitl SUCCEEDS and records verbatim reply
+    const statePath = path.join(repo, ".cto-memory/reports/hitl-state.json");
+    const st = JSON.parse(fs.readFileSync(statePath, "utf8"));
+    st.checkpoints["G-1:init"].requestedAt = new Date(Date.now() - 10_000).toISOString();
+    fs.writeFileSync(statePath, JSON.stringify(st, null, 2));
+
+    const okApprove = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--user-response", "Approved, initialize ledger", "--repo", repo], repo);
+    assert.equal(okApprove.code, 0, okApprove.out);
+    assert.match(okApprove.out, /Approved HITL \(init\) for G-1/);
+    const journal = JSON.parse(fs.readFileSync(path.join(repo, ".cto-memory/reports/journal.json"), "utf8"));
+    assert.ok(journal.entries.some((e) => e.kind === "hitl-request" && e.gateId === "G-1"));
+    assert.ok(journal.entries.some((e) => e.kind === "hitl-approval" && e.summary.includes("Approved, initialize ledger")));
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

@@ -17,7 +17,7 @@ Target repository root directory.
 
 0. **Initialize Ledger, `projectProfile` & `G-1` Atomic Audit Tickets:**
    - Ensure you are on a feature branch (never `main`/`master`).
-   - **In Strict Interactive Mode (Default):** if `.cto-memory/reports/ledger.json` does not exist yet, **STOP first** — report the detected stack/roots and ask the user for permission to initialize `.cto-memory/reports/ledger.json` and create the `G-1` research/audit tickets (`T-001..T-003`). Record `gates[G-1].initApprovedAt` once approved.
+   - **In Strict Interactive Mode (Default):** if `.cto-memory/reports/ledger.json` does not exist yet, **STOP first** — scan the detected stack/roots, run `node .cto-kit/scripts/cto-flow.mjs request-hitl G-1 --kind init --summary "..."`, and wait for explicit user approval before creating `.cto-memory/reports/ledger.json` and running `cto-flow.mjs approve-hitl G-1 --kind init --user-response "<verbatim reply>"`. (When `projectProfile.hitlSignoff === "human-cli"`, only the user running `approve-hitl` in an interactive TTY can sign off.)
    - Populate `projectProfile` (`track`, `timebox`, `hasWebUi`, `uiScreensChanged`, `hasAiPipeline`, `atlPaths[]`) explicitly in `.cto-memory/reports/ledger.json`.
    - Open the 3 atomic `1 pt` `G-1` tickets per `contracts/governance-matrix.md` with canonical `expectedArtifacts` (ATL test file, `.cto-memory/shared/project-context.md`, `.cto-memory/reports/audit-security.md`), commit the ATL baseline on the feature branch, and run `node .cto-kit/scripts/sync-ledger.mjs`.
 1. **Collect repo contracts, code roots, and CI gates:**

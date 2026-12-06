@@ -9,18 +9,21 @@
  *   node .cto-kit/scripts/cto-flow.mjs next [--repo <path>]
  *   node .cto-kit/scripts/cto-flow.mjs record-step --gate <G-1..G-5> --title "<t>" --skill "<path>" --summary "<s>" [options]
  *   node .cto-kit/scripts/cto-flow.mjs handoff <TICKET_ID> --from <role> --to <role> --status <status> --evidence "<proof>" [--repo <path>]
- *   node .cto-kit/scripts/cto-flow.mjs approve-hitl <G-1|G-2> [--kind init|gate] [--repo <path>]
+ *   node .cto-kit/scripts/cto-flow.mjs request-hitl <G-1|G-2|G-5> [--kind init|gate] --summary "<prompt>" [--repo <path>]
+ *   node .cto-kit/scripts/cto-flow.mjs approve-hitl <G-1|G-2|G-5> [--kind init|gate] --user-response "<reply>" [--human-only] [--repo <path>]
+ *   node .cto-kit/scripts/cto-flow.mjs verify --cmd "<test/build cmd>" [--repo <path>]
  *   node .cto-kit/scripts/cto-flow.mjs sync [--repo <path>]
  *   node .cto-kit/scripts/cto-flow.mjs gate <G-1..G-5> [--track A|B] [--repo <path>]
  */
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const SCRIPT_DIR = import.meta.dirname;
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
-const HITL_GATES = ["G-1", "G-2"];
-const BOOLEAN_FLAGS = new Set(["allow-detached"]);
+const HITL_GATES = ["G-1", "G-2", "G-5"];
+const BOOLEAN_FLAGS = new Set(["allow-detached", "human-only"]);
 const COMPLETED_HANDOFF_STATUSES = new Set(["DONE", "ANSWERED", "APPROVED", "VERIFIED", "PASSED", "OK", "CONFIRMED"]);
 const ALLOWED_HANDOFF_STATUSES = new Set(COMPLETED_HANDOFF_STATUSES);
 
@@ -458,51 +461,161 @@ if (cmd === "handoff") {
   process.exit(0);
 }
 
-if (cmd === "approve-hitl") {
+const hitlStatePath = path.join(repoRoot, ".cto-memory/reports/hitl-state.json");
+
+if (cmd === "request-hitl") {
   const gateId = String(positional[1] || "").toUpperCase();
   const kind = typeof flags.kind === "string" ? flags.kind.toLowerCase() : "gate";
-  if (!HITL_GATES.includes(gateId) || !["init", "gate"].includes(kind) || (kind === "init" && gateId !== "G-1")) {
-    console.error("Usage: cto-flow.mjs approve-hitl <G-1|G-2> [--kind init|gate] (Note: --kind init is valid for G-1 only)");
-    process.exit(1);
-  }
-  const ledger = loadJson(ledgerPath, null);
-  if (!ledger) {
-    console.error(`Missing ${ledgerPath}`);
-    process.exit(1);
-  }
-  const gate = (ledger.gates || []).find((g) => g.id === gateId);
-  if (!gate) {
-    console.error(`Gate ${gateId} not found in ledger.json`);
+  const summary = typeof flags.summary === "string" ? flags.summary.trim() : "";
+  if (!HITL_GATES.includes(gateId) || !["init", "gate"].includes(kind) || (kind === "init" && gateId !== "G-1") || summary.length < 10) {
+    console.error("Usage: cto-flow.mjs request-hitl <G-1|G-2|G-5> [--kind init|gate] --summary \"<>=10 chars presented to user>\" [--repo <path>]");
     process.exit(1);
   }
   const now = new Date().toISOString();
-  if (kind === "init") gate.initApprovedAt = now;
-  else gate.hitlApprovedAt = now;
-  ledger.updatedAt = now;
-  writeJsonAtomic(ledgerPath, ledger);
-  const code = runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
-  if (code !== 0) process.exit(code);
+  const key = `${gateId}:${kind}`;
+  const challengeId = `HITL-${gateId}-${kind.toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+  const state = loadJson(hitlStatePath, { checkpoints: {} });
+  if (!state.checkpoints || typeof state.checkpoints !== "object") state.checkpoints = {};
+  state.checkpoints[key] = {
+    gateId,
+    kind,
+    challengeId,
+    requestedAt: now,
+    summary,
+    approvedAt: null,
+    userResponse: null,
+    signedBy: null,
+  };
+  writeJsonAtomic(hitlStatePath, state);
 
-  const journal = loadJson(journalPath, { project: ledger.project || path.basename(repoRoot), updatedAt: now, entries: [] });
+  const ledger = loadJson(ledgerPath, null);
+  if (ledger && Array.isArray(ledger.gates)) {
+    const gate = ledger.gates.find((g) => g.id === gateId);
+    if (gate) {
+      if (kind === "init") gate.initRequestedAt = now;
+      else gate.hitlRequestedAt = now;
+      ledger.updatedAt = now;
+      writeJsonAtomic(ledgerPath, ledger);
+      const code = runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
+      if (code !== 0) process.exit(code);
+    }
+  }
+
+  const journal = loadJson(journalPath, { project: ledger?.project || path.basename(repoRoot), updatedAt: now, entries: [] });
+  if (!Array.isArray(journal.entries)) journal.entries = [];
+  journal.entries.push({
+    id: nextJournalId(journal.entries),
+    kind: "hitl-request",
+    gateId,
+    timestamp: now,
+    title: `HITL Pause Requested (${gateId} · ${kind} · ${challengeId})`,
+    skillPath: "contracts/governance-matrix.md",
+    command: `node .cto-kit/scripts/cto-flow.mjs request-hitl ${gateId} --kind ${kind}`,
+    summary,
+    contextBrief: "",
+    findings: [],
+    decisions: [{ decision: `Pause at ${gateId} (${kind})`, rationale: `Awaiting explicit Product Owner / User sign-off (${challengeId}).` }],
+    ticketIds: [],
+    artifacts: [".cto-memory/reports/hitl-state.json", ".cto-memory/reports/cto-journal.html"],
+    mermaid: "",
+  });
+  syncJournal(repoRoot, journal);
+  console.log(`STOP — HITL requested (${gateId} · ${kind} · ${challengeId}) at ${now}.`);
+  console.log(`After the user responds, run:\n  node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gateId} --kind ${kind} --user-response "<verbatim user reply>"`);
+  process.exit(0);
+}
+
+if (cmd === "approve-hitl") {
+  const gateId = String(positional[1] || "").toUpperCase();
+  const kind = typeof flags.kind === "string" ? flags.kind.toLowerCase() : "gate";
+  const userResponse = typeof flags["user-response"] === "string" ? flags["user-response"].trim() : "";
+  if (!HITL_GATES.includes(gateId) || !["init", "gate"].includes(kind) || (kind === "init" && gateId !== "G-1")) {
+    console.error("Usage: cto-flow.mjs approve-hitl <G-1|G-2|G-5> [--kind init|gate] --user-response \"<verbatim user reply>\" [--human-only] [--repo <path>]");
+    process.exit(1);
+  }
+  if (userResponse.length < 2 || /^(?:tbd|n\/a|none|pending)$/i.test(userResponse)) {
+    console.error("Error: --user-response is required (>= 2 chars, verbatim user reply, no placeholders).");
+    process.exit(1);
+  }
+  const ledger = loadJson(ledgerPath, null);
+  const state = loadJson(hitlStatePath, { checkpoints: {} });
+  const key = `${gateId}:${kind}`;
+  const cp = state?.checkpoints?.[key];
+  const gate = ledger && Array.isArray(ledger.gates) ? ledger.gates.find((g) => g.id === gateId) : null;
+  const requestedAt = cp?.requestedAt || (kind === "init" ? gate?.initRequestedAt : gate?.hitlRequestedAt);
+  if (!requestedAt || Number.isNaN(Date.parse(requestedAt))) {
+    console.error(`Error: cannot approve ${gateId} (${kind}) without a prior 'cto-flow.mjs request-hitl ${gateId} --kind ${kind} --summary "..."' pause.`);
+    process.exit(1);
+  }
+
+  const requireHumanCli =
+    flags["human-only"] === true ||
+    process.env.CTO_HITL_HUMAN_ONLY === "1" ||
+    String(ledger?.projectProfile?.hitlSignoff || "").toLowerCase() === "human-cli";
+  const isTty = Boolean(process.stdin.isTTY);
+  if (requireHumanCli && !isTty) {
+    console.error(`Error: hitlSignoff="human-cli" requires an interactive human terminal (stdin.isTTY=true). Agents cannot self-approve this checkpoint; ask the user to run approve-hitl directly in their terminal.`);
+    process.exit(1);
+  }
+
+  const minGapMs = Number.isFinite(Number(process.env.CTO_HITL_MIN_GAP_MS)) ? Number(process.env.CTO_HITL_MIN_GAP_MS) : 5000;
+  const nowMs = Date.now();
+  const reqMs = Date.parse(requestedAt);
+  if (nowMs - reqMs < minGapMs) {
+    console.error(`Error: HITL cooldown violated (${nowMs - reqMs}ms < ${minGapMs}ms since request-hitl). Pause and wait for the user's actual reply before calling approve-hitl.`);
+    process.exit(1);
+  }
+
+  const now = new Date(nowMs).toISOString();
+  const signedBy = isTty ? "human-tty" : "chat-mediated";
+  if (!state.checkpoints || typeof state.checkpoints !== "object") state.checkpoints = {};
+  state.checkpoints[key] = {
+    ...(cp || { gateId, kind, challengeId: `HITL-${gateId}-${kind.toUpperCase()}`, requestedAt, summary: "" }),
+    approvedAt: now,
+    userResponse,
+    signedBy,
+  };
+  writeJsonAtomic(hitlStatePath, state);
+
+  if (ledger && gate) {
+    if (kind === "init") {
+      gate.initRequestedAt = requestedAt;
+      gate.initApprovedAt = now;
+      gate.initUserResponse = userResponse;
+    } else {
+      gate.hitlRequestedAt = requestedAt;
+      gate.hitlApprovedAt = now;
+      gate.hitlUserResponse = userResponse;
+    }
+    ledger.updatedAt = now;
+    writeJsonAtomic(ledgerPath, ledger);
+    const code = runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
+    if (code !== 0) process.exit(code);
+  } else if (kind !== "init") {
+    console.error(`Missing ${ledgerPath} or gate ${gateId}`);
+    process.exit(1);
+  }
+
+  const journal = loadJson(journalPath, { project: ledger?.project || path.basename(repoRoot), updatedAt: now, entries: [] });
   if (!Array.isArray(journal.entries)) journal.entries = [];
   journal.entries.push({
     id: nextJournalId(journal.entries),
     kind: "hitl-approval",
     gateId,
     timestamp: now,
-    title: `HITL Approval Recorded (${gateId} · ${kind})`,
+    title: `HITL Approval Recorded (${gateId} · ${kind} · ${signedBy})`,
     skillPath: "contracts/governance-matrix.md",
     command: `node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gateId} --kind ${kind}`,
-    summary: `Stakeholder / Product Owner explicitly approved ${gateId} (${kind}) checkpoint at ${now}.`,
+    summary: `Stakeholder / Product Owner approved ${gateId} (${kind}) at ${now} (${signedBy}). Verbatim response: "${userResponse}"`,
     contextBrief: "",
     findings: [],
-    decisions: [{ decision: `Approve ${gateId} (${kind})`, rationale: "Human-in-the-loop sign-off recorded via canonical CLI." }],
+    decisions: [{ decision: `Approve ${gateId} (${kind})`, rationale: `User response (${signedBy}): "${userResponse}"` }],
     ticketIds: [],
-    artifacts: [".cto-memory/reports/ledger-viewer.html", ".cto-memory/reports/ledger.json"],
+    artifacts: [".cto-memory/reports/hitl-state.json", ".cto-memory/reports/ledger-viewer.html", ".cto-memory/reports/ledger.json"],
     mermaid: "",
   });
   syncJournal(repoRoot, journal);
-  console.log(`Approved HITL (${kind}) for ${gateId} at ${now}.`);
+  console.log(`Approved HITL (${kind}) for ${gateId} at ${now} (${signedBy}).`);
   process.exit(0);
 }
 

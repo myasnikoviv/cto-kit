@@ -64,6 +64,9 @@ if (profile.track !== undefined && !["A", "B"].includes(String(profile.track).to
 if (profile.executionMode !== undefined && !["strict", "autonomous"].includes(String(profile.executionMode).toLowerCase())) {
   errors.push(`projectProfile.executionMode must be "strict" or "autonomous"`);
 }
+if (profile.hitlSignoff !== undefined && !["chat", "human-cli"].includes(String(profile.hitlSignoff).toLowerCase())) {
+  errors.push(`projectProfile.hitlSignoff must be "chat" or "human-cli"`);
+}
 if (profile.hasWebUi !== undefined && typeof profile.hasWebUi !== "boolean") {
   errors.push("projectProfile.hasWebUi must be a boolean");
 }
