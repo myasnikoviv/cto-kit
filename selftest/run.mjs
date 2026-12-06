@@ -1281,8 +1281,8 @@ test("check-gate.mjs & sync-ledger.mjs enforce verification receipts, real ATL a
     assert.match(g1Bad.out, /\[FAIL\] G-1 project-context\.md documents Code Roots, CI\/Supply-Chain & Documentation audit/);
     assert.match(g1Bad.out, /\[FAIL\] G-1 Audit & Backlog HITL approved chronologically/);
 
-    // Newly added prod file > 350 LOC must fail G-3
-    fs.writeFileSync(path.join(repo, "src/godFile.ts"), Array.from({ length: 360 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n");
+    // Newly added prod file > 350 LOC + loose `any` / `@ts-ignore` must fail G-3
+    fs.writeFileSync(path.join(repo, "src/godFile.ts"), "// @ts-ignore\nexport const loose: any = 1;\n" + Array.from({ length: 360 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n");
     fs.writeFileSync(path.join(repo, "docs/SPEC.md"), "# Spec\n- FR-1: Check god file.\n- UC-1: Run flow.\n");
     run("git", ["add", "src/godFile.ts", "docs/SPEC.md"], repo);
     run("git", ["commit", "-m", "add god file"], repo);
@@ -1302,6 +1302,7 @@ test("check-gate.mjs & sync-ledger.mjs enforce verification receipts, real ATL a
     const g3God = run("node", [CHECK_GATE, "G-3", "--repo", repo], repo);
     assert.equal(g3God.code, 1, g3God.out);
     assert.match(g3God.out, /\[FAIL\] Code Quality: zero newly added prod source files > 350 LOC/);
+    assert.match(g3God.out, /\[FAIL\] Contract Strictness: zero newly added type escapes/);
 
     // G-4 bold **Blockers:** 1 in security-report.md and missing positive verdict in review-report.md must fail
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/e2e-report.md"), "# E2E Report\n- UC-1: PASS verified end-to-end across backend API flow.\n");

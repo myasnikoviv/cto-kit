@@ -11,6 +11,7 @@ Executed by an independent agent (ideally from a different model family in a cle
 - [ ] **SRP & Encapsulation:** classes/modules have a single responsibility, internal state is hidden, no God-files (> 350 lines) or deep nesting (> 3 levels).
 - [ ] **DIP & OCP:** domain/business logic depends on ports/interfaces, not HTTP/UI/DB drivers; orchestration is separated from domain logic.
 - [ ] **DRY:** no duplicated logic blocks (> 5–8 lines) across validation, mapping, parsing, or HTTP handlers.
+- [ ] **Strict Contracts, Exhaustiveness & Design Patterns (Anti-Pattern Guard):** zero newly added `any` / `as any` / `@ts-ignore` / untyped boundary payloads (use explicit strict DTOs/models); no magic string literals where `enum` / discriminated unions belong; no sprawling `if / else if` chains over modes/states (use exhaustive `switch` with `never` guard, dispatch maps, or **Factory / Strategy / Adapter** patterns).
 - [ ] ATL boundary tests, strict type-check/analyzer (`tsc --noEmit` / `mypy --strict` / `dart analyze --fatal-infos`), and linters pass.
 - [ ] **UI & Design-System Compliance *(when Web UI changed)*:** matches approved `.cto-memory/reports/mockups/*.html` & required UI states, reuses audited CSS tokens/stylesheets, and introduces zero forbidden ad-hoc inline `style={{ ... }}` objects.
 

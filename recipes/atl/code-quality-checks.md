@@ -2,11 +2,12 @@
 
 Companion to ATL boundary tests: fast deterministic structural quality checks executed in CI and during `independent-review`.
 
-## 1. Mandatory Compiler & Linter Gates by Stack
-- **TypeScript / Node:** `tsc --noEmit` (`strict: true`, ban `any` in public contracts) + ESLint/Biome if configured.
-- **Python:** `mypy --strict <src>` (or `pyright`) + `ruff check .` (complexity `C901`, unused imports, bugbear `B`).
-- **Dart / Flutter:** `dart analyze --fatal-infos` + `dart format --output=none --set-exit-if-changed .`.
-- **Other stacks (Go, Rust, Java, Ruby, C#):** run the repository's native strict compiler/type-checker and linter (e.g., `go vet`, `cargo clippy`, `golangci-lint`).
+## 1. Mandatory Compiler Strictness & Linter Gates by Stack (Dynamic Discovery)
+Always inspect the target repository's compiler/analyzer strictness settings during `G-1` and enforce strict contracts across all production roots:
+- **TypeScript / JavaScript:** `tsc --noEmit` — audit `tsconfig.json` strictness (`strict: true`, `noImplicitAny`, `strictNullChecks`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`); ban `: any`, `as any`, `@ts-ignore`, `@ts-nocheck`, and unvalidated boundary payloads in new/modified prod code; run ESLint/Biome if configured.
+- **Python:** `mypy --strict <src>` (or `pyright`) + `ruff check .` (complexity `C901`, unused imports, bugbear `B`); ban untargeted `# type: ignore` and untyped boundary dicts where strict models/DTOs (Pydantic/dataclasses/TypedDict) belong.
+- **Dart / Flutter:** `dart analyze --fatal-infos` (audit `strict-casts`, `strict-inference`, `strict-raw-types` in `analysis_options.yaml`) + `dart format --output=none --set-exit-if-changed .`.
+- **Other stacks (Go, Rust, Java, Ruby, C#):** run the repository's native strict compiler/type-checker and linter (`go vet`, `cargo clippy -- -D warnings`, `golangci-lint`, etc.) and verify strict contract types and exhaustive pattern matching.
 
 ## 2. God-File & SRP Size Check
 Run against new/modified files during review or CI (thresholds adapt to repo baseline):
@@ -29,9 +30,12 @@ git diff -z --name-only "${BASE}...HEAD" | xargs -0 -I{} sh -c '
 ' _ {} | awk '$1 > 350 {print "WARN SRP/size:", $0}'
 ```
 
-## 3. DRY / SOLID Diff Review Checklist
+## 3. DRY / SOLID / Anti-Pattern & Design-Pattern Diff Review Checklist
 During `independent-review`, explicitly verify:
-1. Are there duplicated blocks (> 5–8 lines) in validation, HTTP handling, SQL queries, or LLM parsing that should be extracted?
-2. Does any domain service import HTTP/UI/DB drivers directly instead of a port (DIP violation)?
-3. Does any module mix UI/HTTP parsing, business rules, and SQL in one file (SRP violation)?
-4. Is encapsulation preserved (no public mutable fields or leaked internal collections)?
+1. **DRY:** Are there duplicated blocks (> 5–8 lines) in validation, HTTP handling, SQL queries, or LLM parsing that should be extracted?
+2. **DIP:** Does any domain service import HTTP/UI/DB drivers directly instead of a port?
+3. **SRP:** Does any module mix UI/HTTP parsing, business rules, and SQL in one file?
+4. **Encapsulation:** Is encapsulation preserved (no public mutable fields or leaked internal collections)?
+5. **Strict Contracts & Type Safety:** Zero newly introduced `any` / `as any` / `@ts-ignore` / unvalidated boundary payloads — all external inputs, API payloads, and domain events use explicit strict models/DTOs and runtime boundary validation.
+6. **Enums & Exhaustiveness vs. Magic Literals / `if-else` Chains:** No stringly-typed magic literals scattered across conditionals (use `enum`, `as const` discriminated unions, or typed constants), and no sprawling `if / else if` chains over modes/states/types (use exhaustive `switch` with compile-time `never`/exhaustiveness guard, dispatch maps, or **Strategy / Factory**).
+7. **Idiomatic Design Patterns:** Verify that recurring creation, dispatch, adaptation, and state-transition problems use appropriate classic patterns (**Factory**, **Strategy**, **Adapter/Port**, **Repository**, **State Machine**, or **Singleton** only when justified for a single shared resource/registry) rather than procedural shortcuts.

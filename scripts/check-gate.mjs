@@ -1402,16 +1402,54 @@ if (gateId === "G-3") {
     );
   }
   if (baseBranch) {
+    const isTestOrInternal = (rel) =>
+      rel.startsWith(".cto-memory/") ||
+      rel.startsWith(".cto-kit/") ||
+      /\.d\.ts$/i.test(rel) ||
+      /(?:\.(?:test|spec)\.[A-Za-z0-9]+|_test\.(?:go|py|rs|ts|js)|(?:^|\/)test_[^/]+\.py)$/i.test(rel);
+
     const addedFilesRes = runGit(["diff", "--name-only", "--diff-filter=A", `${baseBranch}...HEAD`]);
     if (addedFilesRes.ok && addedFilesRes.out) {
       const godFiles = [];
       for (const rel of addedFilesRes.out.split("\n").map((s) => s.trim()).filter(Boolean)) {
-        if (rel.startsWith(".cto-memory/") || rel.startsWith(".cto-kit/") || /\.(?:test|spec)\.[A-Za-z0-9]+$/i.test(rel)) continue;
+        if (isTestOrInternal(rel)) continue;
         if (!/\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|kt|swift|cs)$/i.test(rel)) continue;
         const lines = readText(rel).split("\n").length;
         if (lines > 350) godFiles.push(`${rel}(${lines}L)`);
       }
       check("Code Quality: zero newly added prod source files > 350 LOC", godFiles.length === 0, godFiles.length ? `God-file(s) > 350 LOC: ${godFiles.join(", ")}` : "All newly added prod files <= 350 LOC");
+    }
+
+    const diffRes = runGit(["diff", "-U0", `${baseBranch}...HEAD`]);
+    if (diffRes.ok && diffRes.out) {
+      const typeEscapeHits = [];
+      let curFile = "";
+      for (const rawLine of diffRes.out.split("\n")) {
+        if (rawLine.startsWith("+++ b/")) {
+          curFile = rawLine.slice(6).trim();
+          continue;
+        }
+        if (!curFile || isTestOrInternal(curFile) || !rawLine.startsWith("+") || rawLine.startsWith("+++")) continue;
+        const code = rawLine.slice(1);
+        const trimmed = code.trim();
+        if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/i.test(curFile)) {
+          if (/@ts-(?:ignore|nocheck)\b/.test(trimmed)) {
+            typeEscapeHits.push(`${curFile}(@ts-ignore/nocheck)`);
+          } else if (!trimmed.startsWith("//") && !trimmed.startsWith("*") && (/(?::\s*any\b|\bas\s+any\b|<any>)/.test(code))) {
+            typeEscapeHits.push(`${curFile}(any)`);
+          }
+        } else if (/\.py$/i.test(curFile)) {
+          if (/#\s*type:\s*ignore\s*$/.test(trimmed)) {
+            typeEscapeHits.push(`${curFile}(bare type: ignore)`);
+          }
+        }
+      }
+      const uniqueHits = [...new Set(typeEscapeHits)];
+      check(
+        "Contract Strictness: zero newly added type escapes (any / @ts-ignore / bare type: ignore) in prod diff",
+        uniqueHits.length === 0,
+        uniqueHits.length ? `Type-escape anti-pattern(s): ${uniqueHits.join(", ")}` : "Clean (0 new type escapes)",
+      );
     }
   }
   checkVerificationReceipt("G-3");
