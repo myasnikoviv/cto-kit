@@ -19,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { loadAndValidateIntakeBrief } from "./intake-brief.mjs";
 
 const SCRIPT_DIR = import.meta.dirname;
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
@@ -362,9 +363,10 @@ if (cmd === "next") {
     emitNext({ action: "COMPLETE", gateId: null, mustStop: false, reason: "All required gates PASSED." });
   }
 
-  const checkHitlStep = (gid, kind, label) => {
+  const checkHitlStep = (gid, kind, label, extraCmdFlags = "") => {
     const cp = cpOf(gid, kind);
-    if (!cp || !cp.requestedAt) {
+    if (!cp || !cp.requestedAt || cp.status === "NEEDS_CLARIFICATION") {
+      const ctxFlag = (gid === "G-1" && kind === "init") ? ' --context-brief "<>=80 chars repo/options brief>"' : "";
       emitNext({
         action: "REQUEST_HITL",
         gateId: gid,
@@ -373,7 +375,7 @@ if (cmd === "next") {
         role: "orchestrator",
         skillPath: skillForGate(gid),
         reason: `${label} has not been requested yet. Present summary/artifacts, run request-hitl, and STOP.`,
-        command: `node .cto-kit/scripts/cto-flow.mjs request-hitl ${gid} --kind ${kind} --summary "<summary presented to user>"`,
+        command: `node .cto-kit/scripts/cto-flow.mjs request-hitl ${gid} --kind ${kind} --summary "<summary presented to user>"${ctxFlag}${extraCmdFlags}`,
       });
     }
     if (!cp.approvedAt) {
@@ -391,12 +393,83 @@ if (cmd === "next") {
   };
 
   if (activeGate === "G-1") checkHitlStep("G-1", "init", "G-1 Ledger Init (HITL #0)");
-  if (activeGate === "G-2") checkHitlStep("G-2", "intake", "G-2 Intake Q&A (HITL #2a)");
 
   const parentIds = new Set(tickets.map((t) => t.parentId).filter(Boolean));
   const gateTickets = tickets.filter(
     (t) => t.gateId === activeGate && t.status !== "BACKLOG" && t.type !== "epic" && !(t.type === "story" && parentIds.has(t.id)),
   );
+
+  if (activeGate === "G-2") {
+    const intakeTickets = gateTickets.filter((t) => t.type === "intake");
+    if (intakeTickets.length === 0) {
+      emitNext({
+        action: "PLAN_TICKETS",
+        gateId: "G-2",
+        mustStop: false,
+        role: "project-manager",
+        skillPath: "skills/spec-intake/SKILL.md",
+        reason: 'G-2 must start with an atomic 1 pt type="intake" ticket before creating SPEC/ARCHITECTURE tickets or asking intake questions.',
+        command: "node .cto-kit/scripts/cto-flow.mjs sync",
+      });
+    }
+    const intakeTicket = intakeTickets[0];
+    const intakeCp = cpOf("G-2", "intake");
+    const intakeBriefRel = ".cto-memory/reports/intake-brief.json";
+    const intakeBriefAbs = path.join(repoRoot, intakeBriefRel);
+
+    if (!intakeCp || !intakeCp.approvedAt) {
+      if (intakeCp && intakeCp.requestedAt && intakeCp.status !== "NEEDS_CLARIFICATION") {
+        checkHitlStep("G-2", "intake", `G-2 Intake Q&A Round ${intakeCp.activeRound || 1} (HITL #2a)`);
+      } else {
+        const expectedRound = intakeCp?.status === "NEEDS_CLARIFICATION" ? Number(intakeCp.activeRound || 1) + 1 : 1;
+        const briefCheck = loadAndValidateIntakeBrief(intakeBriefAbs, { ledger, expectedRound });
+        if (!briefCheck.ok) {
+          emitNext({
+            action: "DISPATCH_SUBAGENT",
+            gateId: "G-2",
+            ticketId: intakeTicket.id,
+            mustStop: false,
+            role: "product-manager",
+            skillPath: "skills/spec-intake/SKILL.md",
+            reason: `Product Manager must author a valid ${intakeBriefRel} (Round ${expectedRound}) BEFORE HITL #2a. Orchestrator must NEVER improvise intake questions. Validation: ${briefCheck.errors[0]}`,
+            command: `node .cto-kit/scripts/cto-flow.mjs request-hitl G-2 --kind intake --brief-file ${intakeBriefRel} --summary "<summary presented to user>"`,
+          });
+        }
+        checkHitlStep("G-2", "intake", `G-2 Intake Q&A Round ${briefCheck.round} (HITL #2a)`, ` --brief-file ${intakeBriefRel}`);
+      }
+    }
+
+    const openIntake = intakeTickets.find((t) => t.status !== "DONE");
+    if (openIntake) {
+      const missing = missingChainTransitions(openIntake);
+      emitNext({
+        action: "DISPATCH_SUBAGENT",
+        gateId: "G-2",
+        ticketId: openIntake.id,
+        mustStop: false,
+        role: "product-manager",
+        skillPath: "skills/spec-intake/SKILL.md",
+        reason: `HITL #2a is approved. Product Manager must finalize .cto-memory/reports/intake-qa.md (with Autonomous PM Tech-Debt Triage), record product-manager -> product-owner -> product-manager handoffs, and mark ${openIntake.id} DONE BEFORE starting SPEC.md or ARCHITECTURE.md.`,
+        command: missing.length
+          ? `node .cto-kit/scripts/cto-flow.mjs handoff ${openIntake.id} --from ${missing[0].split("->")[0]} --to ${missing[0].split("->")[1]} --status DONE --evidence "<proof>"`
+          : "node .cto-kit/scripts/cto-flow.mjs sync",
+      });
+    }
+
+    const nonIntakeTickets = gateTickets.filter((t) => t.type !== "intake");
+    if (nonIntakeTickets.length === 0) {
+      emitNext({
+        action: "PLAN_TICKETS",
+        gateId: "G-2",
+        mustStop: false,
+        role: "project-manager",
+        skillPath: "skills/spec-intake/SKILL.md",
+        reason: "G-2 intake ticket is DONE. Now create atomic G-2 story/task tickets for docs/SPEC.md, interactive HTML mockups (if Web UI), docs/ARCHITECTURE.md, and .cto-memory/shared/contracts.md.",
+        command: "node .cto-kit/scripts/cto-flow.mjs sync",
+      });
+    }
+  }
+
   if (gateTickets.length === 0) {
     emitNext({
       action: "PLAN_TICKETS",
@@ -754,36 +827,94 @@ if (cmd === "request-hitl") {
   const gateId = String(positional[1] || "").toUpperCase();
   const kind = typeof flags.kind === "string" ? flags.kind.toLowerCase() : "gate";
   const summary = typeof flags.summary === "string" ? flags.summary.trim() : "";
-  const contextBrief = typeof flags["context-brief"] === "string" ? flags["context-brief"].trim() : "";
+  let contextBrief = typeof flags["context-brief"] === "string" ? flags["context-brief"].trim() : "";
   const contextBriefRu = typeof flags["context-brief-ru"] === "string" ? flags["context-brief-ru"].trim() : "";
   if (!isValidHitlPair(gateId, kind) || summary.length < 10) {
-    console.error("Usage: cto-flow.mjs request-hitl <G-1|G-2|G-5> [--kind init|intake|gate] --summary \"<>=10 chars>\" [--context-brief \"<>=80 chars>\"] [--repo <path>]");
+    console.error("Usage: cto-flow.mjs request-hitl <G-1|G-2|G-5> [--kind init|intake|gate] --summary \"<>=10 chars>\" [--context-brief \"<>=80 chars>\"] [--brief-file <path>] [--repo <path>]");
     process.exit(1);
   }
+
+  const ledger = loadJson(ledgerPath, null);
+  const state = loadJson(hitlStatePath, { checkpoints: {} });
+  if (!state.checkpoints || typeof state.checkpoints !== "object") state.checkpoints = {};
+  const key = `${gateId}:${kind}`;
+  const prevCp = state.checkpoints[key] || null;
+
+  let intakeMeta = null;
+  if (gateId === "G-2" && kind === "intake") {
+    const briefRel = typeof flags["brief-file"] === "string" ? flags["brief-file"].trim() : ".cto-memory/reports/intake-brief.json";
+    const briefAbs = path.isAbsolute(briefRel) ? briefRel : path.join(repoRoot, briefRel);
+    const expectedRound = prevCp?.status === "NEEDS_CLARIFICATION" ? Number(prevCp.activeRound || 1) + 1 : 1;
+    const briefCheck = loadAndValidateIntakeBrief(briefAbs, { ledger, expectedRound });
+    if (!briefCheck.ok) {
+      console.error(`Error: request-hitl G-2 --kind intake requires a valid PM-authored ${briefRel}:`);
+      for (const e of briefCheck.errors) console.error(`  - ${e}`);
+      process.exit(1);
+    }
+    if (!contextBrief) contextBrief = briefCheck.contextBrief;
+    intakeMeta = {
+      briefPath: path.relative(repoRoot, briefAbs).replace(/\\/g, "/"),
+      briefHash: briefCheck.hash,
+      round: briefCheck.round,
+      authoredBy: briefCheck.authoredBy,
+      intakeTicketId: briefCheck.intakeTicketId,
+      questionIds: briefCheck.questionIds,
+      assumptionIds: briefCheck.assumptionIds,
+    };
+  }
+
   const needsContextBrief = (gateId === "G-1" && kind === "init") || (gateId === "G-2" && kind === "intake");
   if (needsContextBrief && contextBrief.length < 80) {
     console.error(`Error: request-hitl ${gateId} --kind ${kind} requires --context-brief (>= 80 chars explaining repo audit/stack, gray areas, and trade-offs) so context-free questions cannot be sent to the user.`);
     process.exit(1);
   }
   const now = new Date().toISOString();
-  const key = `${gateId}:${kind}`;
   const challengeId = `HITL-${gateId}-${kind.toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
-  const state = loadJson(hitlStatePath, { checkpoints: {} });
-  if (!state.checkpoints || typeof state.checkpoints !== "object") state.checkpoints = {};
+
+  const priorRounds = Array.isArray(prevCp?.rounds) ? prevCp.rounds : [];
+  const nextRoundNumber = intakeMeta ? intakeMeta.round : priorRounds.length + 1;
+  const roundEntry = {
+    round: nextRoundNumber,
+    challengeId,
+    requestedAt: now,
+    summary,
+    ...(intakeMeta ? {
+      briefPath: intakeMeta.briefPath,
+      briefHash: intakeMeta.briefHash,
+      authoredBy: intakeMeta.authoredBy,
+      intakeTicketId: intakeMeta.intakeTicketId,
+      questionIds: intakeMeta.questionIds,
+      assumptionIds: intakeMeta.assumptionIds,
+    } : {}),
+    respondedAt: null,
+    userResponse: null,
+    outcome: "AWAITING_USER",
+  };
+
   state.checkpoints[key] = {
     gateId,
     kind,
+    status: "AWAITING_USER",
+    activeRound: nextRoundNumber,
     challengeId,
     requestedAt: now,
     summary,
     contextBrief,
+    ...(intakeMeta ? {
+      briefPath: intakeMeta.briefPath,
+      briefHash: intakeMeta.briefHash,
+      authoredBy: intakeMeta.authoredBy,
+      intakeTicketId: intakeMeta.intakeTicketId,
+      questionIds: intakeMeta.questionIds,
+      assumptionIds: intakeMeta.assumptionIds,
+    } : {}),
     approvedAt: null,
     userResponse: null,
     signedBy: null,
+    rounds: [...priorRounds, roundEntry],
   };
   writeJsonAtomic(hitlStatePath, state);
 
-  const ledger = loadJson(ledgerPath, null);
   if (ledger && Array.isArray(ledger.gates)) {
     const gate = ledger.gates.find((g) => g.id === gateId);
     if (gate) {
@@ -800,38 +931,41 @@ if (cmd === "request-hitl") {
   const summaryRu = typeof flags["summary-ru"] === "string" ? flags["summary-ru"].trim() : "";
   const journal = loadJson(journalPath, { project: ledger?.project || path.basename(repoRoot), updatedAt: now, entries: [] });
   if (!Array.isArray(journal.entries)) journal.entries = [];
+  const intakeArtifacts = intakeMeta ? [intakeMeta.briefPath] : [];
+  const intakeNote = intakeMeta ? ` (Round ${intakeMeta.round}, authored by ${intakeMeta.authoredBy}, questions: ${intakeMeta.questionIds.join(", ")})` : "";
+  const intakeNoteRu = intakeMeta ? ` (Раунд ${intakeMeta.round}, автор: ${intakeMeta.authoredBy}, вопросы: ${intakeMeta.questionIds.join(", ")})` : "";
   journal.entries.push({
     id: nextJournalId(journal.entries),
     kind: "hitl-request",
     gateId,
-    actor: "orchestrator",
+    actor: intakeMeta ? "product-manager" : "orchestrator",
     timestamp: now,
-    title: `HITL Pause Requested (${gateId} · ${kind} · ${challengeId})`,
-    skillPath: "contracts/governance-matrix.md",
-    command: `node .cto-kit/scripts/cto-flow.mjs request-hitl ${gateId} --kind ${kind}`,
-    summary: `[${challengeId}] ${summary}`,
+    title: `HITL Pause Requested (${gateId} · ${kind}${intakeMeta ? ` · R${intakeMeta.round}` : ""} · ${challengeId})`,
+    skillPath: intakeMeta ? "skills/spec-intake/SKILL.md" : "contracts/governance-matrix.md",
+    command: `node .cto-kit/scripts/cto-flow.mjs request-hitl ${gateId} --kind ${kind}${intakeMeta ? ` --brief-file ${intakeMeta.briefPath}` : ""}`,
+    summary: `[${challengeId}] ${summary}${intakeNote}`,
     contextBrief,
     blocks: [
       ...(contextBrief ? [{ type: "callout", tone: "info", badge: "CONTEXT", title: "Pre-HITL Context Brief", body: contextBrief }] : []),
-      { type: "decisions", title: "Decision & Rationale", items: [{ decision: `Pause at ${gateId} (${kind})`, rationale: `Awaiting explicit Product Owner / User sign-off (${challengeId}).` }] },
+      { type: "decisions", title: "Decision & Rationale", items: [{ decision: `Pause at ${gateId} (${kind})`, rationale: `Awaiting explicit Product Owner / User sign-off (${challengeId})${intakeNote}.` }] },
     ],
     findings: [],
-    decisions: [{ decision: `Pause at ${gateId} (${kind})`, rationale: `Awaiting explicit Product Owner / User sign-off (${challengeId}).` }],
-    ticketIds: [],
-    artifacts: [".cto-memory/reports/hitl-state.json", ".cto-memory/reports/cto-journal.html"],
+    decisions: [{ decision: `Pause at ${gateId} (${kind})`, rationale: `Awaiting explicit Product Owner / User sign-off (${challengeId})${intakeNote}.` }],
+    ticketIds: intakeMeta ? [intakeMeta.intakeTicketId] : [],
+    artifacts: [".cto-memory/reports/hitl-state.json", ...intakeArtifacts, ".cto-memory/reports/cto-journal.html"],
     mermaid: "",
     ru: {
-      title: `Запрошена остановка HITL (${gateId} · ${kind} · ${challengeId})`,
-      summary: summaryRu ? `[${challengeId}] ${summaryRu}` : `[${challengeId}] Запрошено подтверждение владельца продукта на этапе ${gateId} (${kind}): ${summary}`,
+      title: `Запрошена остановка HITL (${gateId} · ${kind}${intakeMeta ? ` · Р${intakeMeta.round}` : ""} · ${challengeId})`,
+      summary: summaryRu ? `[${challengeId}] ${summaryRu}${intakeNoteRu}` : `[${challengeId}] Запрошено подтверждение владельца продукта на этапе ${gateId} (${kind}): ${summary}${intakeNoteRu}`,
       blocks: [
         ...(contextBrief ? [{ type: "callout", tone: "info", badge: "КОНТЕКСТ", title: "Контекст перед вопросами / решением", body: contextBriefRu || `Контекст этапа ${gateId} (${kind}): ${contextBrief}` }] : []),
-        { type: "decisions", title: "Решение и обоснование", items: [{ decision: `Пауза на этапе ${gateId} (${kind})`, rationale: `Ожидание явного подтверждения от владельца продукта / пользователя (${challengeId}).` }] },
+        { type: "decisions", title: "Решение и обоснование", items: [{ decision: `Пауза на этапе ${gateId} (${kind})`, rationale: `Ожидание явного подтверждения от владельца продукта / пользователя (${challengeId})${intakeNoteRu}.` }] },
       ],
-      decisions: [{ decision: `Пауза на этапе ${gateId} (${kind})`, rationale: `Ожидание явного подтверждения от владельца продукта / пользователя (${challengeId}).` }],
+      decisions: [{ decision: `Пауза на этапе ${gateId} (${kind})`, rationale: `Ожидание явного подтверждения от владельца продукта / пользователя (${challengeId})${intakeNoteRu}.` }],
     },
   });
   syncJournal(repoRoot, journal);
-  console.log(`STOP — HITL requested (${gateId} · ${kind} · ${challengeId}) at ${now}.`);
+  console.log(`STOP — HITL requested (${gateId} · ${kind}${intakeMeta ? ` · R${intakeMeta.round}` : ""} · ${challengeId}) at ${now}.`);
   console.log(`After the user responds, run:\n  node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gateId} --kind ${kind} --challenge ${challengeId} --user-response "<verbatim user reply>"`);
   process.exit(0);
 }
@@ -841,8 +975,13 @@ if (cmd === "approve-hitl") {
   const kind = typeof flags.kind === "string" ? flags.kind.toLowerCase() : "gate";
   const challenge = typeof flags.challenge === "string" ? flags.challenge.trim() : "";
   const userResponse = typeof flags["user-response"] === "string" ? flags["user-response"].trim() : "";
+  const outcome = typeof flags.outcome === "string" ? flags.outcome.toLowerCase().trim() : "approved";
   if (!isValidHitlPair(gateId, kind)) {
-    console.error("Usage: cto-flow.mjs approve-hitl <G-1|G-2|G-5> [--kind init|intake|gate] --challenge <ID> --user-response \"<verbatim user reply>\" [--human-only] [--repo <path>]");
+    console.error("Usage: cto-flow.mjs approve-hitl <G-1|G-2|G-5> [--kind init|intake|gate] --challenge <ID> --user-response \"<verbatim user reply>\" [--outcome approved|needs-clarification] [--human-only] [--repo <path>]");
+    process.exit(1);
+  }
+  if (!["approved", "needs-clarification"].includes(outcome) || (outcome === "needs-clarification" && !(gateId === "G-2" && kind === "intake"))) {
+    console.error("Error: --outcome must be 'approved' (or 'needs-clarification' for G-2 --kind intake).");
     process.exit(1);
   }
   if (userResponse.length < 2 || /^(?:tbd|n\/a|none|pending)$/i.test(userResponse)) {
@@ -889,16 +1028,26 @@ if (cmd === "approve-hitl") {
   }
 
   const now = new Date(nowMs).toISOString();
-  const signedBy = isTty ? "human-tty" : "chat-mediated";
+  const isChatProfile = String(ledger?.projectProfile?.hitlSignoff || "").toLowerCase() === "chat" && !requireHumanCli;
+  const signedBy = isChatProfile ? "chat-mediated" : (isTty ? "human-tty" : "chat-mediated");
+
+  const updatedRounds = Array.isArray(cp.rounds) ? cp.rounds.map((r) =>
+    r.challengeId === cp.challengeId
+      ? { ...r, respondedAt: now, userResponse, signedBy, outcome: outcome === "needs-clarification" ? "NEEDS_CLARIFICATION" : "APPROVED" }
+      : r,
+  ) : [];
+
   state.checkpoints[key] = {
     ...cp,
-    approvedAt: now,
+    status: outcome === "needs-clarification" ? "NEEDS_CLARIFICATION" : "APPROVED",
+    approvedAt: outcome === "needs-clarification" ? null : now,
     userResponse,
     signedBy,
+    rounds: updatedRounds,
   };
   writeJsonAtomic(hitlStatePath, state);
 
-  if (ledger && gate) {
+  if (ledger && gate && outcome === "approved") {
     const pfx = hitlFieldPrefix(kind);
     gate[`${pfx}RequestedAt`] = cp.requestedAt;
     gate[`${pfx}ApprovedAt`] = now;
@@ -912,29 +1061,41 @@ if (cmd === "approve-hitl") {
 
   const journal = loadJson(journalPath, { project: ledger?.project || path.basename(repoRoot), updatedAt: now, entries: [] });
   if (!Array.isArray(journal.entries)) journal.entries = [];
+  const isClarify = outcome === "needs-clarification";
   journal.entries.push({
     id: nextJournalId(journal.entries),
     kind: "hitl-approval",
     gateId,
+    actor: "product-owner",
     timestamp: now,
-    title: `HITL Approval Recorded (${gateId} · ${kind} · ${cp.challengeId} · ${signedBy})`,
+    title: isClarify
+      ? `HITL Clarification Round Recorded (${gateId} · ${kind} · R${cp.activeRound || 1} · ${cp.challengeId} · ${signedBy})`
+      : `HITL Approval Recorded (${gateId} · ${kind} · ${cp.challengeId} · ${signedBy})`,
     skillPath: "contracts/governance-matrix.md",
-    command: `node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gateId} --kind ${kind} --challenge ${cp.challengeId}`,
-    summary: `[${cp.challengeId}] Stakeholder / Product Owner approved ${gateId} (${kind}) at ${now} (${signedBy}). Verbatim response: "${userResponse}"`,
+    command: `node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gateId} --kind ${kind} --challenge ${cp.challengeId}${isClarify ? " --outcome needs-clarification" : ""}`,
+    summary: isClarify
+      ? `[${cp.challengeId}] Round ${cp.activeRound || 1} response recorded (${signedBy}); follow-up clarification round required. Verbatim response: "${userResponse}"`
+      : `[${cp.challengeId}] Stakeholder / Product Owner approved ${gateId} (${kind}) at ${now} (${signedBy}). Verbatim response: "${userResponse}"`,
     contextBrief: "",
     findings: [],
-    decisions: [{ decision: `Approve ${gateId} (${kind})`, rationale: `User response (${signedBy}, ${cp.challengeId}): "${userResponse}"` }],
-    ticketIds: [],
+    decisions: [{ decision: isClarify ? `Continue ${gateId} (${kind}) to Round ${(cp.activeRound || 1) + 1}` : `Approve ${gateId} (${kind})`, rationale: `User response (${signedBy}, ${cp.challengeId}): "${userResponse}"` }],
+    ticketIds: cp.intakeTicketId ? [cp.intakeTicketId] : [],
     artifacts: [".cto-memory/reports/hitl-state.json", ".cto-memory/reports/ledger-viewer.html", ".cto-memory/reports/ledger.json"],
     mermaid: "",
     ru: {
-      title: `Зафиксировано одобрение HITL (${gateId} · ${kind} · ${cp.challengeId} · ${signedBy})`,
-      summary: `[${cp.challengeId}] Владелец продукта одобрил этап ${gateId} (${kind}) в ${now} (${signedBy}). Дословный ответ: «${userResponse}»`,
-      decisions: [{ decision: `Одобрить ${gateId} (${kind})`, rationale: `Ответ пользователя (${signedBy}, ${cp.challengeId}): «${userResponse}»` }],
+      title: isClarify
+        ? `Зафиксирован раунд уточнений HITL (${gateId} · ${kind} · Р${cp.activeRound || 1} · ${cp.challengeId} · ${signedBy})`
+        : `Зафиксировано одобрение HITL (${gateId} · ${kind} · ${cp.challengeId} · ${signedBy})`,
+      summary: isClarify
+        ? `[${cp.challengeId}] Ответы Раунда ${cp.activeRound || 1} зафиксированы (${signedBy}); требуется следующий раунд уточнений. Дословный ответ: «${userResponse}»`
+        : `[${cp.challengeId}] Владелец продукта одобрил этап ${gateId} (${kind}) в ${now} (${signedBy}). Дословный ответ: «${userResponse}»`,
+      decisions: [{ decision: isClarify ? `Перейти к Раунду ${(cp.activeRound || 1) + 1} интейка ${gateId}` : `Одобрить ${gateId} (${kind})`, rationale: `Ответ пользователя (${signedBy}, ${cp.challengeId}): «${userResponse}»` }],
     },
   });
   syncJournal(repoRoot, journal);
-  console.log(`Approved HITL (${kind}) for ${gateId} (${cp.challengeId}) at ${now} (${signedBy}).`);
+  console.log(isClarify
+    ? `Recorded clarification round (${kind} · R${cp.activeRound || 1}) for ${gateId} (${cp.challengeId}) at ${now} (${signedBy}). Dispatch product-manager for Round ${(cp.activeRound || 1) + 1}.`
+    : `Approved HITL (${kind}) for ${gateId} (${cp.challengeId}) at ${now} (${signedBy}).`);
   process.exit(0);
 }
 

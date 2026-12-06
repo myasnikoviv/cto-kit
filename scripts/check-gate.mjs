@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { hasOrderedSubsequence, isAllowedTypeForGate, mandatoryFloorFor } from "./chain-policy.mjs";
+import { loadAndValidateIntakeBrief } from "./intake-brief.mjs";
 
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
 const IGNORE_DIRS = new Set([
@@ -1364,6 +1365,69 @@ if (gateId === "G-2") {
       ? "Missing .cto-memory/reports/intake-qa.md"
       : `len=${intakeQaText.length}, contextBrief=${hasContextBrief}, qaPairs=${hasQaPairs}, assumptionsLen=${assumptionsBody.length}, dismissive=${assumptionsDismissive}, placeholder=${qaHasPlaceholder}`,
   );
+
+  // PM-authored intake-brief.json schema, briefHash parity, full Q* coverage, chronology & PM tech-debt triage
+  const intakeBriefAbs = path.join(repoRoot, ".cto-memory/reports/intake-brief.json");
+  const briefCheck = loadAndValidateIntakeBrief(intakeBriefAbs, { ledger });
+  let g2HitlState = null;
+  try {
+    const hsPath = path.join(repoRoot, ".cto-memory/reports/hitl-state.json");
+    if (fs.existsSync(hsPath)) g2HitlState = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+  } catch { /* handled by verifyHitlCheckpoint */ }
+  const intakeCp = g2HitlState?.checkpoints?.["G-2:intake"] || null;
+  const expectedBriefHash = intakeCp?.briefHash || null;
+  const briefHashMatches = !expectedBriefHash || (briefCheck.hash && briefCheck.hash === expectedBriefHash);
+  check(
+    "G-2 PM-authored Intake Brief (.cto-memory/reports/intake-brief.json) valid & matches HITL #2a hash",
+    briefCheck.ok && briefHashMatches,
+    !briefCheck.ok
+      ? briefCheck.errors.join("; ")
+      : briefHashMatches
+        ? `Round ${briefCheck.round}, authoredBy=${briefCheck.authoredBy}, questions=[${briefCheck.questionIds.join(",")}]`
+        : `intake-brief.json modified after HITL #2a approval (expected hash ${expectedBriefHash.slice(0, 12)}, got ${(briefCheck.hash || "").slice(0, 12)})`,
+  );
+
+  const expectedQIds = Array.isArray(intakeCp?.rounds) && intakeCp.rounds.length
+    ? [...new Set(intakeCp.rounds.flatMap((r) => Array.isArray(r?.questionIds) ? r.questionIds : []))]
+    : briefCheck.questionIds;
+  if (expectedQIds.length > 0) {
+    const missingQs = expectedQIds.filter((qid) => !new RegExp(`\\b${qid}\\b`, "i").test(intakeQaText));
+    const answerMatches = (intakeQaText.match(/\b(?:Answer|Selected|Decision)\s*:\s*\S+/gi) || []).length;
+    check(
+      "G-2 intake-qa.md records answers for every HITL #2a question",
+      missingQs.length === 0 && answerMatches >= expectedQIds.length,
+      missingQs.length > 0
+        ? `Missing question(s) in intake-qa.md: ${missingQs.join(", ")}`
+        : answerMatches < expectedQIds.length
+          ? `Found ${answerMatches} answer(s) for ${expectedQIds.length} intake question(s)`
+          : `All ${expectedQIds.length} question(s) answered (${expectedQIds.join(", ")})`,
+    );
+  }
+
+  const hasBacklogDebt = (Array.isArray(ledger?.tickets) ? ledger.tickets : []).some((t) => t && t.status === "BACKLOG");
+  if (hasBacklogDebt) {
+    const triageSec = extractMarkdownSection(intakeQaText, /(?:Autonomous\s+PM\s+)?Tech[- ]?Debt\s+Triage/i);
+    check(
+      "G-2 intake-qa.md includes Autonomous PM Tech-Debt Triage (Now vs Next/Later)",
+      triageSec.length >= 40,
+      triageSec.length >= 40 ? `Present (${triageSec.length} chars)` : "Missing ## Autonomous PM Tech-Debt Triage section despite BACKLOG tickets in ledger.json",
+    );
+  }
+
+  const intakeApprovedMs = intakeCp?.approvedAt ? Date.parse(intakeCp.approvedAt) : NaN;
+  const nonIntakeG2 = gateTickets.filter((t) => t.type !== "intake");
+  if (!Number.isNaN(intakeApprovedMs) && nonIntakeG2.length > 0) {
+    const premature = nonIntakeG2.filter((t) =>
+      (Array.isArray(t.handoffs) ? t.handoffs : []).some((h) => h?.at && !Number.isNaN(Date.parse(h.at)) && Date.parse(h.at) < intakeApprovedMs),
+    );
+    check(
+      "G-2 Chronology: SPEC/ARCHITECTURE tickets started only after HITL #2a approval",
+      premature.length === 0,
+      premature.length === 0
+        ? `All ${nonIntakeG2.length} downstream G-2 ticket(s) started after ${intakeCp.approvedAt}`
+        : `Ticket(s) started before HITL #2a approval: ${premature.map((t) => t.id).join(", ")}`,
+    );
+  }
 
   const specText = readText("docs/SPEC.md");
   const specActive = specNoOutOfScope;

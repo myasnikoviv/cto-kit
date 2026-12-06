@@ -718,8 +718,40 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
       ].join("\n"),
     );
     fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/intake-brief.json"),
+      JSON.stringify({
+        authoredBy: "product-manager",
+        intakeTicketId: "T-01B",
+        round: 1,
+        contextBrief: "Repo audit confirmed zero runtime deps, existing CSS token architecture (tokens.css), and direct upstream streaming boundaries; questions below lock product scope, UX, privacy, NFRs, and timebox.",
+        featuresDraft: [
+          { id: "F-1", name: "Backend Policy API", surface: "backend" },
+          { id: "F-2", name: "Settings Panel UI", surface: "ui" },
+        ],
+        grayAreas: ["Upstream stream delivers chunks directly; reactive post-event stop cannot guarantee pre-delivery blocking."],
+        coverageAxes: {
+          scopeAndUseCases: ["Q1"],
+          uiUxAndAccess: ["Q2"],
+          dataPrivacyRetention: ["Q3"],
+          nfrSlaAndFailMode: ["Q4"],
+          constraintsAndTimebox: ["Q5"],
+        },
+        questions: [
+          { id: "Q1", axis: "scopeAndUseCases", why: "Defines MVP feature boundary vs deferred scope.", prompt: "Which features and user journeys belong in Now?", options: ["(Recommended) F-1 API + F-2 Settings Panel", "F-1 API only"] },
+          { id: "Q2", axis: "uiUxAndAccess", why: "Settings Panel touches live UI and requires explicit state & access rules.", prompt: "Which UI states and access controls are required on Settings Panel?", options: ["(Recommended) All 6 states + local PIN lock", "All 6 states, no PIN in MVP"] },
+          { id: "Q3", axis: "dataPrivacyRetention", why: "User-facing logs need explicit retention TTL and erasure behavior.", prompt: "How should stored alerts be scrubbed and erased?", options: ["(Recommended) Scrub PII + one-click atomic reset", "Keep raw logs locally"] },
+          { id: "Q4", axis: "nfrSlaAndFailMode", why: "Direct streaming requires explicit timeout and fail-closed/fail-open semantics.", prompt: "What fail-mode should apply when async checks time out?", options: ["(Recommended) Fail-closed local fallback", "Fail-open allow"] },
+          { id: "Q5", axis: "constraintsAndTimebox", why: "Keeps sprint delivery predictable with zero runtime dependency bloat.", prompt: "What is the target timebox and dependency constraint?", options: ["(Recommended) Single sprint, zero new runtime deps", "Multi-sprint with new infra"] },
+        ],
+        explicitAssumptions: [
+          { id: "A1", statement: "Upstream stream delivers chunks directly; reactive post-event stop is accepted for MVP.", requiresConfirmation: true },
+        ],
+        techDebtTriageOwner: "product-manager",
+      }, null, 2),
+    );
+    fs.writeFileSync(
       path.join(repo, ".cto-memory/reports/intake-qa.md"),
-      "# Intake Q&A\n\n## Pre-Intake Context Brief\nRepo audit confirmed zero runtime deps, CSS token architecture, and direct upstream streaming; questions below resolve scope and trade-offs.\n\n## Questions & Answers\n- **Q1 (Scope):** Which features are Now?\n  - **Answer:** F-1 backend API and F-2 Settings Panel UI; auth is Next.\n- **Q2 (UX):** Required states?\n  - **Answer:** default, loading, empty, error, offline, confirm-delete.\n\n## Explicit Assumptions & Gray Areas\n- **A1:** Upstream stream delivers chunks directly; reactive post-event stop is accepted for MVP.\n",
+      "# Intake Q&A\n\n## Pre-Intake Context Brief\nRepo audit confirmed zero runtime deps, CSS token architecture, and direct upstream streaming; questions below resolve scope and trade-offs.\n\n## Questions & Answers\n- **Q1 (Scope):** Which features are Now?\n  - **Answer:** F-1 backend API and F-2 Settings Panel UI; auth is Next.\n- **Q2 (UX):** Required states?\n  - **Answer:** default, loading, empty, error, offline, confirm-delete.\n- **Q3 (Privacy):** Scrubbing and erasure?\n  - **Answer:** Scrub PII before storage and provide atomic one-click Reset.\n- **Q4 (NFR):** Fail-mode on timeout?\n  - **Answer:** Fail-closed local deterministic fallback.\n- **Q5 (Timebox):** Target delivery window?\n  - **Answer:** Single sprint with zero new runtime npm dependencies.\n\n## Explicit Assumptions & Gray Areas\n- **A1:** Upstream stream delivers chunks directly; reactive post-event stop is accepted for MVP.\n",
     );
     const intakeTicket = makeTicket({
       id: "T-01B",
@@ -1695,6 +1727,172 @@ test("check-artifacts.mjs catches Mermaid v11 syntax errors (unquoted parens in 
     const badBlockMermaid = run("node", [CHECK_ARTIFACTS, "--repo", repo], repo);
     assert.equal(badBlockMermaid.code, 1, badBlockMermaid.out);
     assert.match(badBlockMermaid.out, /blocks\[0\]/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("cto-flow.mjs & check-gate.mjs enforce PM-authored intake-brief.json, 5-axis coverage, anti-backlog-dump, multi-round clarification, and G-2 chronology", () => {
+  const repo = createTempGitRepo("feat/intake-governance");
+  try {
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+    // G-1 is PASSED; G-2 has NO tickets yet -> next MUST return PLAN_TICKETS (type=intake), NOT REQUEST_HITL!
+    writeLedger(repo, {
+      project: "demo-intake-gov",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, hitlSignoff: "chat", atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T11:55:00Z" },
+        { id: "G-2", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({ id: "T-001", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
+      ],
+    });
+    const s1 = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(s1.action, "PLAN_TICKETS");
+    assert.equal(s1.gateId, "G-2");
+
+    // Add G-2 type=intake ticket -> next MUST dispatch product-manager (NOT REQUEST_HITL) because intake-brief.json is missing
+    const ledgerObj = JSON.parse(fs.readFileSync(path.join(repo, ".cto-memory/reports/ledger.json"), "utf8"));
+    ledgerObj.tickets.push(makeTicket({
+      id: "T-005",
+      type: "intake",
+      gateId: "G-2",
+      status: "IN_PROGRESS",
+      expectedArtifacts: [".cto-memory/reports/intake-brief.json", ".cto-memory/reports/intake-qa.md"],
+      artifacts: [],
+      handoffs: [],
+    }));
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/ledger.json"), JSON.stringify(ledgerObj, null, 2));
+    const s2 = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(s2.action, "DISPATCH_SUBAGENT");
+    assert.equal(s2.role, "product-manager");
+    assert.equal(s2.ticketId, "T-005");
+
+    // Orchestrator trying to call request-hitl G-2 --kind intake WITHOUT intake-brief.json MUST FAIL
+    const noBrief = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "intake", "--summary", "Improvised 3 questions", "--context-brief", "A".repeat(100), "--repo", repo], repo);
+    assert.equal(noBrief.code, 1, noBrief.out);
+    assert.match(noBrief.out, /requires a valid PM-authored/);
+
+    // Bad intake-brief.json: authoredBy orchestrator, only 3 questions, dumps raw B-001 tech-debt ticket, marks uiUxAndAccess N/A despite hasWebUi=true -> MUST FAIL
+    const briefPath = path.join(repo, ".cto-memory/reports/intake-brief.json");
+    fs.writeFileSync(briefPath, JSON.stringify({
+      authoredBy: "orchestrator",
+      intakeTicketId: "T-005",
+      round: 1,
+      contextBrief: "Repo audit confirmed stack, tokens, and protocol constraints across the codebase so we can gather requirements cleanly without hidden assumptions.",
+      featuresDraft: [{ id: "F-1", name: "Safety Panel", surface: "both" }],
+      grayAreas: ["Streaming audio race condition requires honest reactive disconnect boundary."],
+      coverageAxes: {
+        scopeAndUseCases: ["Q1"],
+        uiUxAndAccess: { notApplicableReason: "Skipping UI questions for now." },
+        dataPrivacyRetention: ["Q2"],
+        nfrSlaAndFailMode: ["Q3"],
+      },
+      questions: [
+        { id: "Q1", axis: "scopeAndUseCases", why: "Needs scope boundary for initial release.", prompt: "Which features are in scope?", options: ["(Recommended) All", "Minimal"] },
+        { id: "Q2", axis: "dataPrivacyRetention", why: "Needs data deletion policy.", prompt: "Should we include B-001 and B-005 backlog tickets?", options: ["(Recommended) Yes", "No"] },
+        { id: "Q3", axis: "nfrSlaAndFailMode", why: "Needs fail-mode on timeout.", prompt: "Fail closed or open?", options: ["(Recommended) Fail closed", "Fail open"] },
+      ],
+      explicitAssumptions: [{ id: "A1", statement: "Reactive disconnect is accepted for MVP.", requiresConfirmation: true }],
+      techDebtTriageOwner: "stakeholder",
+    }, null, 2));
+    const badBriefReq = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "intake", "--summary", "PM intake Round 1", "--repo", repo], repo);
+    assert.equal(badBriefReq.code, 1, badBriefReq.out);
+    assert.match(badBriefReq.out, /authoredBy must be "product-manager"/);
+    assert.match(badBriefReq.out, /Separation of Concerns/);
+    assert.match(badBriefReq.out, /uiUxAndAccess cannot be marked notApplicable/);
+    assert.match(badBriefReq.out, /techDebtTriageOwner must be "product-manager"/);
+
+    // Valid PM-authored Round 1 intake-brief.json -> next returns REQUEST_HITL, request-hitl SUCCEEDS
+    const validR1 = {
+      authoredBy: "product-manager",
+      intakeTicketId: "T-005",
+      round: 1,
+      contextBrief: "G-1 audit verified zero runtime npm deps, existing dark-rack CSS tokens, direct browser-to-provider media streaming, and 29 triaged backlog items.",
+      featuresDraft: [
+        { id: "F-1", name: "Policy Store & API", surface: "backend" },
+        { id: "F-2", name: "Settings UI", surface: "ui" },
+      ],
+      grayAreas: ["Direct upstream audio streaming can play 200-600ms before text transcript arrives."],
+      coverageAxes: {
+        scopeAndUseCases: ["Q1"],
+        uiUxAndAccess: ["Q2"],
+        dataPrivacyRetention: ["Q3"],
+        nfrSlaAndFailMode: ["Q4"],
+        constraintsAndTimebox: ["Q5"],
+      },
+      questions: [
+        { id: "Q1", axis: "scopeAndUseCases", why: "Locks primary actors and core user journeys for UC-* design.", prompt: "Which core user flows must ship in this release?", options: ["(Recommended) Configure rules + live enforcement + alerts", "Alerts only"] },
+        { id: "Q2", axis: "uiUxAndAccess", why: "Settings screen must prevent unauthorized toggling by other users.", prompt: "How should access to the settings screen be protected?", options: ["(Recommended) Local 4-digit PIN gate", "Unprotected URL route"] },
+        { id: "Q3", axis: "dataPrivacyRetention", why: "Stored logs require explicit scrubbing, TTL, and erasure behavior.", prompt: "What retention TTL and scrubbing policy should apply to alerts?", options: ["(Recommended) Scrub PII, 30-day TTL, one-click Reset", "Raw text, no TTL"] },
+        { id: "Q4", axis: "nfrSlaAndFailMode", why: "Async checks can time out under load; fail-mode affects safety.", prompt: "How should the system behave when an async check times out?", options: ["(Recommended) Deterministic local fail-closed fallback", "Allow through"] },
+        { id: "Q5", axis: "constraintsAndTimebox", why: "Aligns scope with sprint timebox and zero-dependency policy.", prompt: "What delivery timebox and runtime dependency limit apply?", options: ["(Recommended) Single sprint, zero new runtime deps", "Multi-sprint"] },
+      ],
+      explicitAssumptions: [{ id: "A1", statement: "Reactive disconnect is accepted for MVP streaming boundary.", requiresConfirmation: true }],
+      techDebtTriageOwner: "product-manager",
+    };
+    fs.writeFileSync(briefPath, JSON.stringify(validR1, null, 2));
+
+    const s3 = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(s3.action, "REQUEST_HITL");
+    assert.equal(s3.kind, "intake");
+
+    const okR1Req = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "intake", "--summary", "PM Round 1 intake brief (Q1..Q5) ready for stakeholder review", "--repo", repo], repo);
+    assert.equal(okR1Req.code, 0, okR1Req.out);
+    const chal1 = okR1Req.out.match(/HITL-G-2-INTAKE-[0-9A-F]{4}/)?.[0];
+    assert.ok(chal1, okR1Req.out);
+
+    // Backdate requestedAt by 6s for deterministic cooldown test and record Round 1 as NEEDS_CLARIFICATION
+    const hsPath = path.join(repo, ".cto-memory/reports/hitl-state.json");
+    const hs1 = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+    hs1.checkpoints["G-2:intake"].requestedAt = new Date(Date.now() - 6000).toISOString();
+    fs.writeFileSync(hsPath, JSON.stringify(hs1, null, 2));
+
+    const r1Clarify = run("node", [CTO_FLOW, "approve-hitl", "G-2", "--kind", "intake", "--challenge", chal1, "--outcome", "needs-clarification", "--user-response", "Q1-Q5 answered, also clarify RU+EN language scope", "--repo", repo], repo);
+    assert.equal(r1Clarify.code, 0, r1Clarify.out);
+
+    // Verify signedBy is chat-mediated (not human-tty) and Round 1 preserved in rounds[]
+    const hsAfterR1 = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+    assert.equal(hsAfterR1.checkpoints["G-2:intake"].signedBy, "chat-mediated");
+    assert.equal(hsAfterR1.checkpoints["G-2:intake"].status, "NEEDS_CLARIFICATION");
+    assert.equal(hsAfterR1.checkpoints["G-2:intake"].rounds.length, 1);
+
+    // Next MUST dispatch product-manager for Round 2 (intake-brief.json still at round 1)
+    const s4 = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(s4.action, "DISPATCH_SUBAGENT");
+    assert.equal(s4.role, "product-manager");
+    assert.match(s4.reason, /Round 2/);
+
+    // Write Round 2 brief (1 focused follow-up Q6) -> request-hitl -> approve-hitl -> rounds.length === 2
+    fs.writeFileSync(briefPath, JSON.stringify({
+      ...validR1,
+      round: 2,
+      questions: [
+        { id: "Q6", axis: "scopeAndUseCases", why: "Clarifies multilingual keyword matching in local filter.", prompt: "Which languages must the local filter cover in MVP?", options: ["(Recommended) Russian + English", "English only"] },
+      ],
+    }, null, 2));
+    const okR2Req = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "intake", "--summary", "PM Round 2 follow-up (Q6 language scope)", "--repo", repo], repo);
+    assert.equal(okR2Req.code, 0, okR2Req.out);
+    const chal2 = okR2Req.out.match(/HITL-G-2-INTAKE-[0-9A-F]{4}/)?.[0];
+    assert.ok(chal2 && chal2 !== chal1);
+
+    const hs2 = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+    hs2.checkpoints["G-2:intake"].requestedAt = new Date(Date.now() - 6000).toISOString();
+    fs.writeFileSync(hsPath, JSON.stringify(hs2, null, 2));
+
+    const r2Approve = run("node", [CTO_FLOW, "approve-hitl", "G-2", "--kind", "intake", "--challenge", chal2, "--user-response", "Q6: Russian + English. Approved.", "--repo", repo], repo);
+    assert.equal(r2Approve.code, 0, r2Approve.out);
+
+    const hsFinal = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+    assert.equal(hsFinal.checkpoints["G-2:intake"].status, "APPROVED");
+    assert.equal(hsFinal.checkpoints["G-2:intake"].rounds.length, 2);
+
+    // Even after HITL #2a approval, T-005 (intake) is still IN_PROGRESS -> next MUST keep dispatching product-manager to close T-005 BEFORE SPEC/ARCHITECTURE!
+    const s5 = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(s5.action, "DISPATCH_SUBAGENT");
+    assert.equal(s5.ticketId, "T-005");
+    assert.match(s5.reason, /mark T-005 DONE BEFORE starting SPEC\.md/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

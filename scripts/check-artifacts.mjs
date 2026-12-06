@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { execFileSync } from "node:child_process";
+import { validateIntakeBrief } from "./intake-brief.mjs";
 
 function detectRepoRoot(cwd) {
   try {
@@ -218,6 +219,16 @@ if (fs.existsSync(reportsDir)) {
     if (entry.isFile()) {
       if (entry.name.endsWith(".json")) {
         const parsed = checkJsonFile(abs, rel);
+        if (entry.name === "intake-brief.json" && parsed) {
+          checkedCount += 1;
+          const ledgerPath = path.join(reportsDir, "ledger.json");
+          let ledgerObj = null;
+          try { if (fs.existsSync(ledgerPath)) ledgerObj = JSON.parse(fs.readFileSync(ledgerPath, "utf8")); } catch { /* handled separately */ }
+          const briefRes = validateIntakeBrief(parsed, { ledger: ledgerObj });
+          if (!briefRes.ok) {
+            for (const be of briefRes.errors) errors.push(`Intake brief schema error in ${rel}: ${be}`);
+          }
+        }
         if (entry.name === "journal.json" && parsed && Array.isArray(parsed.entries)) {
           for (const je of parsed.entries) {
             if (je && typeof je.mermaid === "string" && je.mermaid.trim()) {
