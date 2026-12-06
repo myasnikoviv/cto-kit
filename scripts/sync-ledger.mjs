@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import { hasOrderedSubsequence, isAllowedTypeForGate, mandatoryFloorFor } from "./chain-policy.mjs";
 
 const ALLOWED_STATUSES = new Set(["BACKLOG", "TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"]);
+const ALLOWED_PRIORITIES = new Set(["P0", "P1", "P2", "P3"]);
 const ALLOWED_TYPES = new Set(["audit", "intake", "epic", "story", "task", "bug", "review", "security", "e2e", "retrospective", "self-healing", "bar-raiser", "summary"]);
 const ALLOWED_GATES = new Set(["G-1", "G-2", "G-3", "G-4", "G-5"]);
 const ALLOWED_GATE_STATUSES = new Set(["PENDING", "PASSED", "FAILED", "SKIPPED"]);
@@ -121,8 +122,14 @@ for (const t of parsed.tickets) {
   if (t.points !== undefined && (typeof t.points !== "number" || !Number.isFinite(t.points) || t.points < 1)) {
     errors.push(`${t.id}: invalid points "${t.points}"`);
   }
+  if (t.priority !== undefined && t.priority !== null && !ALLOWED_PRIORITIES.has(String(t.priority).toUpperCase())) {
+    errors.push(`${t.id}: invalid priority "${t.priority}" (expected P0|P1|P2|P3)`);
+  }
   const isLeafBacklogTicket = t.status === "BACKLOG" && t.type !== "epic" && !(t.type === "story" && parentIds.has(t.id));
   if (isLeafBacklogTicket) {
+    if (!t.priority || !ALLOWED_PRIORITIES.has(String(t.priority).toUpperCase())) {
+      errors.push(`${t.id}: BACKLOG ticket missing Scrum priority (P0|P1|P2|P3)`);
+    }
     if (typeof t.description !== "string" || t.description.trim().length < 20) {
       errors.push(`${t.id}: BACKLOG ticket missing substantive description (>= 20 chars)`);
     }

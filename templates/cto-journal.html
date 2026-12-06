@@ -439,7 +439,8 @@
     const isTicketId = (s) => /^(?:T|B|E|S|F)-\d{1,4}[A-Z]?$/.test(String(s || "").trim());
     function renderTicketBtn(tid, ticketMap) {
       const tk = ticketMap.get(tid);
-      return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`;
+      const prio = tk?.priority ? `<span class="tag">${esc(tk.priority)}</span>` : "";
+      return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span>${prio}<strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`;
     }
     function renderTicketGroups(ticketIds, ticketMap, title) {
       if (!Array.isArray(ticketIds) || !ticketIds.length) return "";

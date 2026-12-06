@@ -172,6 +172,7 @@ function makeTicket(overrides = {}) {
     type,
     status: "DONE",
     points: 1,
+    priority: overrides.priority ?? "P1",
     gateId,
     parentId: null,
     description: "Sample executable ticket description for deterministic test.",
@@ -245,6 +246,7 @@ test("sync-ledger.mjs rejects duplicate IDs, oversized gate tickets, and concurr
     });
     const stubBacklog = run("node", [SYNC_LEDGER, "--repo", repo], repo);
     assert.equal(stubBacklog.code, 1, stubBacklog.out);
+    assert.match(stubBacklog.out, /BACKLOG ticket missing Scrum priority/);
     assert.match(stubBacklog.out, /BACKLOG ticket missing substantive description/);
     assert.match(stubBacklog.out, /BACKLOG ticket missing non-empty scope\[\]/);
     assert.match(stubBacklog.out, /BACKLOG ticket missing non-empty acceptanceCriteria\[\]/);
