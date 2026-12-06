@@ -215,16 +215,38 @@
       }).join("")}</div></div>`;
     };
 
+    function resolveEpics(data) {
+      const map = new Map();
+      for (const e of (data?.epics || [])) {
+        if (e && e.id) map.set(e.id, e);
+      }
+      for (const t of (data?.tickets || [])) {
+        if (t && t.type === "epic" && t.id && !map.has(t.id)) {
+          map.set(t.id, { id: t.id, title: t.title || t.id, status: t.status || "BACKLOG", sprintId: t.sprintId || null });
+        }
+      }
+      return [...map.values()];
+    }
+
+    function ticketEpicId(t, epicIdSet) {
+      if (!t) return null;
+      if (t.epicId) return t.epicId;
+      if (t.type === "epic") return t.id;
+      if (t.parentId && epicIdSet.has(t.parentId)) return t.parentId;
+      return null;
+    }
+
     let initialDeepLinkHandled = false;
     function loadJson(data) {
       state.data = data;
+      const epics = resolveEpics(data);
       document.getElementById("project-name").textContent = `Ledger · ${data.project || "project"}`;
       document.getElementById("updated-at").textContent = data.updatedAt ? `Updated ${data.updatedAt.slice(0, 16).replace("T", " ")}` : "Loaded";
       const sf = document.getElementById("sprint-filter");
       sf.innerHTML = `<option value="ALL">All Sprints</option>` + (data.sprints || []).map((s) => `<option value="${esc(s.id)}">${esc(s.id)}: ${esc(s.name)}</option>`).join("");
       sf.value = state.sprint;
       const ef = document.getElementById("epic-filter");
-      ef.innerHTML = `<option value="ALL">All Epics</option>` + (data.epics || []).map((e) => `<option value="${esc(e.id)}">${esc(e.id)}: ${esc(e.title)}</option>`).join("");
+      ef.innerHTML = `<option value="ALL">All Epics</option>` + epics.map((e) => `<option value="${esc(e.id)}">${esc(e.id)}: ${esc(e.title)}</option>`).join("");
       ef.value = state.epic;
       render();
       if (!initialDeepLinkHandled) {
@@ -236,7 +258,11 @@
 
     function filteredTickets() {
       const tickets = state.data?.tickets || [];
-      return tickets.filter((t) => (state.sprint === "ALL" || t.sprintId === state.sprint) && (state.epic === "ALL" || t.epicId === state.epic));
+      const epicIdSet = new Set(resolveEpics(state.data).map((e) => e.id));
+      return tickets.filter((t) =>
+        (state.sprint === "ALL" || t.sprintId === state.sprint) &&
+        (state.epic === "ALL" || ticketEpicId(t, epicIdSet) === state.epic),
+      );
     }
 
     function openModal(id) {
@@ -247,8 +273,11 @@
         if (!modal.open) modal.showModal();
         return;
       }
-      const children = (state.data?.tickets || []).filter((x) => x.parentId === id);
-      const epic = (state.data?.epics || []).find((e) => e.id === t.epicId);
+      const children = (state.data?.tickets || []).filter((x) => x.parentId === id || x.epicId === id);
+      const epics = resolveEpics(state.data);
+      const epicIdSet = new Set(epics.map((e) => e.id));
+      const eid = ticketEpicId(t, epicIdSet);
+      const epic = eid && eid !== t.id ? epics.find((e) => e.id === eid) : null;
       const sprint = (state.data?.sprints || []).find((s) => s.id === t.sprintId);
       modal.innerHTML = `
         <div class="modal-head">
@@ -306,8 +335,9 @@
       const totalPts = leaves.reduce((s, t) => s + (Number(t.points) || 0), 0);
       const donePts = leaves.filter((t) => t.status === "DONE").reduce((s, t) => s + (Number(t.points) || 0), 0);
       const gaps = (state.data?.findings || []).filter((f) => f.status === "GAP").length;
+      const epics = resolveEpics(state.data);
       document.getElementById("stats").innerHTML = `
-        <div class="stat">Sprints / Epics<strong>${(state.data?.sprints || []).length} / ${(state.data?.epics || []).length}</strong></div>
+        <div class="stat">Sprints / Epics<strong>${(state.data?.sprints || []).length} / ${epics.length}</strong></div>
         <div class="stat">Tickets<strong>${tickets.length}</strong></div>
         <div class="stat">Story Points (Done / Total)<strong>${donePts} / ${totalPts}</strong></div>
         <div class="stat">Rules Matrix<strong>${(state.data?.rulesMatrix || []).length}</strong></div>
@@ -334,15 +364,17 @@
     }
 
     function renderLinear(tickets) {
-      const epics = state.data?.epics?.length ? state.data.epics : [{ id: "UNASSIGNED", title: "Unassigned" }];
-      return epics.filter((e) => state.epic === "ALL" || e.id === state.epic).map((epic) => {
-        const epicTickets = tickets.filter((t) => (t.epicId || "UNASSIGNED") === epic.id);
-        const parents = epicTickets.filter((t) => !t.parentId);
+      const resolved = resolveEpics(state.data);
+      const epicIdSet = new Set(resolved.map((e) => e.id));
+      const groups = [...resolved, { id: "UNASSIGNED", title: "Unassigned / Gate Tasks", status: "ACTIVE" }];
+      return groups.filter((e) => state.epic === "ALL" || e.id === state.epic).map((epic) => {
+        const epicTickets = tickets.filter((t) => t.type !== "epic" && (ticketEpicId(t, epicIdSet) || "UNASSIGNED") === epic.id);
+        const parents = epicTickets.filter((t) => !t.parentId || t.parentId === epic.id);
         const childrenByParent = {};
-        epicTickets.filter((t) => t.parentId).forEach((c) => { (childrenByParent[c.parentId] ||= []).push(c); });
+        epicTickets.filter((t) => t.parentId && t.parentId !== epic.id).forEach((c) => { (childrenByParent[c.parentId] ||= []).push(c); });
         const rows = [];
         parents.forEach((p) => { rows.push(p); (childrenByParent[p.id] || []).forEach((c) => rows.push({ ...c, _isChild: true })); });
-        epicTickets.filter((t) => t.parentId && !parents.some((p) => p.id === t.parentId)).forEach((orphan) => rows.push(orphan));
+        epicTickets.filter((t) => t.parentId && t.parentId !== epic.id && !parents.some((p) => p.id === t.parentId)).forEach((orphan) => rows.push(orphan));
         if (!rows.length) return "";
         return `<div class="tree-group"><div class="tree-header"><span>◈ ${esc(epic.id)}: ${esc(epic.title)}</span><span class="status-pill ${esc(epic.status || "BACKLOG")}">${esc(epic.status || "BACKLOG")} · ${rows.length} items</span></div>` +
           rows.map((t) => `<div class="tree-row" data-ticket-id="${esc(t.id)}">
@@ -358,8 +390,10 @@
 
     function renderEpicsAndSprints() {
       const allTickets = filteredTickets();
+      const resolvedEpics = resolveEpics(state.data);
+      const epicIdSet = new Set(resolvedEpics.map((e) => e.id));
       const sprints = (state.data?.sprints || []).filter((s) => state.sprint === "ALL" || s.id === state.sprint);
-      const epics = (state.data?.epics || []).filter((e) => state.epic === "ALL" || e.id === state.epic);
+      const epics = resolvedEpics.filter((e) => state.epic === "ALL" || e.id === state.epic);
       const progressCard = (title, id, status, sub, items) => {
         const leaves = leafTickets(items);
         const pts = leaves.reduce((s, t) => s + (Number(t.points) || 0), 0);
@@ -379,9 +413,9 @@
       return `
         ${gates.length ? `<h3>Stage Gates (G-1 → G-5)</h3><div class="tags" style="margin-bottom:14px;">${gates.map((g) => `<span class="status-pill ${g.status === "PASSED" ? "PASS" : g.status === "FAILED" ? "GAP" : "SKIPPED"}">${esc(g.id)}: ${esc(g.name)} (${esc(g.status)})</span>`).join("")}</div>` : ""}
         <h3>Sprints</h3>
-        <div class="grid-2">${sprints.length ? sprints.map((s) => progressCard(s.name, s.id, s.status, s.goal, allTickets.filter((t) => t.sprintId === s.id))).join("") : `<div class="empty">No sprints defined yet.</div>`}</div>
+        <div class="grid-2">${sprints.length ? sprints.map((s) => progressCard(s.name, s.id, s.status, s.goal, allTickets.filter((t) => t.type !== "epic" && t.sprintId === s.id))).join("") : `<div class="empty">No sprints defined yet.</div>`}</div>
         <h3>Epics</h3>
-        <div class="grid-2">${epics.map((e) => progressCard(e.title, e.id, e.status, e.sprintId ? `Sprint: ${e.sprintId}` : "Backlog", allTickets.filter((t) => t.epicId === e.id))).join("")}</div>
+        <div class="grid-2">${epics.length ? epics.map((e) => progressCard(e.title, e.id, e.status, e.sprintId ? `Sprint: ${e.sprintId}` : "Backlog", allTickets.filter((t) => t.type !== "epic" && ticketEpicId(t, epicIdSet) === e.id))).join("") : `<div class="empty">No epics defined yet.</div>`}</div>
       `;
     }
 
