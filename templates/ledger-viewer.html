@@ -458,6 +458,9 @@
       const target = e.target.closest("[data-ticket-id]");
       if (target) openModal(target.dataset.ticketId);
     });
+    document.querySelectorAll("dialog").forEach((d) => {
+      d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+    });
     document.getElementById("pick-file-btn").addEventListener("click", async (e) => {
       if (window.showOpenFilePicker) {
         e.preventDefault();
