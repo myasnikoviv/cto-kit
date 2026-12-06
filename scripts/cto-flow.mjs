@@ -23,7 +23,7 @@ import { execFileSync } from "node:child_process";
 const SCRIPT_DIR = import.meta.dirname;
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
 const HITL_GATES = ["G-1", "G-2", "G-5"];
-const BOOLEAN_FLAGS = new Set(["allow-detached", "human-only"]);
+const BOOLEAN_FLAGS = new Set(["allow-detached", "human-only", "json"]);
 const COMPLETED_HANDOFF_STATUSES = new Set(["DONE", "ANSWERED", "APPROVED", "VERIFIED", "PASSED", "OK", "CONFIRMED"]);
 const ALLOWED_HANDOFF_STATUSES = new Set(COMPLETED_HANDOFF_STATUSES);
 
@@ -244,7 +244,223 @@ if (cmd === "sync") {
   process.exit(0);
 }
 
-if (cmd === "status" || cmd === "next") {
+if (cmd === "next") {
+  const asJson = flags.json === true;
+  const emitNext = (payload) => {
+    if (asJson) {
+      console.log(JSON.stringify(payload, null, 2));
+    } else {
+      console.log(`=== CTO-FLOW NEXT ACTION ===`);
+      console.log(`Action:   ${payload.action}`);
+      console.log(`Gate:     ${payload.gateId || "NONE"}`);
+      console.log(`MustStop: ${payload.mustStop ? "YES (wait for user)" : "NO"}`);
+      console.log(`Reason:   ${payload.reason}`);
+      if (payload.role) console.log(`Role:     ${payload.role}`);
+      if (payload.skillPath) console.log(`Skill:    ${payload.skillPath}`);
+      if (payload.ticketId) console.log(`Ticket:   ${payload.ticketId}`);
+      if (payload.command) console.log(`Command:  ${payload.command}`);
+    }
+    process.exit(0);
+  };
+
+  const hitlState = loadJson(path.join(repoRoot, ".cto-memory/reports/hitl-state.json"), { checkpoints: {} });
+  const cpOf = (gid, kind) => hitlState?.checkpoints?.[`${gid}:${kind}`] || null;
+  const skillForGate = (gid, type) => {
+    if (gid === "G-1") return "skills/repo-audit/SKILL.md";
+    if (gid === "G-2") return "skills/spec-intake/SKILL.md";
+    if (gid === "G-3") return "skills/ticket-flow/SKILL.md";
+    if (gid === "G-4") {
+      if (type === "security") return "skills/security-audit/SKILL.md";
+      if (type === "review") return "skills/independent-review/SKILL.md";
+      if (type === "retrospective") return "skills/retrospective/SKILL.md";
+      return "skills/verification/SKILL.md";
+    }
+    return "agents/bar-raiser.md";
+  };
+
+  const ledger = loadJson(ledgerPath, null);
+  if (!ledger) {
+    const initCp = cpOf("G-1", "init");
+    if (!initCp || !initCp.requestedAt) {
+      emitNext({
+        action: "REQUEST_HITL",
+        gateId: "G-1",
+        kind: "init",
+        mustStop: true,
+        role: "orchestrator",
+        skillPath: "skills/repo-audit/SKILL.md",
+        reason: "No ledger.json exists yet. Scout detected stack/roots, request HITL #0 approval, and STOP.",
+        command: 'node .cto-kit/scripts/cto-flow.mjs request-hitl G-1 --kind init --summary "<detected stack & code roots>"',
+      });
+    }
+    if (!initCp.approvedAt) {
+      emitNext({
+        action: "AWAIT_HITL",
+        gateId: "G-1",
+        kind: "init",
+        challengeId: initCp.challengeId,
+        mustStop: true,
+        role: "product-owner",
+        reason: `Waiting for user approval of HITL #0 (${initCp.challengeId}). Do NOT self-approve.`,
+        command: `node .cto-kit/scripts/cto-flow.mjs approve-hitl G-1 --kind init --challenge ${initCp.challengeId} --user-response "<verbatim user reply>"`,
+      });
+    }
+    emitNext({
+      action: "INITIALIZE_LEDGER",
+      gateId: "G-1",
+      mustStop: false,
+      role: "orchestrator",
+      skillPath: "skills/repo-audit/SKILL.md",
+      reason: `HITL #0 (${initCp.challengeId}) approved. Create .cto-memory/reports/ledger.json with projectProfile (including hitlSignoff) and 3 atomic G-1 audit tickets, then sync.`,
+      command: "node .cto-kit/scripts/cto-flow.mjs sync",
+    });
+  }
+
+  const gates = Array.isArray(ledger.gates) ? ledger.gates : [];
+  const tickets = Array.isArray(ledger.tickets) ? ledger.tickets : [];
+  const track = String(ledger.projectProfile?.track || "B").toUpperCase();
+  const journal = loadJson(journalPath, { entries: [] });
+  const activeGate = VALID_GATES.find((gid) => {
+    const g = gates.find((x) => x.id === gid);
+    if (track === "A" && (gid === "G-2" || gid === "G-5")) return false;
+    return !g || (g.status !== "PASSED" && g.status !== "SKIPPED");
+  }) || "COMPLETE";
+
+  if (activeGate === "COMPLETE") {
+    emitNext({ action: "COMPLETE", gateId: null, mustStop: false, reason: "All required gates PASSED." });
+  }
+
+  const checkHitlStep = (gid, kind, label) => {
+    const cp = cpOf(gid, kind);
+    if (!cp || !cp.requestedAt) {
+      emitNext({
+        action: "REQUEST_HITL",
+        gateId: gid,
+        kind,
+        mustStop: true,
+        role: "orchestrator",
+        skillPath: skillForGate(gid),
+        reason: `${label} has not been requested yet. Present summary/artifacts, run request-hitl, and STOP.`,
+        command: `node .cto-kit/scripts/cto-flow.mjs request-hitl ${gid} --kind ${kind} --summary "<summary presented to user>"`,
+      });
+    }
+    if (!cp.approvedAt) {
+      emitNext({
+        action: "AWAIT_HITL",
+        gateId: gid,
+        kind,
+        challengeId: cp.challengeId,
+        mustStop: true,
+        role: "product-owner",
+        reason: `Waiting for user approval of ${label} (${cp.challengeId}). STOP until user responds.`,
+        command: `node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gid} --kind ${kind} --challenge ${cp.challengeId} --user-response "<verbatim user reply>"`,
+      });
+    }
+  };
+
+  if (activeGate === "G-1") checkHitlStep("G-1", "init", "G-1 Ledger Init (HITL #0)");
+  if (activeGate === "G-2") checkHitlStep("G-2", "intake", "G-2 Intake Q&A (HITL #2a)");
+
+  const parentIds = new Set(tickets.map((t) => t.parentId).filter(Boolean));
+  const gateTickets = tickets.filter(
+    (t) => t.gateId === activeGate && t.status !== "BACKLOG" && t.type !== "epic" && !(t.type === "story" && parentIds.has(t.id)),
+  );
+  if (gateTickets.length === 0) {
+    emitNext({
+      action: "PLAN_TICKETS",
+      gateId: activeGate,
+      mustStop: false,
+      role: "project-manager",
+      skillPath: skillForGate(activeGate),
+      reason: `No atomic 1–2 pt tickets assigned to ${activeGate}. Create atomic tickets in ledger.json and sync.`,
+      command: "node .cto-kit/scripts/cto-flow.mjs sync",
+    });
+  }
+
+  const openTicket = gateTickets.find((t) => t.status !== "DONE");
+  if (openTicket) {
+    const missing = missingChainTransitions(openTicket);
+    const nextRole = missing.length ? missing[0].split("->")[0] : (Array.isArray(openTicket.requiredChain) ? openTicket.requiredChain[0] : "builder");
+    emitNext({
+      action: "DISPATCH_SUBAGENT",
+      gateId: activeGate,
+      ticketId: openTicket.id,
+      mustStop: false,
+      role: nextRole,
+      skillPath: skillForGate(activeGate, openTicket.type),
+      reason: `Ticket ${openTicket.id} (${openTicket.type}, ${openTicket.status}) is open. Delegate to specialist subagent (${nextRole}) with its skill and expectedArtifacts.`,
+      command: missing.length
+        ? `node .cto-kit/scripts/cto-flow.mjs handoff ${openTicket.id} --from ${missing[0].split("->")[0]} --to ${missing[0].split("->")[1]} --status DONE --evidence "<proof>"`
+        : "node .cto-kit/scripts/cto-flow.mjs sync",
+    });
+  }
+
+  for (const t of gateTickets) {
+    const missing = missingChainTransitions(t);
+    if (missing.length > 0) {
+      const [from, to] = missing[0].split("->");
+      emitNext({
+        action: "RECORD_HANDOFF",
+        gateId: activeGate,
+        ticketId: t.id,
+        mustStop: false,
+        role: from,
+        reason: `Ticket ${t.id} is DONE but missing requiredChain transition ${missing[0]}.`,
+        command: `node .cto-kit/scripts/cto-flow.mjs handoff ${t.id} --from ${from} --to ${to} --status DONE --evidence "<proof>"`,
+      });
+    }
+  }
+
+  const gateJournalCount = (journal.entries || []).filter(
+    (e) => e && e.gateId === activeGate && e.kind !== "hitl-approval" && e.kind !== "hitl-request",
+  ).length;
+  if (gateJournalCount === 0) {
+    emitNext({
+      action: "RECORD_STEP",
+      gateId: activeGate,
+      mustStop: false,
+      role: "orchestrator",
+      skillPath: skillForGate(activeGate),
+      reason: `No Glass-Box reasoning entry recorded for ${activeGate} yet.`,
+      command: `node .cto-kit/scripts/cto-flow.mjs record-step --gate ${activeGate} --title "<summary>" --skill "${skillForGate(activeGate)}" --summary "<reasoning & findings>"`,
+    });
+  }
+
+  const needsVerify = (activeGate === "G-1" && track === "B") || ["G-3", "G-4", "G-5"].includes(activeGate);
+  if (needsVerify) {
+    let headSha = "";
+    try { headSha = execFileSync("git", ["-C", repoRoot, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(); } catch { /* ignore */ }
+    const receipts = loadJson(path.join(repoRoot, ".cto-memory/reports/verification-receipts.json"), { receipts: [] });
+    const hasReceipt = (Array.isArray(receipts?.receipts) ? receipts.receipts : []).some(
+      (r) => r && r.headSha === headSha && r.exitCode === 0 && r.cleanTree === true,
+    );
+    if (!hasReceipt) {
+      emitNext({
+        action: "VERIFY_HEAD",
+        gateId: activeGate,
+        mustStop: false,
+        role: "verifier",
+        reason: `No passing clean-tree verification receipt for current HEAD (${headSha.slice(0, 7) || "?"}). Commit changes and run verify.`,
+        command: 'node .cto-kit/scripts/cto-flow.mjs verify --cmd "<test && typecheck && build>"',
+      });
+    }
+  }
+
+  if (activeGate === "G-1") checkHitlStep("G-1", "gate", "G-1 Audit & Backlog (HITL #1)");
+  if (activeGate === "G-2") checkHitlStep("G-2", "gate", "G-2 Spec & Mockups (HITL #2b)");
+  if (activeGate === "G-5") checkHitlStep("G-5", "gate", "G-5 Release Sign-off (HITL #3)");
+
+  emitNext({
+    action: "RUN_GATE",
+    gateId: activeGate,
+    mustStop: false,
+    role: "orchestrator",
+    reason: `All ${activeGate} prerequisites ready. Execute canonical gate check.`,
+    command: `node .cto-kit/scripts/cto-flow.mjs gate ${activeGate}`,
+  });
+}
+
+if (cmd === "status") {
   const ledger = loadJson(ledgerPath, null);
   const journal = loadJson(journalPath, { entries: [] });
   if (!ledger) {

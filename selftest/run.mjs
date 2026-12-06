@@ -1500,3 +1500,55 @@ test("cto-flow.mjs & check-gate.mjs enforce two-phase HITL parity (challengeId, 
     fs.rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test("cto-flow.mjs next --json acts as a deterministic single-action state machine for the thin Orchestrator", () => {
+  const repo = createTempGitRepo("feat/thin-orchestrator");
+  try {
+    fs.appendFileSync(path.join(repo, ".git/info/exclude"), "\n/.cto-memory/\n");
+    const nextJson = () => {
+      const r = run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo);
+      assert.equal(r.code, 0, r.out);
+      return JSON.parse(r.out);
+    };
+
+    // 1. Fresh repo -> REQUEST_HITL (G-1:init, mustStop=true)
+    const s1 = nextJson();
+    assert.equal(s1.action, "REQUEST_HITL");
+    assert.equal(s1.gateId, "G-1");
+    assert.equal(s1.kind, "init");
+    assert.equal(s1.mustStop, true);
+
+    // 2. After request-hitl -> AWAIT_HITL (mustStop=true, carries challengeId)
+    const req = run("node", [CTO_FLOW, "request-hitl", "G-1", "--kind", "init", "--summary", "Detected TS + Vite repo; request HITL #0.", "--repo", repo], repo);
+    assert.equal(req.code, 0, req.out);
+    const s2 = nextJson();
+    assert.equal(s2.action, "AWAIT_HITL");
+    assert.equal(s2.mustStop, true);
+    assert.ok(s2.challengeId);
+
+    // 3. After approve-hitl -> INITIALIZE_LEDGER
+    const statePath = path.join(repo, ".cto-memory/reports/hitl-state.json");
+    const st = JSON.parse(fs.readFileSync(statePath, "utf8"));
+    st.checkpoints["G-1:init"].requestedAt = new Date(Date.now() - 10_000).toISOString();
+    fs.writeFileSync(statePath, JSON.stringify(st, null, 2));
+    assert.equal(run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--challenge", s2.challengeId, "--user-response", "Proceed", "--repo", repo], repo).code, 0);
+    const s3 = nextJson();
+    assert.equal(s3.action, "INITIALIZE_LEDGER");
+    assert.equal(s3.mustStop, false);
+
+    // 4. With open G-1 ticket -> DISPATCH_SUBAGENT (auditor)
+    writeLedger(repo, {
+      project: "orch-demo",
+      projectProfile: { track: "B", hitlSignoff: "chat", hasWebUi: false, hasAiPipeline: false },
+      gates: [{ id: "G-1", status: "PENDING", initApprovedAt: "2026-12-06T10:00:00Z" }],
+      tickets: [makeTicket({ id: "T-01", type: "audit", gateId: "G-1", status: "TODO" })],
+    });
+    const s4 = nextJson();
+    assert.equal(s4.action, "DISPATCH_SUBAGENT");
+    assert.equal(s4.ticketId, "T-01");
+    assert.equal(s4.role, "auditor");
+    assert.equal(s4.skillPath, "skills/repo-audit/SKILL.md");
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
