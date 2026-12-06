@@ -1024,6 +1024,18 @@ check(
   actualDataJs === expectedDataJs ? "Exact match" : "Stale/missing — run: node .cto-kit/scripts/sync-ledger.mjs",
 );
 
+// Deterministic artifact compilation & syntax validation (JSON, JS, HTML <script>, Mermaid v11)
+{
+  const checkArtifactsScript = path.join(path.dirname(new URL(import.meta.url).pathname), "check-artifacts.mjs");
+  try {
+    const out = execFileSync(process.execPath, [checkArtifactsScript, "--repo", repoRoot], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    check("All generated artifacts compile cleanly (JSON, JS, HTML <script>, Mermaid v11)", true, out || "Clean");
+  } catch (err) {
+    const msg = String(err?.stderr || err?.stdout || err?.message || "failed").trim().split("\n").filter((l) => l.includes("[FAIL]")).join("; ");
+    check("All generated artifacts compile cleanly (JSON, JS, HTML <script>, Mermaid v11)", false, msg || "Run node .cto-kit/scripts/check-artifacts.mjs");
+  }
+}
+
 // Stage-specific deterministic governance checks
 if (gateId === "G-1") {
   checkFeatureBranch(baseBranch);

@@ -249,8 +249,12 @@ if (cmd === "sync") {
       writeJsonAtomic(ledgerPath, ledgerObj);
     }
     const code = runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
-    process.exit(code);
+    if (code !== 0) process.exit(code);
+    const artCode = runSubscript("check-artifacts.mjs", ["--repo", repoRoot]);
+    process.exit(artCode);
   }
+  const artCode = runSubscript("check-artifacts.mjs", ["--repo", repoRoot]);
+  if (artCode !== 0) process.exit(artCode);
   console.log("Synced journal (ledger.json not yet initialized).");
   process.exit(0);
 }

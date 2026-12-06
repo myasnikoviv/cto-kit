@@ -1,0 +1,207 @@
+#!/usr/bin/env node
+/**
+ * Deterministic Artifact Compilation & Syntax Validator for cto-kit.
+ * Validates every generated artifact before presenting to users or passing any gate:
+ *   1. JSON files (.cto-memory/reports/*.json) -> JSON.parse()
+ *   2. JS data files (.cto-memory/reports/*-data.js) -> vm.Script syntax compile
+ *   3. HTML files (.cto-memory/reports/*.html, mockups/*.html) -> inline <script> vm.Script compile + balanced tags
+ *   4. Mermaid diagrams (journal.json, cto-summary-data.js, docs/*.md, .cto-memory/reports/*.md) -> Mermaid v11 strict lint
+ *
+ * Usage: node .cto-kit/scripts/check-artifacts.mjs [--repo <path>]
+ */
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { execFileSync } from "node:child_process";
+
+function detectRepoRoot(cwd) {
+  try {
+    return execFileSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return cwd;
+  }
+}
+
+const args = process.argv.slice(2);
+const repoIdx = args.indexOf("--repo");
+const repoRoot = repoIdx >= 0 && args[repoIdx + 1] ? path.resolve(args[repoIdx + 1]) : detectRepoRoot(process.cwd());
+
+const errors = [];
+let checkedCount = 0;
+
+function checkJsonFile(absPath, relLabel) {
+  checkedCount += 1;
+  try {
+    return JSON.parse(fs.readFileSync(absPath, "utf8"));
+  } catch (err) {
+    errors.push(`JSON syntax error in ${relLabel}: ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  }
+}
+
+function checkJsCode(code, label) {
+  checkedCount += 1;
+  try {
+    new vm.Script(code, { filename: label });
+  } catch (err) {
+    errors.push(`JS compile error in ${label}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+function checkHtmlFile(absPath, relLabel) {
+  const html = fs.readFileSync(absPath, "utf8");
+  const openScripts = (html.match(/<script\b[^>]*>/gi) || []).length;
+  const closeScripts = (html.match(/<\/script>/gi) || []).length;
+  if (openScripts !== closeScripts) {
+    errors.push(`HTML unbalanced <script> tags in ${relLabel} (open=${openScripts}, close=${closeScripts})`);
+  }
+  let idx = 0;
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    const attrs = m[1] || "";
+    const body = (m[2] || "").trim();
+    if (!body || /\bsrc\s*=/i.test(attrs)) continue;
+    idx += 1;
+    checkJsCode(body, `${relLabel}<script#${idx}>`);
+  }
+}
+
+const MERMAID_HEADER_RE = /^(?:flowchart|graph)\s+(?:TB|TD|BT|RL|LR)\b|^(?:sequenceDiagram|stateDiagram|stateDiagram-v2|classDiagram|erDiagram|xychart-beta)\b/;
+
+export function validateMermaid(code, label) {
+  checkedCount += 1;
+  const trimmed = String(code || "").trim();
+  if (!trimmed) return;
+  const lines = trimmed.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("%%"));
+  if (lines.length === 0 || !MERMAID_HEADER_RE.test(lines[0])) {
+    errors.push(`Mermaid syntax error in ${label}: invalid/missing diagram header "${lines[0] || ""}"`);
+    return;
+  }
+  const isFlow = /^(?:flowchart|graph)\b/.test(lines[0]);
+  let subgraphDepth = 0;
+  for (let i = 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    const lineRef = `${label}:L${i + 1}`;
+
+    // Check balanced double quotes on each line
+    const quoteCount = (line.match(/(?<!\\)"/g) || []).length;
+    if (quoteCount % 2 !== 0) {
+      errors.push(`Mermaid syntax error in ${lineRef}: unbalanced double quotes`);
+    }
+
+    // Disallow HTML tags under strict / htmlLabels:false rendering
+    if (/<(?:br|b|i|div|span|script|img|a)\b[^>]*>/i.test(line)) {
+      errors.push(`Mermaid syntax error in ${lineRef}: HTML tags break strict/htmlLabels:false rendering`);
+    }
+
+    if (isFlow) {
+      if (/^subgraph\b/.test(line)) subgraphDepth += 1;
+      else if (line === "end") subgraphDepth -= 1;
+
+      // Edge labels |...| must quote text containing parentheses, brackets, or braces in Mermaid v11
+      for (const em of line.matchAll(/\|([^|]+)\|/g)) {
+        const edgeText = em[1].trim();
+        const isQuoted = edgeText.startsWith('"') && edgeText.endsWith('"') && edgeText.length >= 2;
+        if (!isQuoted && /[()[\]{}]/.test(edgeText)) {
+          errors.push(`Mermaid syntax error in ${lineRef}: unquoted special char in edge label "|${edgeText}|" (wrap in quotes or remove parens/brackets)`);
+        }
+      }
+
+      // Node square-bracket labels id[...] containing () must be quoted id["..."]
+      for (const nm of line.matchAll(/\b[A-Za-z0-9_-]+\[([^\]]+)\]/g)) {
+        const nodeText = nm[1].trim();
+        const isQuoted = nodeText.startsWith('"') && nodeText.endsWith('"') && nodeText.length >= 2;
+        if (!isQuoted && /[(){}]/.test(nodeText)) {
+          errors.push(`Mermaid syntax error in ${lineRef}: unquoted parens/braces in node label "[${nodeText}]" (use ["..."])`);
+        }
+      }
+    }
+  }
+  if (isFlow && subgraphDepth !== 0) {
+    errors.push(`Mermaid syntax error in ${label}: unbalanced subgraph/end blocks (depth=${subgraphDepth})`);
+  }
+}
+
+function scanMarkdownMermaid(absPath, relLabel) {
+  const md = fs.readFileSync(absPath, "utf8");
+  let idx = 0;
+  for (const m of md.matchAll(/```mermaid\s*\n([\s\S]*?)```/gi)) {
+    idx += 1;
+    validateMermaid(m[1], `${relLabel}#mermaid-${idx}`);
+  }
+}
+
+// 1. Scan .cto-memory/reports/
+const reportsDir = path.join(repoRoot, ".cto-memory/reports");
+if (fs.existsSync(reportsDir)) {
+  for (const entry of fs.readdirSync(reportsDir, { withFileTypes: true })) {
+    const abs = path.join(reportsDir, entry.name);
+    const rel = `.cto-memory/reports/${entry.name}`;
+    if (entry.isFile()) {
+      if (entry.name.endsWith(".json")) {
+        const parsed = checkJsonFile(abs, rel);
+        if (entry.name === "journal.json" && parsed && Array.isArray(parsed.entries)) {
+          for (const je of parsed.entries) {
+            if (je && typeof je.mermaid === "string" && je.mermaid.trim()) {
+              validateMermaid(je.mermaid, `${rel}[${je.id || "?"}].mermaid`);
+            }
+          }
+        }
+      } else if (entry.name.endsWith(".js")) {
+        const code = fs.readFileSync(abs, "utf8");
+        checkJsCode(code, rel);
+        if (entry.name === "cto-summary-data.js") {
+          try {
+            const sandbox = { window: {} };
+            vm.runInNewContext(code, sandbox, { timeout: 500 });
+            const langs = sandbox.window.__CTO_SUMMARY_I18N__ || { en: sandbox.window.__CTO_SUMMARY__ };
+            for (const [lang, obj] of Object.entries(langs || {})) {
+              for (const sec of (obj?.sections || [])) {
+                if (sec?.type === "mermaid-tabs" && Array.isArray(sec.tabs)) {
+                  for (const tab of sec.tabs) {
+                    if (tab?.code) validateMermaid(tab.code, `${rel}[${lang}.${tab.id || "?"}]`);
+                  }
+                }
+              }
+            }
+          } catch { /* JS compile error already recorded above */ }
+        }
+      } else if (/\.html?$/i.test(entry.name)) {
+        checkHtmlFile(abs, rel);
+      } else if (/\.md$/i.test(entry.name)) {
+        scanMarkdownMermaid(abs, rel);
+      }
+    }
+  }
+  const mockupsDir = path.join(reportsDir, "mockups");
+  if (fs.existsSync(mockupsDir)) {
+    for (const f of fs.readdirSync(mockupsDir)) {
+      if (/\.html?$/i.test(f)) {
+        checkHtmlFile(path.join(mockupsDir, f), `.cto-memory/reports/mockups/${f}`);
+      }
+    }
+  }
+}
+
+// 2. Scan docs/*.md for fenced mermaid blocks
+const docsDir = path.join(repoRoot, "docs");
+if (fs.existsSync(docsDir)) {
+  for (const f of fs.readdirSync(docsDir)) {
+    const abs = path.join(docsDir, f);
+    if (/\.md$/i.test(f) && fs.statSync(abs).isFile()) {
+      scanMarkdownMermaid(abs, `docs/${f}`);
+    }
+  }
+}
+
+if (errors.length > 0) {
+  console.error(`\n=== ARTIFACT COMPILATION & SYNTAX CHECK FAILED (${errors.length} error(s)) ===`);
+  for (const e of errors) console.error(`  [FAIL] ${e}`);
+  console.error("");
+  process.exit(1);
+}
+
+console.log(`Artifact compilation & syntax check PASSED (${checkedCount} artifact/diagram check(s) clean).`);
+process.exit(0);

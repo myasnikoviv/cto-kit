@@ -1572,3 +1572,52 @@ test("cto-flow.mjs next --json acts as a deterministic single-action state machi
     fs.rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test("check-artifacts.mjs catches Mermaid v11 syntax errors (unquoted parens in edge labels), broken HTML <script>, and passes on clean artifacts", () => {
+  const repo = createTempGitRepo("feat/artifact-compile-check");
+  const CHECK_ARTIFACTS = path.join(KIT_DIR, "scripts/check-artifacts.mjs");
+  try {
+    fs.mkdirSync(path.join(repo, ".cto-memory/reports/mockups"), { recursive: true });
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/journal.json"),
+      JSON.stringify({
+        project: "demo",
+        entries: [{
+          id: "J-001",
+          mermaid: "flowchart LR\n  subgraph Edge[\"Worker\"]\n    A -->|Metered JSON (no timeout)| B\n",
+        }],
+      }),
+    );
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/mockups/screen.html"),
+      "<!doctype html><html><body><script>function broken( { return 1; }</script></body></html>",
+    );
+
+    const bad = run("node", [CHECK_ARTIFACTS, "--repo", repo], repo);
+    assert.equal(bad.code, 1, bad.out);
+    assert.match(bad.out, /unquoted special char in edge label/);
+    assert.match(bad.out, /unbalanced subgraph\/end/);
+    assert.match(bad.out, /JS compile error in \.cto-memory\/reports\/mockups\/screen\.html/);
+
+    // Fix Mermaid (quoted edge label + closed subgraph) and fix HTML <script> -> PASS
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/journal.json"),
+      JSON.stringify({
+        project: "demo",
+        entries: [{
+          id: "J-001",
+          mermaid: "flowchart LR\n  subgraph Edge[\"Worker\"]\n    A -->|\"Metered JSON (no timeout)\"| B\n  end\n",
+        }],
+      }),
+    );
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/mockups/screen.html"),
+      "<!doctype html><html><body><script>function ok() { return 1; }</script></body></html>",
+    );
+    const good = run("node", [CHECK_ARTIFACTS, "--repo", repo], repo);
+    assert.equal(good.code, 0, good.out);
+    assert.match(good.out, /Artifact compilation & syntax check PASSED/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
