@@ -502,7 +502,34 @@
               return `<div class="pros-cons-grid">${pros.length ? `<div class="pc-card pros"><h5>${esc(tUi.prosTitle)}</h5><ul>${pros.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}${cons.length ? `<div class="pc-card cons"><h5>${esc(tUi.consTitle)}</h5><ul>${cons.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}</div>`;
             })()}${renderFileTree(e.fileTree, e.id)}</div></div>` : ""}
             ${Array.isArray(e.artifacts) && e.artifacts.length ? `<div class="sub-block"><h4>${esc(tUi.artifactsTitle)}</h4>${renderChips(e.artifacts)}</div>` : ""}
-            ${Array.isArray(e.ticketIds) && e.ticketIds.length ? `<div class="sub-block"><h4>${esc(tUi.ticketsTitle)}</h4><div class="chip-list">${e.ticketIds.map((tid) => { const tk = ticketMap.get(tid); return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`; }).join("")}</div></div>` : ""}
+            ${(() => {
+              if (!Array.isArray(e.ticketIds) || !e.ticketIds.length) return "";
+              const renderBtn = (tid) => {
+                const tk = ticketMap.get(tid);
+                return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`;
+              };
+              const byEpic = new Map();
+              const standalone = [];
+              for (const tid of e.ticketIds) {
+                const tk = ticketMap.get(tid);
+                if (tk?.type === "epic") {
+                  if (!byEpic.has(tid)) byEpic.set(tid, []);
+                } else if (tk?.parentId && ticketMap.get(tk.parentId)?.type === "epic") {
+                  if (!byEpic.has(tk.parentId)) byEpic.set(tk.parentId, []);
+                  byEpic.get(tk.parentId).push(tid);
+                } else {
+                  standalone.push(tid);
+                }
+              }
+              if (byEpic.size === 0) {
+                return `<div class="sub-block"><h4>${esc(tUi.ticketsTitle)}</h4><div class="chip-list">${e.ticketIds.map(renderBtn).join("")}</div></div>`;
+              }
+              const groupsHtml = [...byEpic.entries()].map(([eid, kids]) => {
+                const ep = ticketMap.get(eid);
+                return `<div style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:#0b1220;margin-top:6px;"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;"><span class="tag gate">${esc(eid)}</span><strong>${esc(ep?.title || eid)}</strong><span style="color:var(--muted);">(${kids.length})</span></div><div class="chip-list">${kids.map(renderBtn).join("")}</div></div>`;
+              }).join("");
+              return `<div class="sub-block"><h4>${esc(tUi.ticketsTitle)}</h4>${standalone.length ? `<div class="chip-list" style="margin-bottom:6px;">${standalone.map(renderBtn).join("")}</div>` : ""}${groupsHtml}</div>`;
+            })()}
           </div>
         </article>
       `).join("");

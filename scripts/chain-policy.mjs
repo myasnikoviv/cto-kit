@@ -31,7 +31,7 @@ export function isAllowedTypeForGate(gateId, type) {
 export function mandatoryFloorFor(ticket) {
   if (!ticket) return null;
   if (ticket.gateId === "G-1") {
-    return ticket.type === "audit" ? ["auditor", "cto"] : ["auditor", "cto"];
+    return ticket.type === "audit" ? ["auditor", "cto"] : ["auditor", "project-manager", "cto"];
   }
   if (ticket.gateId === "G-2") {
     if (ticket.type === "intake") return ["product-manager", "product-owner", "product-manager"];

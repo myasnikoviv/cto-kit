@@ -36,7 +36,7 @@ function createTempGitRepo(branch = "feat/test") {
 }
 
 function defaultChainFor(gateId, type) {
-  if (gateId === "G-1") return ["auditor", "cto"];
+  if (gateId === "G-1") return type === "audit" ? ["auditor", "cto"] : ["auditor", "project-manager", "cto"];
   if (gateId === "G-2" && type === "intake") return ["product-manager", "product-owner", "product-manager"];
   if (gateId === "G-2") return ["product-manager", "architect", "product-owner"];
   if (gateId === "G-3") return ["project-manager", "builder", "reviewer", "verifier", "project-manager"];
