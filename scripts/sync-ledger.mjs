@@ -208,14 +208,19 @@ for (let i = 0; i < activeTickets.length; i++) {
   }
 }
 
+const seenGateIds = new Set();
+const isValidIso = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v.trim()) && !Number.isNaN(Date.parse(v));
 for (const g of parsed.gates) {
   if (!g || !ALLOWED_GATES.has(g.id)) errors.push(`gates[]: invalid gate id "${g?.id}"`);
-  if (!g || !ALLOWED_GATE_STATUSES.has(g.status)) errors.push(`gates[${g?.id}]: invalid gate status "${g?.status}"`);
-  if (g?.hitlApprovedAt !== undefined && g.hitlApprovedAt !== null && (typeof g.hitlApprovedAt !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(g.hitlApprovedAt.trim()))) {
-    errors.push(`gates[${g?.id}]: hitlApprovedAt must be an ISO date/timestamp string or null`);
+  if (g?.id) {
+    if (seenGateIds.has(g.id)) errors.push(`gates[]: duplicate gate id "${g.id}"`);
+    seenGateIds.add(g.id);
   }
-  if (g?.initApprovedAt !== undefined && g.initApprovedAt !== null && (typeof g.initApprovedAt !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(g.initApprovedAt.trim()))) {
-    errors.push(`gates[${g?.id}]: initApprovedAt must be an ISO date/timestamp string or null`);
+  if (!g || !ALLOWED_GATE_STATUSES.has(g.status)) errors.push(`gates[${g?.id}]: invalid gate status "${g?.status}"`);
+  for (const tsField of ["initRequestedAt", "initApprovedAt", "intakeRequestedAt", "intakeApprovedAt", "hitlRequestedAt", "hitlApprovedAt"]) {
+    if (g?.[tsField] !== undefined && g[tsField] !== null && !isValidIso(g[tsField])) {
+      errors.push(`gates[${g?.id}]: ${tsField} must be a valid ISO date/timestamp string or null`);
+    }
   }
 }
 

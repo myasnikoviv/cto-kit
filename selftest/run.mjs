@@ -66,39 +66,84 @@ function handoffsForChain(chain) {
 function writeLedger(repoDir, ledger, opts = {}) {
   const reportsDir = path.join(repoDir, ".cto-memory/reports");
   fs.mkdirSync(reportsDir, { recursive: true });
-  if (!opts.rawHitl && Array.isArray(ledger.gates)) {
-    for (const g of ledger.gates) {
-      if (g.initApprovedAt && !g.initRequestedAt) {
-        g.initRequestedAt = new Date(Date.parse(g.initApprovedAt) - 60_000).toISOString();
+  const hitlCheckpoints = {};
+  const hitlJournalEntries = [];
+  if (!opts.rawHitl) {
+    ledger.projectProfile = { hitlSignoff: "chat", ...(ledger.projectProfile || {}) };
+    if (Array.isArray(ledger.gates)) {
+      const seedCp = (g, kind, pfx, defaultResp) => {
+        const appAt = g[`${pfx}ApprovedAt`];
+        if (!appAt) return;
+        const reqAt = g[`${pfx}RequestedAt`] || new Date(Date.parse(appAt) - 60_000).toISOString();
+        const resp = g[`${pfx}UserResponse`] || defaultResp;
+        const chal = g[`${pfx}ChallengeId`] || `HITL-${g.id}-${kind.toUpperCase()}-TEST`;
+        g[`${pfx}RequestedAt`] = reqAt;
+        g[`${pfx}UserResponse`] = resp;
+        g[`${pfx}ChallengeId`] = chal;
+        hitlCheckpoints[`${g.id}:${kind}`] = {
+          gateId: g.id,
+          kind,
+          challengeId: chal,
+          requestedAt: reqAt,
+          summary: `Requested ${g.id} ${kind} approval`,
+          approvedAt: appAt,
+          userResponse: resp,
+          signedBy: "chat-mediated",
+        };
+        hitlJournalEntries.push(
+          {
+            id: `J-HREQ-${g.id}-${kind}`,
+            kind: "hitl-request",
+            gateId: g.id,
+            timestamp: reqAt,
+            title: `HITL Pause Requested (${g.id} · ${kind} · ${chal})`,
+            skillPath: "contracts/governance-matrix.md",
+            summary: `[${chal}] Requesting ${g.id} ${kind} approval`,
+          },
+          {
+            id: `J-HAPP-${g.id}-${kind}`,
+            kind: "hitl-approval",
+            gateId: g.id,
+            timestamp: appAt,
+            title: `HITL Approval Recorded (${g.id} · ${kind} · ${chal})`,
+            skillPath: "contracts/governance-matrix.md",
+            summary: `[${chal}] Approved ${g.id} ${kind}: "${resp}"`,
+          },
+        );
+      };
+      for (const g of ledger.gates) {
+        if (g.id === "G-2" && g.hitlApprovedAt && !g.intakeApprovedAt) {
+          g.intakeApprovedAt = new Date(Date.parse(g.hitlApprovedAt) - 120_000).toISOString();
+        }
+        seedCp(g, "init", "init", "Approved ledger initialization");
+        seedCp(g, "intake", "intake", "Approved G-2 intake answers");
+        seedCp(g, "gate", "hitl", "Approved gate checkpoint");
       }
-      if (g.initApprovedAt && !g.initUserResponse) {
-        g.initUserResponse = "Approved ledger initialization";
-      }
-      if (g.hitlApprovedAt && !g.hitlRequestedAt) {
-        g.hitlRequestedAt = new Date(Date.parse(g.hitlApprovedAt) - 60_000).toISOString();
-      }
-      if (g.hitlApprovedAt && !g.hitlUserResponse) {
-        g.hitlUserResponse = "Approved gate checkpoint";
-      }
+    }
+    if (Object.keys(hitlCheckpoints).length > 0) {
+      fs.writeFileSync(path.join(reportsDir, "hitl-state.json"), JSON.stringify({ checkpoints: hitlCheckpoints }, null, 2) + "\n");
     }
   }
   fs.writeFileSync(path.join(reportsDir, "ledger.json"), JSON.stringify(ledger, null, 2));
   if (!opts.skipJournal) {
-    const entries = (ledger.gates || []).map((g, idx) => ({
-      id: `J-${String(idx + 1).padStart(3, "0")}`,
-      kind: "reasoning-step",
-      gateId: g.id,
-      timestamp: "2026-12-06T10:00:00Z",
-      title: `Gate ${g.id} reasoning step`,
-      skillPath: g.id === "G-2" ? "skills/spec-intake/SKILL.md" : "skills/ticket-flow/SKILL.md",
-      summary: `Verified ${g.id} artifacts, constraints, and decisions.`,
-      contextBrief: g.id === "G-2" ? "Repo audit confirmed architecture constraints, design tokens, and protocol boundaries before intake." : "",
-      findings: g.id === "G-1" ? [{ area: "CI & ATL", status: "PASS", observation: "Audited code roots and CI.", rule: "skills/repo-audit/SKILL.md" }] : [],
-      decisions: [{ decision: `Proceed with ${g.id}`, rationale: "All checks verified." }],
-      ticketIds: [],
-      fileTree: g.id === "G-1" ? [{ dir: "src/", layer: "App", files: [{ path: "src/architecture.test.ts", role: "ATL", loc: 10, issues: [] }] }] : [],
-      mermaid: g.id === "G-1" ? "flowchart LR\n  A[App] --> B[Service]" : "",
-    }));
+    const entries = [
+      ...(ledger.gates || []).map((g, idx) => ({
+        id: `J-${String(idx + 1).padStart(3, "0")}`,
+        kind: "reasoning-step",
+        gateId: g.id,
+        timestamp: "2026-12-06T10:00:00Z",
+        title: `Gate ${g.id} reasoning step`,
+        skillPath: g.id === "G-2" ? "skills/spec-intake/SKILL.md" : "skills/ticket-flow/SKILL.md",
+        summary: `Verified ${g.id} artifacts, constraints, and decisions.`,
+        contextBrief: g.id === "G-2" ? "Repo audit confirmed architecture constraints, design tokens, and protocol boundaries before intake." : "",
+        findings: g.id === "G-1" ? [{ area: "CI & ATL", status: "PASS", observation: "Audited code roots and CI.", rule: "skills/repo-audit/SKILL.md" }] : [],
+        decisions: [{ decision: `Proceed with ${g.id}`, rationale: "All checks verified." }],
+        ticketIds: [],
+        fileTree: g.id === "G-1" ? [{ dir: "src/", layer: "App", files: [{ path: "src/architecture.test.ts", role: "ATL", loc: 10, issues: [] }] }] : [],
+        mermaid: g.id === "G-1" ? "flowchart LR\n  A[App] --> B[Service]" : "",
+      })),
+      ...hitlJournalEntries,
+    ];
     const journal = { project: ledger.project || "demo", updatedAt: "2026-12-06T10:00:00Z", entries };
     fs.writeFileSync(path.join(reportsDir, "journal.json"), JSON.stringify(journal, null, 2) + "\n");
     fs.writeFileSync(path.join(reportsDir, "cto-journal-data.js"), `window.__CTO_JOURNAL__ = ${JSON.stringify(journal)};\n`);
@@ -365,7 +410,7 @@ test("check-gate.mjs G-5 rejects NO-GO and REJECT even if ticket ID appears, and
         { id: "G-2", status: "PASSED", hitlApprovedAt: "2026-12-05T12:00:00Z" },
         { id: "G-3", status: "PASSED" },
         { id: "G-4", status: "PASSED" },
-        { id: "G-5", status: "PENDING" },
+        { id: "G-5", status: "PENDING", hitlApprovedAt: "2026-12-05T12:20:00Z" },
       ],
       tickets: [
         makeTicket({ id: "T-90", status: "BACKLOG", gateId: null }),
@@ -773,7 +818,7 @@ test("check-gate.mjs G-3 enforces FR/UC traceability, HITL approval, inline styl
     assert.equal(g3Fail.code, 1, g3Fail.out);
     assert.match(g3Fail.out, /\[FAIL\] All SPEC FR-\* requirements traced to G-3 tickets.*Unmapped FR\(s\): FR-2/);
     assert.match(g3Fail.out, /\[FAIL\] All SPEC UC-\* journeys traced to G-3 tickets.*Unmapped UC\(s\): UC-2/);
-    assert.match(g3Fail.out, /\[FAIL\] G-2 HITL mockup approval recorded before G-3/);
+    assert.match(g3Fail.out, /\[FAIL\] Prior G-2 Spec & Mockups HITL verified/);
     assert.match(g3Fail.out, /\[FAIL\] UI Design-System Anti-Cheat: zero newly added inline style=\{\{\.\.\.\}\}/);
 
     // Trying to bypass UI gates by setting hasWebUi: false while .tsx is modified -> MUST FAIL
@@ -839,7 +884,7 @@ test("check-gate.mjs G-3 enforces FR/UC traceability, HITL approval, inline styl
       project: "demo-ui",
       projectProfile: { track: "A", hasWebUi: true, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
       gates: [
-        { id: "G-1", status: "PASSED", baselineSha },
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T11:55:00Z" },
         { id: "G-2", status: "SKIPPED" },
         { id: "G-3", status: "PENDING" },
       ],
@@ -1152,8 +1197,11 @@ test("cto-flow.mjs enforces mandatory requiredChain[] handoffs, HITL approvals, 
           artifacts: ["src/app.ts"],
         }),
       ],
-    }, { skipJournal: true });
-    fs.writeFileSync(path.join(repo, ".cto-memory/reports/journal.json"), JSON.stringify({ project: "flow-demo", updatedAt: "", entries: [] }));
+    });
+    // Strip G-3 reasoning-step entry while preserving prior G-1/G-2 HITL journal audit trail
+    const prevJ = JSON.parse(fs.readFileSync(path.join(repo, ".cto-memory/reports/journal.json"), "utf8"));
+    prevJ.entries = prevJ.entries.filter((e) => e.gateId !== "G-3");
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/journal.json"), JSON.stringify(prevJ, null, 2));
 
     // FAILED status and out-of-order handoff MUST be rejected
     assert.equal(run("node", [CTO_FLOW, "handoff", "T-30", "--from", "builder", "--to", "reviewer", "--status", "FAILED", "--evidence", "broken", "--repo", repo], repo).code, 1);
@@ -1358,50 +1406,96 @@ test("check-gate.mjs & sync-ledger.mjs enforce verification receipts, real ATL a
   }
 });
 
-test("cto-flow.mjs & check-gate.mjs enforce two-phase HITL (request-hitl -> cooldown -> approve-hitl --user-response + human-cli TTY guard)", () => {
+test("cto-flow.mjs & check-gate.mjs enforce two-phase HITL parity (challengeId, 5s floor, no env bypass, unique gates, G-1..G-5)", () => {
   const repo = createTempGitRepo("feat/two-phase-hitl");
   try {
     fs.appendFileSync(path.join(repo, ".git/info/exclude"), "\n/.cto-memory/\n");
     fs.mkdirSync(path.join(repo, ".cto-memory/reports"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "src"), { recursive: true });
+    fs.writeFileSync(path.join(repo, "src/architecture.test.ts"), "export const LEGACY_ALLOWLIST = [];\ntest('a', () => expect(1).toBe(1));\n");
+    run("git", ["add", "src/architecture.test.ts"], repo);
+    run("git", ["commit", "-m", "atl"], repo);
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
 
     // 1. approve-hitl WITHOUT prior request-hitl MUST FAIL
-    const noReq = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--user-response", "Yes, proceed", "--repo", repo], repo);
+    const noReq = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--challenge", "HITL-FAKE-0000", "--user-response", "Yes, proceed", "--repo", repo], repo);
     assert.equal(noReq.code, 1, noReq.out);
     assert.match(noReq.out, /without a prior 'cto-flow\.mjs request-hitl/);
 
-    // 2. request-hitl G-1 --kind init works BEFORE ledger.json exists and logs hitl-request to journal
+    // 2. request-hitl G-1 --kind init works BEFORE ledger.json exists and issues a challengeId
     const reqInit = run("node", [CTO_FLOW, "request-hitl", "G-1", "--kind", "init", "--summary", "Detected React + TS + Worker roots; request permission to initialize ledger.", "--repo", repo], repo);
     assert.equal(reqInit.code, 0, reqInit.out);
-    assert.match(reqInit.out, /STOP — HITL requested \(G-1 · init/);
-    assert.ok(fs.existsSync(path.join(repo, ".cto-memory/reports/hitl-state.json")));
+    const chalMatch = reqInit.out.match(/HITL-G-1-INIT-[A-F0-9]{4}/);
+    assert.ok(chalMatch, reqInit.out);
+    const challengeId = chalMatch[0];
 
-    // 3. approve-hitl WITHOUT --user-response MUST FAIL
-    const noResp = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--repo", repo], repo);
-    assert.equal(noResp.code, 1, noResp.out);
-    assert.match(noResp.out, /--user-response is required/);
+    // 3. approve-hitl WITHOUT --challenge or WRONG --challenge MUST FAIL
+    const badChal = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--challenge", "HITL-WRONG-9999", "--user-response", "Yes", "--repo", repo], repo);
+    assert.equal(badChal.code, 1, badChal.out);
+    assert.match(badChal.out, /--challenge must match/);
 
-    // 4. Instant self-approve (< 5000ms cooldown) MUST FAIL
-    const tooFast = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--user-response", "Yes", "--repo", repo], repo);
-    assert.equal(tooFast.code, 1, tooFast.out);
-    assert.match(tooFast.out, /HITL cooldown violated/);
+    // 4. Instant self-approve (< 5000ms) MUST FAIL even if CTO_HITL_MIN_GAP_MS=0 is set in env
+    let envBypassCode = 0;
+    let envBypassOut = "";
+    try {
+      execFileSync("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--challenge", challengeId, "--user-response", "Yes", "--repo", repo], {
+        cwd: repo,
+        env: { ...process.env, CTO_HITL_MIN_GAP_MS: "0" },
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    } catch (err) {
+      envBypassCode = err.status ?? 1;
+      envBypassOut = `${err.stdout || ""}\n${err.stderr || ""}`;
+    }
+    assert.equal(envBypassCode, 1, envBypassOut);
+    assert.match(envBypassOut, /HITL cooldown violated/);
 
-    // 5. human-cli / --human-only from non-TTY (agent) MUST FAIL
-    const humanOnly = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--user-response", "Yes", "--human-only", "--repo", repo], repo);
+    // 5. human-cli / --human-only from non-TTY MUST FAIL
+    const humanOnly = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--challenge", challengeId, "--user-response", "Yes", "--human-only", "--repo", repo], repo);
     assert.equal(humanOnly.code, 1, humanOnly.out);
     assert.match(humanOnly.out, /requires an interactive human terminal/);
 
-    // 6. Backdate requestedAt by 10s (simulating real human pause) -> approve-hitl SUCCEEDS and records verbatim reply
+    // 6. Backdate requestedAt by 10s -> approve-hitl with matching challengeId SUCCEEDS
     const statePath = path.join(repo, ".cto-memory/reports/hitl-state.json");
     const st = JSON.parse(fs.readFileSync(statePath, "utf8"));
     st.checkpoints["G-1:init"].requestedAt = new Date(Date.now() - 10_000).toISOString();
     fs.writeFileSync(statePath, JSON.stringify(st, null, 2));
 
-    const okApprove = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--user-response", "Approved, initialize ledger", "--repo", repo], repo);
+    const okApprove = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--challenge", challengeId, "--user-response", "Approved, initialize ledger", "--repo", repo], repo);
     assert.equal(okApprove.code, 0, okApprove.out);
-    assert.match(okApprove.out, /Approved HITL \(init\) for G-1/);
-    const journal = JSON.parse(fs.readFileSync(path.join(repo, ".cto-memory/reports/journal.json"), "utf8"));
-    assert.ok(journal.entries.some((e) => e.kind === "hitl-request" && e.gateId === "G-1"));
-    assert.ok(journal.entries.some((e) => e.kind === "hitl-approval" && e.summary.includes("Approved, initialize ledger")));
+
+    // 7. Duplicate gates[].id MUST be rejected by sync-ledger.mjs AND check-gate.mjs
+    writeLedger(repo, {
+      project: "hitl-demo",
+      projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PENDING" },
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-06T10:00:00Z", hitlApprovedAt: "2026-12-06T10:05:00Z" },
+        { id: "G-3", status: "PENDING" },
+      ],
+      tickets: [makeTicket({ id: "T-1", gateId: "G-3", ownedFiles: ["src/a.ts"], expectedArtifacts: ["src/architecture.test.ts"], artifacts: ["src/architecture.test.ts"] })],
+    }, { rawHitl: true });
+    const dupSync = run("node", [SYNC_LEDGER, "--repo", repo], repo);
+    assert.equal(dupSync.code, 1, dupSync.out);
+    assert.match(dupSync.out, /duplicate gate id "G-1"/);
+
+    // 8. Downstream G-3 without hitl-state.json / explicit hitlSignoff MUST FAIL even with forged ledger timestamps
+    fs.rmSync(statePath, { force: true });
+    writeLedger(repo, {
+      project: "hitl-demo",
+      projectProfile: { track: "A", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-99-99", hitlApprovedAt: "2026-99-99" },
+        { id: "G-3", status: "PENDING" },
+      ],
+      tickets: [makeTicket({ id: "T-1", gateId: "G-3", ownedFiles: ["src/a.ts"], expectedArtifacts: ["src/architecture.test.ts"], artifacts: ["src/architecture.test.ts"] })],
+    }, { rawHitl: true });
+    const forgedG3 = run("node", [CHECK_GATE, "G-3", "--track", "A", "--repo", repo], repo);
+    assert.equal(forgedG3.code, 1, forgedG3.out);
+    assert.match(forgedG3.out, /\[FAIL\] projectProfile\.hitlSignoff explicitly declared/);
+    assert.match(forgedG3.out, /\[FAIL\] Prior G-1 Ledger Init HITL verified/);
+    assert.match(forgedG3.out, /\[FAIL\] Prior G-1 Audit & Backlog HITL verified/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

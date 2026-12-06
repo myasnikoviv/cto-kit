@@ -679,6 +679,105 @@ const hasAiPipeline = typeof profile.hasAiPipeline === "boolean"
 const tickets = Array.isArray(ledger?.tickets) ? ledger.tickets : [];
 const gatesArr = Array.isArray(ledger?.gates) ? ledger.gates : [];
 const gateIndex = VALID_GATES.indexOf(gateId);
+const HITL_MIN_GAP_MS = 5000;
+
+{
+  const seenGateIds = new Set();
+  const dupGates = [];
+  for (const g of gatesArr) {
+    if (g?.id) {
+      if (seenGateIds.has(g.id)) dupGates.push(g.id);
+      seenGateIds.add(g.id);
+    }
+  }
+  if (dupGates.length > 0) {
+    check("ledger.gates[] has unique gate IDs", false, `Duplicate gate id(s): ${[...new Set(dupGates)].join(", ")}`);
+  }
+}
+
+const hitlSignoffMode = String(profile?.hitlSignoff || "").toLowerCase();
+const hitlSignoffExplicit = hitlSignoffMode === "chat" || hitlSignoffMode === "human-cli";
+check(
+  "projectProfile.hitlSignoff explicitly declared (chat | human-cli)",
+  hitlSignoffExplicit,
+  hitlSignoffExplicit ? `hitlSignoff="${hitlSignoffMode}"` : 'Set projectProfile.hitlSignoff to "chat" or "human-cli" (no silent fallback)',
+);
+
+function checkTwoPhaseHitl(gateObj, targetGateId, kind, label) {
+  const hasIso = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v.trim()) && !Number.isNaN(Date.parse(v));
+  const hitlStatePath = path.join(repoRoot, ".cto-memory/reports/hitl-state.json");
+  if (!fs.existsSync(hitlStatePath)) {
+    check(label, false, `Missing .cto-memory/reports/hitl-state.json — run cto-flow.mjs request-hitl ${targetGateId} --kind ${kind}`);
+    return { ok: false, reqAt: null, appAt: null };
+  }
+  let cp = null;
+  try {
+    const st = JSON.parse(fs.readFileSync(hitlStatePath, "utf8"));
+    cp = st?.checkpoints?.[`${targetGateId}:${kind}`] || null;
+  } catch (err) {
+    check(label, false, `Invalid JSON in hitl-state.json: ${err instanceof Error ? err.message : String(err)}`);
+    return { ok: false, reqAt: null, appAt: null };
+  }
+  if (!cp || typeof cp !== "object") {
+    check(label, false, `Missing checkpoint "${targetGateId}:${kind}" in .cto-memory/reports/hitl-state.json`);
+    return { ok: false, reqAt: null, appAt: null };
+  }
+
+  const pfx = kind === "init" ? "init" : kind === "intake" ? "intake" : "hitl";
+  const ledReqAt = gateObj?.[`${pfx}RequestedAt`];
+  const ledAppAt = gateObj?.[`${pfx}ApprovedAt`];
+  const ledResp = typeof gateObj?.[`${pfx}UserResponse`] === "string" ? gateObj[`${pfx}UserResponse`].trim() : "";
+  const ledChal = typeof gateObj?.[`${pfx}ChallengeId`] === "string" ? gateObj[`${pfx}ChallengeId`].trim() : "";
+
+  const cpReqAt = cp.requestedAt;
+  const cpAppAt = cp.approvedAt;
+  const cpResp = typeof cp.userResponse === "string" ? cp.userResponse.trim() : "";
+  const cpChal = typeof cp.challengeId === "string" ? cp.challengeId.trim() : "";
+
+  const chalOk = cpChal.length >= 8 && ledChal === cpChal;
+  const reqOk = hasIso(cpReqAt) && ledReqAt === cpReqAt;
+  const appOk = hasIso(cpAppAt) && ledAppAt === cpAppAt;
+  const nowLimit = Date.now() + 5000;
+  const notFutureOk = (!reqOk || Date.parse(cpReqAt) <= nowLimit) && (!appOk || Date.parse(cpAppAt) <= nowLimit);
+  const gapOk = !reqOk || !appOk || (Date.parse(cpAppAt) - Date.parse(cpReqAt) >= HITL_MIN_GAP_MS);
+  const respOk = cpResp.length >= 2 && !/^(?:tbd|n\/a|none|pending)$/i.test(cpResp) && ledResp === cpResp;
+  const humanSignedOk = hitlSignoffMode !== "human-cli" || cp.signedBy === "human-tty";
+
+  // Verify journal.json parity (both hitl-request & hitl-approval entries containing cpChal)
+  let journalReqOk = false;
+  let journalAppOk = false;
+  const jPath = path.join(repoRoot, ".cto-memory/reports/journal.json");
+  if (fs.existsSync(jPath) && cpChal) {
+    try {
+      const jObj = JSON.parse(fs.readFileSync(jPath, "utf8"));
+      const entries = Array.isArray(jObj?.entries) ? jObj.entries : [];
+      const hasChal = (e) => `${e?.title || ""} ${e?.summary || ""} ${e?.command || ""}`.includes(cpChal);
+      journalReqOk = entries.some((e) => e && e.gateId === targetGateId && e.kind === "hitl-request" && hasChal(e));
+      journalAppOk = entries.some((e) => e && e.gateId === targetGateId && e.kind === "hitl-approval" && hasChal(e));
+    } catch { /* handled below */ }
+  }
+
+  const ok = hitlSignoffExplicit && chalOk && reqOk && appOk && notFutureOk && gapOk && respOk && humanSignedOk && journalReqOk && journalAppOk;
+  const detail = !chalOk
+    ? `ChallengeId mismatch/missing between hitl-state.json (${cpChal || "unset"}) and ledger.gates[${targetGateId}].${pfx}ChallengeId (${ledChal || "unset"})`
+    : !reqOk
+      ? `requestedAt missing or out of sync between hitl-state.json and ledger.gates[${targetGateId}].${pfx}RequestedAt`
+      : !appOk
+        ? `approvedAt missing or out of sync between hitl-state.json and ledger.gates[${targetGateId}].${pfx}ApprovedAt`
+        : !notFutureOk
+          ? `HITL timestamp is in the future (requestedAt=${cpReqAt}, approvedAt=${cpAppAt})`
+          : !gapOk
+            ? `requestedAt (${cpReqAt}) -> approvedAt (${cpAppAt}) violates >= ${HITL_MIN_GAP_MS}ms HITL cooldown`
+            : !respOk
+              ? `userResponse missing or out of sync between hitl-state.json and ledger.gates[${targetGateId}].${pfx}UserResponse`
+              : !humanSignedOk
+                ? `hitlSignoff="human-cli" requires signedBy="human-tty" in hitl-state.json (got ${cp.signedBy || "none"})`
+                : !journalReqOk || !journalAppOk
+                  ? `journal.json missing matching hitl-request (${journalReqOk}) / hitl-approval (${journalAppOk}) entry for ${cpChal}`
+                  : `Verified ${cpChal}: ${cpReqAt} -> ${cpAppAt} (${cp.signedBy || "chat-mediated"})`;
+  check(label, ok, detail);
+  return { ok, reqAt: cpReqAt, appAt: cpAppAt };
+}
 
 if (gateIndex > 0) {
   const prevGates = VALID_GATES.slice(0, gateIndex);
@@ -693,27 +792,24 @@ if (gateIndex > 0) {
     missingPrev.length ? `Must be PASSED in ledger.gates[]: ${missingPrev.join(", ")}` : `Track ${track} sequence OK`,
   );
 
-  // Enforce prior HITL approvals on Track B so downstream gates cannot bypass G-1/G-2 stops
-  const hasIso = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v.trim());
-  const missingHitl = [];
-  if (track === "B") {
-    const g1 = gatesArr.find((g) => g.id === "G-1");
-    if (g1 && g1.status === "PASSED") {
-      if (!hasIso(g1.initApprovedAt)) missingHitl.push("G-1.initApprovedAt");
-      if (!hasIso(g1.hitlApprovedAt)) missingHitl.push("G-1.hitlApprovedAt");
-      if (hasIso(g1.initApprovedAt) && hasIso(g1.hitlApprovedAt) && Date.parse(g1.initApprovedAt) > Date.parse(g1.hitlApprovedAt)) {
-        missingHitl.push("G-1.initApprovedAt>hitlApprovedAt");
-      }
-    }
-    if (gateIndex >= 2) {
-      const g2 = gatesArr.find((g) => g.id === "G-2");
-      if (g2 && g2.status === "PASSED" && !hasIso(g2.hitlApprovedAt)) {
-        missingHitl.push("G-2.hitlApprovedAt");
-      }
+  // Enforce full two-phase HITL parity on prior gates (Track A & Track B) so downstream gates cannot bypass G-1/G-2 stops
+  const g1 = gatesArr.find((g) => g.id === "G-1");
+  if (g1 && g1.status === "PASSED") {
+    const g1InitRes = checkTwoPhaseHitl(g1, "G-1", "init", "Prior G-1 Ledger Init HITL verified (hitl-state + ledger + journal parity)");
+    const g1AuditRes = checkTwoPhaseHitl(g1, "G-1", "gate", "Prior G-1 Audit & Backlog HITL verified (hitl-state + ledger + journal parity)");
+    if (g1InitRes.ok && g1AuditRes.ok && Date.parse(g1InitRes.appAt) > Date.parse(g1AuditRes.appAt)) {
+      check("Prior G-1 HITL chronological (initApprovedAt <= hitlApprovedAt)", false, `initApprovedAt (${g1InitRes.appAt}) > hitlApprovedAt (${g1AuditRes.appAt})`);
     }
   }
-  if (missingHitl.length > 0) {
-    check("Prior HITL approvals recorded in ledger.gates[]", false, `Missing HITL approval timestamp(s): ${missingHitl.join(", ")}`);
+  if (track === "B" && gateIndex >= 2) {
+    const g2 = gatesArr.find((g) => g.id === "G-2");
+    if (g2 && g2.status === "PASSED") {
+      const g2IntakeRes = checkTwoPhaseHitl(g2, "G-2", "intake", "Prior G-2 Intake Q&A HITL verified (hitl-state + ledger + journal parity)");
+      const g2GateRes = checkTwoPhaseHitl(g2, "G-2", "gate", "Prior G-2 Spec & Mockups HITL verified (hitl-state + ledger + journal parity)");
+      if (g2IntakeRes.ok && g2GateRes.ok && Date.parse(g2IntakeRes.appAt) > Date.parse(g2GateRes.appAt)) {
+        check("Prior G-2 HITL chronological (intakeApprovedAt <= hitlApprovedAt)", false, `intakeApprovedAt (${g2IntakeRes.appAt}) > hitlApprovedAt (${g2GateRes.appAt})`);
+      }
+    }
   }
 }
 
@@ -820,6 +916,7 @@ if (!fs.existsSync(journalPath)) {
         e &&
         e.gateId === gateId &&
         e.kind !== "hitl-approval" &&
+        e.kind !== "hitl-request" &&
         typeof e.skillPath === "string" &&
         !e.skillPath.includes("..") &&
         /^(?:skills|contracts|agents)\/[A-Za-z0-9._/-]+\.md(?:#L\d+(?:-L?\d+)?)?$/i.test(e.skillPath.trim()) &&
@@ -861,41 +958,6 @@ const missingExecLog = gateTickets
   .filter((t) => !t.executionLog || typeof t.executionLog.durationMin !== "number" || !Number.isFinite(t.executionLog.durationMin) || t.executionLog.durationMin <= 0)
   .map((t) => t.id);
 check(`All ${gateId} tickets have valid executionLog (durationMin > 0)`, missingExecLog.length === 0, missingExecLog.length ? `Missing/invalid durationMin: ${missingExecLog.join(", ")}` : "Complete");
-
-function checkTwoPhaseHitl(gateObj, targetGateId, kind, label) {
-  const hasIso = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v.trim()) && !Number.isNaN(Date.parse(v));
-  const hitlStatePath = path.join(repoRoot, ".cto-memory/reports/hitl-state.json");
-  let cp = null;
-  if (fs.existsSync(hitlStatePath)) {
-    try {
-      const st = JSON.parse(fs.readFileSync(hitlStatePath, "utf8"));
-      cp = st?.checkpoints?.[`${targetGateId}:${kind}`] || null;
-    } catch { /* handled via missing fields */ }
-  }
-  const reqAt = (kind === "init" ? gateObj?.initRequestedAt : gateObj?.hitlRequestedAt) || cp?.requestedAt;
-  const appAt = (kind === "init" ? gateObj?.initApprovedAt : gateObj?.hitlApprovedAt) || cp?.approvedAt;
-  const resp = String((kind === "init" ? gateObj?.initUserResponse : gateObj?.hitlUserResponse) || cp?.userResponse || "").trim();
-  const humanCliReq = String(profile?.hitlSignoff || "").toLowerCase() === "human-cli";
-  const humanSignedOk = !humanCliReq || cp?.signedBy === "human-tty";
-  const reqOk = hasIso(reqAt);
-  const appOk = hasIso(appAt);
-  const gapOk = !reqOk || !appOk || (Date.parse(appAt) - Date.parse(reqAt) >= 1000);
-  const respOk = resp.length >= 2 && !/^(?:tbd|n\/a|none|pending)$/i.test(resp);
-  const ok = reqOk && appOk && gapOk && respOk && humanSignedOk;
-  const detail = !reqOk
-    ? `Missing prior request-hitl (${targetGateId} --kind ${kind}) — run cto-flow.mjs request-hitl first`
-    : !appOk
-      ? `Missing approval (${kind === "init" ? "initApprovedAt" : "hitlApprovedAt"}) — run cto-flow.mjs approve-hitl after user replies`
-      : !gapOk
-        ? `requestedAt (${reqAt}) and approvedAt (${appAt}) violate chronological pause (>= 1s gap required)`
-        : !respOk
-          ? `Missing verbatim user response (${kind === "init" ? "initUserResponse" : "hitlUserResponse"})`
-          : !humanSignedOk
-            ? `hitlSignoff="human-cli" requires human-tty sign-off in .cto-memory/reports/hitl-state.json (got ${cp?.signedBy || "none"})`
-            : `Requested ${reqAt} -> Approved ${appAt} (${cp?.signedBy || "chat-mediated"})`;
-  check(label, ok, detail);
-  return { ok, reqAt, appAt };
-}
 
 function checkVerificationReceipt(stageLabel) {
   const receiptsPath = path.join(repoRoot, ".cto-memory/reports/verification-receipts.json");
@@ -1390,7 +1452,11 @@ if (gateId === "G-2") {
   }
 
   const g2Gate = gatesArr.find((g) => g.id === "G-2");
-  checkTwoPhaseHitl(g2Gate, "G-2", "gate", "G-2 Spec & Mockups HITL approved (two-phase request-hitl -> approve-hitl)");
+  const g2IntakeRes = checkTwoPhaseHitl(g2Gate, "G-2", "intake", "G-2 Intake Q&A HITL approved (two-phase request-hitl -> approve-hitl)");
+  const g2GateRes = checkTwoPhaseHitl(g2Gate, "G-2", "gate", "G-2 Spec & Mockups HITL approved (two-phase request-hitl -> approve-hitl)");
+  if (g2IntakeRes.ok && g2GateRes.ok && Date.parse(g2IntakeRes.appAt) > Date.parse(g2GateRes.appAt)) {
+    check("G-2 HITL checkpoints chronological (intakeApprovedAt <= hitlApprovedAt)", false, `intakeApprovedAt (${g2IntakeRes.appAt}) > hitlApprovedAt (${g2GateRes.appAt})`);
+  }
 
   const contracts = readText(".cto-memory/shared/contracts.md");
   const hasHeadings = (contracts.match(/^##\s+/gm) || []).length >= 3;
@@ -1474,15 +1540,6 @@ if (gateId === "G-3") {
     if (missingMockupPaths.length > 0) {
       check("All G-3 ticket mockupPath references exist on disk", false, `Missing: ${missingMockupPaths.join(", ")}`);
     }
-  }
-  if (track === "B" && uiScreensRequired) {
-    const g2Gate = gatesArr.find((g) => g.id === "G-2");
-    const hasHitl = typeof g2Gate?.hitlApprovedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(g2Gate.hitlApprovedAt.trim());
-    check(
-      "G-2 HITL mockup approval recorded before G-3 (gates[G-2].hitlApprovedAt)",
-      hasHitl,
-      hasHitl ? `Approved at ${g2Gate.hitlApprovedAt}` : "Missing gates[G-2].hitlApprovedAt",
-    );
   }
   checkVerificationReceipt("G-3");
   runAntiCheatAndHygieneChecks();
@@ -1660,6 +1717,9 @@ if (gateId === "G-5") {
       check("CTO Executive Summary validated (grounded data + 3 Mermaid tabs + i18n parity)", false, msg || "Run node .cto-kit/scripts/check-summary.mjs");
     }
   }
+
+  const g5Gate = gatesArr.find((g) => g.id === "G-5");
+  checkTwoPhaseHitl(g5Gate, "G-5", "gate", "G-5 Release HITL approved (two-phase request-hitl -> approve-hitl)");
 
   checkCleanGitAndDocs();
 }

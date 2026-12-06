@@ -273,7 +273,7 @@ if (cmd === "status" || cmd === "next") {
     const chainGaps = gateTickets
       .map((t) => ({ id: t.id, missing: missingChainTransitions(t) }))
       .filter((x) => x.missing.length > 0);
-    const gateJournalCount = (journal.entries || []).filter((e) => e.gateId === activeGate && e.kind !== "hitl-approval").length;
+    const gateJournalCount = (journal.entries || []).filter((e) => e.gateId === activeGate && e.kind !== "hitl-approval" && e.kind !== "hitl-request").length;
 
     console.log(`\nNext Actions for ${activeGate}:`);
     if (activeGate === "G-1" && !gates.find((x) => x.id === "G-1")?.initApprovedAt) {
@@ -462,13 +462,28 @@ if (cmd === "handoff") {
 }
 
 const hitlStatePath = path.join(repoRoot, ".cto-memory/reports/hitl-state.json");
+const HITL_MIN_GAP_MS = 5000;
+const VALID_HITL_KINDS = new Set(["init", "intake", "gate"]);
+
+function isValidHitlPair(gateId, kind) {
+  if (!HITL_GATES.includes(gateId) || !VALID_HITL_KINDS.has(kind)) return false;
+  if (kind === "init" && gateId !== "G-1") return false;
+  if (kind === "intake" && gateId !== "G-2") return false;
+  return true;
+}
+
+function hitlFieldPrefix(kind) {
+  if (kind === "init") return "init";
+  if (kind === "intake") return "intake";
+  return "hitl";
+}
 
 if (cmd === "request-hitl") {
   const gateId = String(positional[1] || "").toUpperCase();
   const kind = typeof flags.kind === "string" ? flags.kind.toLowerCase() : "gate";
   const summary = typeof flags.summary === "string" ? flags.summary.trim() : "";
-  if (!HITL_GATES.includes(gateId) || !["init", "gate"].includes(kind) || (kind === "init" && gateId !== "G-1") || summary.length < 10) {
-    console.error("Usage: cto-flow.mjs request-hitl <G-1|G-2|G-5> [--kind init|gate] --summary \"<>=10 chars presented to user>\" [--repo <path>]");
+  if (!isValidHitlPair(gateId, kind) || summary.length < 10) {
+    console.error("Usage: cto-flow.mjs request-hitl <G-1|G-2|G-5> [--kind init|intake|gate] --summary \"<>=10 chars presented to user>\" [--repo <path>]");
     process.exit(1);
   }
   const now = new Date().toISOString();
@@ -492,8 +507,9 @@ if (cmd === "request-hitl") {
   if (ledger && Array.isArray(ledger.gates)) {
     const gate = ledger.gates.find((g) => g.id === gateId);
     if (gate) {
-      if (kind === "init") gate.initRequestedAt = now;
-      else gate.hitlRequestedAt = now;
+      const pfx = hitlFieldPrefix(kind);
+      gate[`${pfx}RequestedAt`] = now;
+      gate[`${pfx}ChallengeId`] = challengeId;
       ledger.updatedAt = now;
       writeJsonAtomic(ledgerPath, ledger);
       const code = runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
@@ -511,7 +527,7 @@ if (cmd === "request-hitl") {
     title: `HITL Pause Requested (${gateId} · ${kind} · ${challengeId})`,
     skillPath: "contracts/governance-matrix.md",
     command: `node .cto-kit/scripts/cto-flow.mjs request-hitl ${gateId} --kind ${kind}`,
-    summary,
+    summary: `[${challengeId}] ${summary}`,
     contextBrief: "",
     findings: [],
     decisions: [{ decision: `Pause at ${gateId} (${kind})`, rationale: `Awaiting explicit Product Owner / User sign-off (${challengeId}).` }],
@@ -521,16 +537,17 @@ if (cmd === "request-hitl") {
   });
   syncJournal(repoRoot, journal);
   console.log(`STOP — HITL requested (${gateId} · ${kind} · ${challengeId}) at ${now}.`);
-  console.log(`After the user responds, run:\n  node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gateId} --kind ${kind} --user-response "<verbatim user reply>"`);
+  console.log(`After the user responds, run:\n  node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gateId} --kind ${kind} --challenge ${challengeId} --user-response "<verbatim user reply>"`);
   process.exit(0);
 }
 
 if (cmd === "approve-hitl") {
   const gateId = String(positional[1] || "").toUpperCase();
   const kind = typeof flags.kind === "string" ? flags.kind.toLowerCase() : "gate";
+  const challenge = typeof flags.challenge === "string" ? flags.challenge.trim() : "";
   const userResponse = typeof flags["user-response"] === "string" ? flags["user-response"].trim() : "";
-  if (!HITL_GATES.includes(gateId) || !["init", "gate"].includes(kind) || (kind === "init" && gateId !== "G-1")) {
-    console.error("Usage: cto-flow.mjs approve-hitl <G-1|G-2|G-5> [--kind init|gate] --user-response \"<verbatim user reply>\" [--human-only] [--repo <path>]");
+  if (!isValidHitlPair(gateId, kind)) {
+    console.error("Usage: cto-flow.mjs approve-hitl <G-1|G-2|G-5> [--kind init|intake|gate] --challenge <ID> --user-response \"<verbatim user reply>\" [--human-only] [--repo <path>]");
     process.exit(1);
   }
   if (userResponse.length < 2 || /^(?:tbd|n\/a|none|pending)$/i.test(userResponse)) {
@@ -538,13 +555,20 @@ if (cmd === "approve-hitl") {
     process.exit(1);
   }
   const ledger = loadJson(ledgerPath, null);
-  const state = loadJson(hitlStatePath, { checkpoints: {} });
+  const gate = ledger && Array.isArray(ledger.gates) ? ledger.gates.find((g) => g.id === gateId) : null;
+  if (kind !== "init" && (!ledger || !gate)) {
+    console.error(`Error: missing ${ledgerPath} or gate ${gateId}`);
+    process.exit(1);
+  }
+  const state = loadJson(hitlStatePath, null);
   const key = `${gateId}:${kind}`;
   const cp = state?.checkpoints?.[key];
-  const gate = ledger && Array.isArray(ledger.gates) ? ledger.gates.find((g) => g.id === gateId) : null;
-  const requestedAt = cp?.requestedAt || (kind === "init" ? gate?.initRequestedAt : gate?.hitlRequestedAt);
-  if (!requestedAt || Number.isNaN(Date.parse(requestedAt))) {
-    console.error(`Error: cannot approve ${gateId} (${kind}) without a prior 'cto-flow.mjs request-hitl ${gateId} --kind ${kind} --summary "..."' pause.`);
+  if (!cp || !cp.requestedAt || Number.isNaN(Date.parse(cp.requestedAt)) || !cp.challengeId) {
+    console.error(`Error: cannot approve ${gateId} (${kind}) without a prior 'cto-flow.mjs request-hitl ${gateId} --kind ${kind} --summary "..."' recorded in .cto-memory/reports/hitl-state.json.`);
+    process.exit(1);
+  }
+  if (!challenge || challenge !== cp.challengeId) {
+    console.error(`Error: --challenge must match the active request-hitl challengeId (${cp.challengeId}).`);
     process.exit(1);
   }
 
@@ -558,19 +582,17 @@ if (cmd === "approve-hitl") {
     process.exit(1);
   }
 
-  const minGapMs = Number.isFinite(Number(process.env.CTO_HITL_MIN_GAP_MS)) ? Number(process.env.CTO_HITL_MIN_GAP_MS) : 5000;
   const nowMs = Date.now();
-  const reqMs = Date.parse(requestedAt);
-  if (nowMs - reqMs < minGapMs) {
-    console.error(`Error: HITL cooldown violated (${nowMs - reqMs}ms < ${minGapMs}ms since request-hitl). Pause and wait for the user's actual reply before calling approve-hitl.`);
+  const reqMs = Date.parse(cp.requestedAt);
+  if (nowMs - reqMs < HITL_MIN_GAP_MS) {
+    console.error(`Error: HITL cooldown violated (${nowMs - reqMs}ms < ${HITL_MIN_GAP_MS}ms since request-hitl). Pause and wait for the user's actual reply before calling approve-hitl.`);
     process.exit(1);
   }
 
   const now = new Date(nowMs).toISOString();
   const signedBy = isTty ? "human-tty" : "chat-mediated";
-  if (!state.checkpoints || typeof state.checkpoints !== "object") state.checkpoints = {};
   state.checkpoints[key] = {
-    ...(cp || { gateId, kind, challengeId: `HITL-${gateId}-${kind.toUpperCase()}`, requestedAt, summary: "" }),
+    ...cp,
     approvedAt: now,
     userResponse,
     signedBy,
@@ -578,22 +600,15 @@ if (cmd === "approve-hitl") {
   writeJsonAtomic(hitlStatePath, state);
 
   if (ledger && gate) {
-    if (kind === "init") {
-      gate.initRequestedAt = requestedAt;
-      gate.initApprovedAt = now;
-      gate.initUserResponse = userResponse;
-    } else {
-      gate.hitlRequestedAt = requestedAt;
-      gate.hitlApprovedAt = now;
-      gate.hitlUserResponse = userResponse;
-    }
+    const pfx = hitlFieldPrefix(kind);
+    gate[`${pfx}RequestedAt`] = cp.requestedAt;
+    gate[`${pfx}ApprovedAt`] = now;
+    gate[`${pfx}UserResponse`] = userResponse;
+    gate[`${pfx}ChallengeId`] = cp.challengeId;
     ledger.updatedAt = now;
     writeJsonAtomic(ledgerPath, ledger);
     const code = runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
     if (code !== 0) process.exit(code);
-  } else if (kind !== "init") {
-    console.error(`Missing ${ledgerPath} or gate ${gateId}`);
-    process.exit(1);
   }
 
   const journal = loadJson(journalPath, { project: ledger?.project || path.basename(repoRoot), updatedAt: now, entries: [] });
@@ -603,19 +618,19 @@ if (cmd === "approve-hitl") {
     kind: "hitl-approval",
     gateId,
     timestamp: now,
-    title: `HITL Approval Recorded (${gateId} · ${kind} · ${signedBy})`,
+    title: `HITL Approval Recorded (${gateId} · ${kind} · ${cp.challengeId} · ${signedBy})`,
     skillPath: "contracts/governance-matrix.md",
-    command: `node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gateId} --kind ${kind}`,
-    summary: `Stakeholder / Product Owner approved ${gateId} (${kind}) at ${now} (${signedBy}). Verbatim response: "${userResponse}"`,
+    command: `node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gateId} --kind ${kind} --challenge ${cp.challengeId}`,
+    summary: `[${cp.challengeId}] Stakeholder / Product Owner approved ${gateId} (${kind}) at ${now} (${signedBy}). Verbatim response: "${userResponse}"`,
     contextBrief: "",
     findings: [],
-    decisions: [{ decision: `Approve ${gateId} (${kind})`, rationale: `User response (${signedBy}): "${userResponse}"` }],
+    decisions: [{ decision: `Approve ${gateId} (${kind})`, rationale: `User response (${signedBy}, ${cp.challengeId}): "${userResponse}"` }],
     ticketIds: [],
     artifacts: [".cto-memory/reports/hitl-state.json", ".cto-memory/reports/ledger-viewer.html", ".cto-memory/reports/ledger.json"],
     mermaid: "",
   });
   syncJournal(repoRoot, journal);
-  console.log(`Approved HITL (${kind}) for ${gateId} at ${now} (${signedBy}).`);
+  console.log(`Approved HITL (${kind}) for ${gateId} (${cp.challengeId}) at ${now} (${signedBy}).`);
   process.exit(0);
 }
 
