@@ -1100,6 +1100,7 @@ test("cto-flow.mjs enforces mandatory requiredChain[] handoffs, HITL approvals, 
       "gate-strip": { innerHTML: "" },
       timeline: { innerHTML: "" },
       "ticket-modal": { innerHTML: "", open: false, showModal() {} },
+      "doc-preview-modal": { innerHTML: "", open: false, showModal() {} },
     };
     const jSandbox = {
       location: { protocol: "file:" },
@@ -1109,7 +1110,12 @@ test("cto-flow.mjs enforces mandatory requiredChain[] handoffs, HITL approvals, 
         querySelectorAll: () => [],
       },
     };
-    vm.runInNewContext(`${jHelpers}\nthis._exp = { state, render, openTicketModal, resolveArtifactHref, renderChain };`, jSandbox);
+    vm.runInNewContext(`${jHelpers}\nthis._exp = { state, render, openTicketModal, openDocPreview, resolveArtifactHref, renderChain };`, jSandbox);
+    jSandbox._exp.state.previews = { "skills/ticket-flow/SKILL.md": "line 1\nline 2 target\nline 3 target\nline 4" };
+    jSandbox._exp.openDocPreview("skills/ticket-flow/SKILL.md#L2-L3");
+    assert.match(els["doc-preview-modal"].innerHTML, /doc-line hl/);
+    assert.match(els["doc-preview-modal"].innerHTML, /L2–L3/);
+    assert.match(els["doc-preview-modal"].innerHTML, /line 2 target/);
     jSandbox._exp.state.ledger = {
       gates: [{ id: "G-3", status: "PASSED" }],
       tickets: [{

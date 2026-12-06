@@ -789,7 +789,7 @@ if (!fs.existsSync(journalPath)) {
         e.kind !== "hitl-approval" &&
         typeof e.skillPath === "string" &&
         !e.skillPath.includes("..") &&
-        /^(?:skills|contracts|agents)\/[A-Za-z0-9._/-]+\.md$/i.test(e.skillPath.trim()) &&
+        /^(?:skills|contracts|agents)\/[A-Za-z0-9._/-]+\.md(?:#L\d+(?:-L?\d+)?)?$/i.test(e.skillPath.trim()) &&
         typeof e.summary === "string" &&
         e.summary.trim().length >= 10,
     );
@@ -797,8 +797,8 @@ if (!fs.existsSync(journalPath)) {
       const cb = typeof e.contextBrief === "string" ? e.contextBrief.trim() : "";
       return cb.length >= 30 && !/^(?:none|n\/a|tbd|pending|not applicable)\b/i.test(cb);
     });
-    const expectedJs = `window.__CTO_JOURNAL__ = ${JSON.stringify(journalObj)};\n`;
-    const journalJsSynced = fs.existsSync(journalDataJsPath) && fs.readFileSync(journalDataJsPath, "utf8") === expectedJs;
+    const expectedJsPrefix = `window.__CTO_JOURNAL__ = ${JSON.stringify(journalObj)};\n`;
+    const journalJsSynced = fs.existsSync(journalDataJsPath) && fs.readFileSync(journalDataJsPath, "utf8").startsWith(expectedJsPrefix);
     check(
       `Glass-Box Decision Journal records ${gateId} reasoning & invoked skill`,
       gateEntries.length > 0 && g2HasContext && journalJsSynced,

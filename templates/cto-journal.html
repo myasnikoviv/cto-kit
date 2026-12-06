@@ -85,6 +85,14 @@
     dialog#media-lightbox { max-width: 92vw; width: auto; background: #070b12; }
     .lightbox-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
     .lightbox-body img { max-width: 86vw; max-height: 78vh; border-radius: 6px; }
+    dialog#doc-preview-modal { max-width: 900px; width: 94%; }
+    .doc-code { background: #090d14; border: 1px solid var(--border); border-radius: 8px; overflow: auto; max-height: 68vh; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55; }
+    .doc-line { display: flex; gap: 12px; padding: 1px 12px; white-space: pre-wrap; word-break: break-word; }
+    .doc-line.hl { background: rgba(91,156,246,.22); border-left: 3px solid var(--accent); padding-left: 9px; }
+    .doc-ln { min-width: 36px; text-align: right; color: var(--muted); user-select: none; flex-shrink: 0; }
+    .doc-txt { color: var(--text); flex: 1; }
+    .skill-btn { background: rgba(167,139,250,.16); color: var(--purple); border: 1px solid rgba(167,139,250,.35); border-radius: 5px; padding: 2px 8px; font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; cursor: pointer; }
+    .skill-btn:hover { border-color: var(--accent); background: rgba(167,139,250,.28); }
     .empty { padding: 40px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 10px; }
   </style>
 </head>
@@ -117,9 +125,10 @@
   </main>
   <dialog id="ticket-modal"></dialog>
   <dialog id="media-lightbox"></dialog>
+  <dialog id="doc-preview-modal"></dialog>
 
   <script>
-    let state = { journal: null, ledger: null, gate: "ALL", lang: "en" };
+    let state = { journal: null, ledger: null, previews: {}, gate: "ALL", lang: "en" };
     const UI_STRINGS = {
       en: {
         brand: "Glass-Box Journal",
@@ -194,18 +203,61 @@
     const isFileLike = (s) => typeof s === "string" && (s.includes("/") || /\.[a-z0-9]{1,8}$/i.test(s.trim()));
     const isGlobLike = (s) => /[*?]/.test(String(s || ""));
     const isImageFile = (s) => /\.(?:png|jpe?g|webp|gif|svg)$/i.test(String(s || "").trim());
-    const isVideoFile = (s) => /\.(?:mp4|webm|mov)$/i.test(String(s || "").trim());
-    const isHtmlFile = (s) => /\.html?$/i.test(String(s || "").trim());
+    const isVideoFile = (s) => /\.(?:mp4|webm|mov)$/i.test(String(s || "").trim().split("#")[0]);
+    const isHtmlFile = (s) => /\.html?$/i.test(String(s || "").trim().split("#")[0]);
+    const isTextDocFile = (s) => /\.(?:md|ts|tsx|js|mjs|cjs|json|css|yml|yaml|sh|txt)$/i.test(String(s || "").trim().split("#")[0]);
+    const parseDocRef = (raw) => {
+      const s = String(raw || "").trim().replace(/\\/g, "/");
+      const m = s.match(/^([^#]+?)(?:#L(\d+)(?:-L?(\d+))?)?$/i);
+      const base = (m ? m[1] : s).replace(/^\.\//, "");
+      const start = m && m[2] ? Number(m[2]) : null;
+      const end = m && m[3] ? Number(m[3]) : start;
+      return { raw: s, base, start, end };
+    };
     const resolveArtifactHref = (raw) => {
-      const p = String(raw || "").trim().replace(/\\/g, "/");
+      const { base: p } = parseDocRef(raw);
       if (!p || isGlobLike(p)) return "#";
       if (/^(?:javascript|vbscript|data):/i.test(p) || p.startsWith("//")) return "#";
       if (/^(?:https?:|file:)/i.test(p)) return p;
       const clean = p.replace(/^\.\//, "");
+      if (/^(?:skills|contracts|agents)\//i.test(clean)) return `../../.cto-kit/${clean}`;
       if (clean.startsWith(".cto-memory/reports/")) return `./${clean.slice(".cto-memory/reports/".length)}`;
       if (p.startsWith("/")) return location.protocol === "file:" ? `file://${p}` : p;
       return `../../${clean}`;
     };
+    function openDocPreview(rawRef) {
+      const ref = parseDocRef(rawRef);
+      const modal = document.getElementById("doc-preview-modal");
+      const content = state.previews?.[ref.base];
+      const href = resolveArtifactHref(ref.base);
+      const rangeBadge = ref.start ? `L${ref.start}${ref.end && ref.end !== ref.start ? `–L${ref.end}` : ""}` : "";
+      if (typeof content !== "string") {
+        modal.innerHTML = `<div class="modal-head"><div><strong>📄 ${esc(ref.raw)}</strong></div><div style="display:flex;gap:8px;"><a class="nav-btn" href="${esc(href)}" target="_blank" rel="noopener">Open file ↗</a><button type="button" onclick="document.getElementById('doc-preview-modal').close()">✕</button></div></div><div class="modal-body"><div class="empty">Inline preview not cached in cto-journal-data.js. Click "Open file ↗" to open directly.</div></div>`;
+        if (!modal.open) modal.showModal();
+        return;
+      }
+      const lines = content.split("\n");
+      const rendered = lines.map((line, idx) => {
+        const ln = idx + 1;
+        const hl = ref.start !== null && ln >= ref.start && ln <= (ref.end ?? ref.start);
+        return `<div class="doc-line${hl ? " hl" : ""}"${hl && ln === ref.start ? ' id="doc-hl-start"' : ""}><span class="doc-ln">${ln}</span><span class="doc-txt">${esc(line)}</span></div>`;
+      }).join("");
+      modal.innerHTML = `
+        <div class="modal-head">
+          <div>
+            <div class="meta-row" style="margin-bottom:4px;">
+              <span class="tag skill">📄 ${esc(ref.base)}</span>
+              ${rangeBadge ? `<span class="tag gate">${esc(rangeBadge)}</span>` : ""}
+              <a class="nav-btn" style="padding:2px 8px;font-size:11px;" href="${esc(href)}" target="_blank" rel="noopener">Open file ↗</a>
+            </div>
+          </div>
+          <button type="button" onclick="document.getElementById('doc-preview-modal').close()">✕</button>
+        </div>
+        <div class="modal-body"><div class="doc-code">${rendered}</div></div>`;
+      if (!modal.open) modal.showModal();
+      const hlEl = modal.querySelector?.("#doc-hl-start");
+      if (hlEl?.scrollIntoView) hlEl.scrollIntoView({ block: "center" });
+    }
 
     const renderChain = (t) => {
       const chain = Array.isArray(t.requiredChain) ? t.requiredChain : [];
@@ -259,6 +311,7 @@
         const href = resolveArtifactHref(x);
         if (href === "#") return `<span class="file-chip">📄 ${esc(x)}</span>`;
         if (isImageFile(x)) return `<button type="button" class="file-chip" data-lightbox-src="${esc(href)}" data-lightbox-label="${esc(x)}">🖼 ${esc(x)}</button>`;
+        if (isTextDocFile(x)) return `<button type="button" class="file-chip" data-doc-ref="${esc(x)}">📄 ${esc(x)}</button>`;
         return `<a class="file-chip" href="${esc(href)}" target="_blank" rel="noopener">${isVideoFile(x) ? "🎬" : isHtmlFile(x) ? "🌐" : "📄"} ${esc(x)}</a>`;
       }).join("")}</div>`;
     };
@@ -335,7 +388,7 @@
               <div class="meta-row" style="margin-bottom:4px;">
                 <span class="tag gate">${esc(e.gateId)}</span>
                 <span class="tag">${esc(e.id)}</span>
-                <span class="tag skill">⚙ ${esc(e.skillPath)}</span>
+                <button type="button" class="skill-btn" data-doc-ref="${esc(e.skillPath)}">⚙ ${esc(e.skillPath)}</button>
                 ${e.command ? `<span class="tag cmd">$ ${esc(e.command)}</span>` : ""}
               </div>
               <h3 class="entry-title">${esc(e.title)}</h3>
@@ -347,7 +400,7 @@
             ${e.contextBrief ? `<div class="context-box"><h4>${esc(tUi.contextTitle)}</h4><div>${esc(e.contextBrief)}</div></div>` : ""}
             ${(() => {
               const findings = Array.isArray(e.findings) ? e.findings.filter((f) => f && typeof f === "object") : [];
-              return findings.length ? `<div class="sub-block"><h4>${esc(tUi.findingsTitle(findings.length))}</h4><table><thead><tr><th>${esc(tUi.colArea)}</th><th>${esc(tUi.colStatus)}</th><th>${esc(tUi.colObs)}</th><th>${esc(tUi.colRule)}</th></tr></thead><tbody>${findings.map((f) => `<tr><td><strong>${esc(f.area)}</strong></td><td><span class="status-pill ${esc(f.status || "PARTIAL")}">${esc(f.status || "INFO")}</span></td><td>${esc(f.observation || f.finding || "")}</td><td><code>${esc(f.rule || e.skillPath)}</code></td></tr>`).join("")}</tbody></table></div>` : "";
+              return findings.length ? `<div class="sub-block"><h4>${esc(tUi.findingsTitle(findings.length))}</h4><table><thead><tr><th>${esc(tUi.colArea)}</th><th>${esc(tUi.colStatus)}</th><th>${esc(tUi.colObs)}</th><th>${esc(tUi.colRule)}</th></tr></thead><tbody>${findings.map((f) => { const ruleStr = String(f.rule || e.skillPath || ""); const ruleHtml = isTextDocFile(ruleStr) ? `<button type="button" class="skill-btn" data-doc-ref="${esc(ruleStr)}">📄 ${esc(ruleStr)}</button>` : `<code>${esc(ruleStr)}</code>`; return `<tr><td><strong>${esc(f.area)}</strong></td><td><span class="status-pill ${esc(f.status || "PARTIAL")}">${esc(f.status || "INFO")}</span></td><td>${esc(f.observation || f.finding || "")}</td><td>${ruleHtml}</td></tr>`; }).join("")}</tbody></table></div>` : "";
             })()}
             ${(() => {
               const decisions = Array.isArray(e.decisions) ? e.decisions.filter((d) => d !== null && d !== undefined) : [];
@@ -401,6 +454,7 @@
       ]);
       state.journal = journal || { entries: [] };
       state.ledger = ledger || { gates: [], tickets: [] };
+      state.previews = window.__CTO_JOURNAL_PREVIEWS__ || {};
       document.getElementById("project-name").textContent = `Glass-Box Journal · ${state.journal.project || state.ledger.project || "project"}`;
       document.getElementById("updated-at").textContent = state.journal.updatedAt ? `Updated ${state.journal.updatedAt.slice(0, 16).replace("T", " ")}` : "Loaded";
       render();
@@ -411,6 +465,8 @@
     document.addEventListener("click", (e) => {
       const langBtn = e.target.closest("[data-lang]");
       if (langBtn) { state.lang = langBtn.dataset.lang; render(); return; }
+      const docBtn = e.target.closest("[data-doc-ref]");
+      if (docBtn) { openDocPreview(docBtn.dataset.docRef); return; }
       const lb = e.target.closest("[data-lightbox-src]");
       if (lb) { openLightbox(lb.dataset.lightboxSrc, lb.dataset.lightboxLabel || ""); return; }
       const tk = e.target.closest("[data-ticket-id]");

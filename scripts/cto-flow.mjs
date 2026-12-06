@@ -96,6 +96,53 @@ function nextJournalId(entries) {
   return `J-${String(maxNum + 1).padStart(3, "0")}`;
 }
 
+function resolvePreviewFile(repoRoot, rawRef) {
+  const clean = String(rawRef || "").trim().split("#")[0].replace(/\\/g, "/").replace(/^\.\//, "");
+  if (!clean || path.isAbsolute(clean) || clean.includes("..")) return null;
+  if (!/\.(?:md|ts|tsx|js|mjs|cjs|json|css|yml|yaml|sh|txt)$/i.test(clean)) return null;
+  const candidates = /^(?:skills|contracts|agents)\//i.test(clean)
+    ? [path.join(".cto-kit", clean), clean]
+    : [clean];
+  const rootPrefix = repoRoot.endsWith(path.sep) ? repoRoot : `${repoRoot}${path.sep}`;
+  for (const rel of candidates) {
+    const full = path.resolve(repoRoot, rel);
+    if (full.startsWith(rootPrefix) && fs.existsSync(full) && fs.statSync(full).isFile()) {
+      return { key: clean, full };
+    }
+  }
+  return null;
+}
+
+function collectJournalPreviews(repoRoot, journal) {
+  const previews = {};
+  const refs = new Set();
+  for (const e of (journal.entries || [])) {
+    if (!e || typeof e !== "object") continue;
+    if (typeof e.skillPath === "string") refs.add(e.skillPath);
+    for (const a of (Array.isArray(e.artifacts) ? e.artifacts : [])) {
+      if (typeof a === "string") refs.add(a);
+    }
+    for (const f of (Array.isArray(e.findings) ? e.findings : [])) {
+      if (f && typeof f.rule === "string") refs.add(f.rule);
+    }
+    if (e.ru && Array.isArray(e.ru.findings)) {
+      for (const f of e.ru.findings) {
+        if (f && typeof f.rule === "string") refs.add(f.rule);
+      }
+    }
+  }
+  for (const r of refs) {
+    const hit = resolvePreviewFile(repoRoot, r);
+    if (!hit || previews[hit.key] !== undefined) continue;
+    try {
+      const lines = fs.readFileSync(hit.full, "utf8").split("\n");
+      const truncated = lines.length > 500;
+      previews[hit.key] = (truncated ? [...lines.slice(0, 500), "... (truncated at 500 lines)"] : lines).join("\n");
+    } catch {}
+  }
+  return previews;
+}
+
 function syncJournal(repoRoot, preloaded = null) {
   const journalPath = path.join(repoRoot, ".cto-memory/reports/journal.json");
   const dataJsPath = path.join(repoRoot, ".cto-memory/reports/cto-journal-data.js");
@@ -110,9 +157,14 @@ function syncJournal(repoRoot, preloaded = null) {
   if (!Array.isArray(journal.entries)) journal.entries = [];
   journal.updatedAt = new Date().toISOString();
   writeJsonAtomic(journalPath, journal);
+  const previews = collectJournalPreviews(repoRoot, journal);
   const tmp = `${dataJsPath}.${process.pid}.tmp`;
   try {
-    fs.writeFileSync(tmp, `window.__CTO_JOURNAL__ = ${JSON.stringify(journal)};\n`, "utf8");
+    fs.writeFileSync(
+      tmp,
+      `window.__CTO_JOURNAL__ = ${JSON.stringify(journal)};\nwindow.__CTO_JOURNAL_PREVIEWS__ = ${JSON.stringify(previews)};\n`,
+      "utf8",
+    );
     fs.renameSync(tmp, dataJsPath);
   } catch (err) {
     try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
@@ -235,8 +287,8 @@ if (cmd === "record-step") {
     console.error("Usage: cto-flow.mjs record-step --gate <G-1..G-5> --title \"...\" --skill \"skills/.../SKILL.md\" --summary \"... (>=10 chars)\" [--command \"...\"] [--context \"...\"] [--findings '<json-array>'] [--decisions '<json-array>'] [--tickets \"T-001,T-002\"] [--mermaid \"...\"]");
     process.exit(1);
   }
-  if (skillPath.includes("..") || !/^(?:skills|contracts|agents)\/[A-Za-z0-9._/-]+\.md$/i.test(skillPath)) {
-    console.error(`Invalid --skill path "${skillPath}". Expected skills/.../*.md, contracts/.../*.md, or agents/.../*.md`);
+  if (skillPath.includes("..") || !/^(?:skills|contracts|agents)\/[A-Za-z0-9._/-]+\.md(?:#L\d+(?:-L?\d+)?)?$/i.test(skillPath)) {
+    console.error(`Invalid --skill path "${skillPath}". Expected skills/.../*.md[#L1-L20], contracts/.../*.md, or agents/.../*.md`);
     process.exit(1);
   }
   const parseArrayFlag = (name, val) => {
