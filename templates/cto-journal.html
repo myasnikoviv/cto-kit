@@ -138,6 +138,7 @@
         diagramTitle: "Architecture / Process Flow",
         prosTitle: "✓ Strengths (Pros)",
         consTitle: "⚠ Weaknesses & Risks (Cons)",
+        artifactsTitle: "Verified Artifacts & Evidence (click to open)",
         ticketsTitle: "Linked Ledger Tickets (click to inspect)",
         openLedger: "Open in Ledger ↗",
         descTitle: "Description",
@@ -164,6 +165,7 @@
         diagramTitle: "Архитектура / Поток процесса",
         prosTitle: "✓ Сильные стороны (Pros)",
         consTitle: "⚠ Слабые места и риски (Cons)",
+        artifactsTitle: "Подтверждённые артефакты и ссылки (кликните для открытия)",
         ticketsTitle: "Связанные тикеты леджера (кликните для просмотра)",
         openLedger: "Открыть в леджере ↗",
         descTitle: "Описание",
@@ -357,6 +359,7 @@
               if (!pros.length && !cons.length) return "";
               return `<div class="pros-cons-grid">${pros.length ? `<div class="pc-card pros"><h5>${esc(tUi.prosTitle)}</h5><ul>${pros.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}${cons.length ? `<div class="pc-card cons"><h5>${esc(tUi.consTitle)}</h5><ul>${cons.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}</div>`;
             })()}</div>` : ""}
+            ${Array.isArray(e.artifacts) && e.artifacts.length ? `<div class="sub-block"><h4>${esc(tUi.artifactsTitle)}</h4>${renderChips(e.artifacts)}</div>` : ""}
             ${Array.isArray(e.ticketIds) && e.ticketIds.length ? `<div class="sub-block"><h4>${esc(tUi.ticketsTitle)}</h4><div class="chip-list">${e.ticketIds.map((tid) => { const tk = ticketMap.get(tid); return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`; }).join("")}</div></div>` : ""}
           </div>
         </article>

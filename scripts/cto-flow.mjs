@@ -283,6 +283,9 @@ if (cmd === "record-step") {
     ticketIds: typeof flags.tickets === "string"
       ? flags.tickets.split(",").map((s) => s.trim()).filter(Boolean)
       : [],
+    artifacts: typeof flags.artifacts === "string"
+      ? flags.artifacts.split(",").map((s) => s.trim()).filter(Boolean)
+      : [],
     mermaid: typeof flags.mermaid === "string" ? flags.mermaid.trim() : "",
     mermaidCaption: typeof flags["mermaid-caption"] === "string" ? flags["mermaid-caption"].trim() : "",
     diagramBreakdown: (() => {
@@ -430,6 +433,7 @@ if (cmd === "approve-hitl") {
     findings: [],
     decisions: [{ decision: `Approve ${gateId} (${kind})`, rationale: "Human-in-the-loop sign-off recorded via canonical CLI." }],
     ticketIds: [],
+    artifacts: [".cto-memory/reports/ledger-viewer.html", ".cto-memory/reports/ledger.json"],
     mermaid: "",
   });
   syncJournal(repoRoot, journal);
