@@ -937,7 +937,16 @@ if (gateId === "G-1") {
     const secAuditText = readText(".cto-memory/reports/audit-security.md");
     check("G-1 security audit report (.cto-memory/reports/audit-security.md >= 60 chars)", secAuditText.trim().length >= 60, `len=${secAuditText.trim().length}`);
     const rulesMatrix = Array.isArray(ledger?.rulesMatrix) ? ledger.rulesMatrix : [];
-    check("G-1 Docs vs CI rulesMatrix[] populated in ledger.json", rulesMatrix.length > 0, `${rulesMatrix.length} rule(s) audited`);
+    const hasStrictnessRule = rulesMatrix.some((r) => /(?:strict|type[- ]?safety|contract|anti[- ]?pattern|\bany\b|enum|switch|exhaustiv|dto|design\s+pattern|inline\s+style)/i.test(String(r?.rule || "")));
+    check(
+      "G-1 Docs vs CI rulesMatrix[] populated & includes strictness/contract/anti-pattern rule",
+      rulesMatrix.length > 0 && hasStrictnessRule,
+      rulesMatrix.length === 0
+        ? "0 rule(s) audited"
+        : !hasStrictnessRule
+          ? `${rulesMatrix.length} rule(s), but missing strictness/contract/anti-pattern rule in rulesMatrix[]`
+          : `${rulesMatrix.length} rule(s) audited (incl. strictness/anti-pattern)`,
+    );
     const findingsArr = Array.isArray(ledger?.findings) ? ledger.findings : [];
     const hasDocFinding = findingsArr.some((f) => /doc|context/i.test(String(f?.area || "")));
     const ticketIdSet = new Set(tickets.map((t) => t.id));
@@ -964,10 +973,11 @@ if (gateId === "G-1") {
     const hasCodeRoots = /(?:code\s+roots?|director(?:y|ies)|module\s+map|file\s+structure|monorepo)/i.test(ctxText);
     const hasCiAudit = /(?:\bci\b|workflow|\.github\/workflows|npm\s+audit|supply[- ]chain)/i.test(ctxText);
     const hasDocAudit = /(?:doc(?:umentation)?[- ]audit|doc\s+freshness|stale\s+docs?|documentation\s+gaps?|readme)/i.test(ctxText);
+    const hasStrictnessAudit = /(?:strict(?:ness)?|anti[- ]?pattern|contract|type[- ]?safety|exhaustiv|design\s+pattern|dto|\bany\b|tsconfig|mypy)/i.test(ctxText);
     check(
-      "G-1 project-context.md documents Code Roots, CI/Supply-Chain & Documentation audit",
-      ctxText.length >= 100 && hasCodeRoots && hasCiAudit && hasDocAudit,
-      `len=${ctxText.length}, codeRoots=${hasCodeRoots}, ci=${hasCiAudit}, docAudit=${hasDocAudit}`,
+      "G-1 project-context.md documents Code Roots, CI/Supply-Chain, Documentation & Strictness/Anti-Pattern audit",
+      ctxText.length >= 100 && hasCodeRoots && hasCiAudit && hasDocAudit && hasStrictnessAudit,
+      `len=${ctxText.length}, codeRoots=${hasCodeRoots}, ci=${hasCiAudit}, docAudit=${hasDocAudit}, strictness=${hasStrictnessAudit}`,
     );
   }
   if (hasWebUi) {
@@ -1137,6 +1147,57 @@ function runAntiCheatAndHygieneChecks() {
         "UI Design-System Anti-Cheat: zero newly added inline style={{...}} in prod UI diff",
         addedInlineStyleHits.length === 0,
         addedInlineStyleHits.length ? `New inline style added in: ${addedInlineStyleHits.join(", ")}` : "Clean (0 new inline style objects)",
+      );
+    }
+  }
+  if (diffBase) {
+    const isTestOrInternal = (rel) =>
+      rel.startsWith(".cto-memory/") ||
+      rel.startsWith(".cto-kit/") ||
+      /\.d\.ts$/i.test(rel) ||
+      /(?:\.(?:test|spec)\.[A-Za-z0-9]+|_test\.(?:go|py|rs|ts|js)|(?:^|\/)test_[^/]+\.py)$/i.test(rel);
+
+    const addedFilesRes = runGit(["diff", "--name-only", "--diff-filter=A", `${diffBase}...HEAD`]);
+    if (addedFilesRes.ok && addedFilesRes.out) {
+      const godFiles = [];
+      for (const rel of addedFilesRes.out.split("\n").map((s) => s.trim()).filter(Boolean)) {
+        if (isTestOrInternal(rel)) continue;
+        if (!/\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|kt|swift|cs)$/i.test(rel)) continue;
+        const lines = readText(rel).split("\n").length;
+        if (lines > 350) godFiles.push(`${rel}(${lines}L)`);
+      }
+      check("Code Quality: zero newly added prod source files > 350 LOC", godFiles.length === 0, godFiles.length ? `God-file(s) > 350 LOC: ${godFiles.join(", ")}` : "All newly added prod files <= 350 LOC");
+    }
+
+    const diffRes = runGit(["diff", "-U0", `${diffBase}...HEAD`]);
+    if (diffRes.ok && diffRes.out) {
+      const typeEscapeHits = [];
+      let curFile = "";
+      for (const rawLine of diffRes.out.split("\n")) {
+        if (rawLine.startsWith("+++ b/")) {
+          curFile = rawLine.slice(6).trim();
+          continue;
+        }
+        if (!curFile || isTestOrInternal(curFile) || !rawLine.startsWith("+") || rawLine.startsWith("+++")) continue;
+        const code = rawLine.slice(1);
+        const trimmed = code.trim();
+        if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/i.test(curFile)) {
+          if (/@ts-(?:ignore|nocheck)\b/.test(trimmed)) {
+            typeEscapeHits.push(`${curFile}(@ts-ignore/nocheck)`);
+          } else if (!trimmed.startsWith("//") && !trimmed.startsWith("*") && (/(?::\s*any\b|\bas\s+any\b|<any>)/.test(code))) {
+            typeEscapeHits.push(`${curFile}(any)`);
+          }
+        } else if (/\.py$/i.test(curFile)) {
+          if (/#\s*type:\s*ignore\s*$/.test(trimmed)) {
+            typeEscapeHits.push(`${curFile}(bare type: ignore)`);
+          }
+        }
+      }
+      const uniqueHits = [...new Set(typeEscapeHits)];
+      check(
+        "Contract Strictness: zero newly added type escapes (any / @ts-ignore / bare type: ignore) in prod diff",
+        uniqueHits.length === 0,
+        uniqueHits.length ? `Type-escape anti-pattern(s): ${uniqueHits.join(", ")}` : "Clean (0 new type escapes)",
       );
     }
   }
@@ -1401,57 +1462,6 @@ if (gateId === "G-3") {
       hasHitl ? `Approved at ${g2Gate.hitlApprovedAt}` : "Missing gates[G-2].hitlApprovedAt",
     );
   }
-  if (baseBranch) {
-    const isTestOrInternal = (rel) =>
-      rel.startsWith(".cto-memory/") ||
-      rel.startsWith(".cto-kit/") ||
-      /\.d\.ts$/i.test(rel) ||
-      /(?:\.(?:test|spec)\.[A-Za-z0-9]+|_test\.(?:go|py|rs|ts|js)|(?:^|\/)test_[^/]+\.py)$/i.test(rel);
-
-    const addedFilesRes = runGit(["diff", "--name-only", "--diff-filter=A", `${baseBranch}...HEAD`]);
-    if (addedFilesRes.ok && addedFilesRes.out) {
-      const godFiles = [];
-      for (const rel of addedFilesRes.out.split("\n").map((s) => s.trim()).filter(Boolean)) {
-        if (isTestOrInternal(rel)) continue;
-        if (!/\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|kt|swift|cs)$/i.test(rel)) continue;
-        const lines = readText(rel).split("\n").length;
-        if (lines > 350) godFiles.push(`${rel}(${lines}L)`);
-      }
-      check("Code Quality: zero newly added prod source files > 350 LOC", godFiles.length === 0, godFiles.length ? `God-file(s) > 350 LOC: ${godFiles.join(", ")}` : "All newly added prod files <= 350 LOC");
-    }
-
-    const diffRes = runGit(["diff", "-U0", `${baseBranch}...HEAD`]);
-    if (diffRes.ok && diffRes.out) {
-      const typeEscapeHits = [];
-      let curFile = "";
-      for (const rawLine of diffRes.out.split("\n")) {
-        if (rawLine.startsWith("+++ b/")) {
-          curFile = rawLine.slice(6).trim();
-          continue;
-        }
-        if (!curFile || isTestOrInternal(curFile) || !rawLine.startsWith("+") || rawLine.startsWith("+++")) continue;
-        const code = rawLine.slice(1);
-        const trimmed = code.trim();
-        if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/i.test(curFile)) {
-          if (/@ts-(?:ignore|nocheck)\b/.test(trimmed)) {
-            typeEscapeHits.push(`${curFile}(@ts-ignore/nocheck)`);
-          } else if (!trimmed.startsWith("//") && !trimmed.startsWith("*") && (/(?::\s*any\b|\bas\s+any\b|<any>)/.test(code))) {
-            typeEscapeHits.push(`${curFile}(any)`);
-          }
-        } else if (/\.py$/i.test(curFile)) {
-          if (/#\s*type:\s*ignore\s*$/.test(trimmed)) {
-            typeEscapeHits.push(`${curFile}(bare type: ignore)`);
-          }
-        }
-      }
-      const uniqueHits = [...new Set(typeEscapeHits)];
-      check(
-        "Contract Strictness: zero newly added type escapes (any / @ts-ignore / bare type: ignore) in prod diff",
-        uniqueHits.length === 0,
-        uniqueHits.length ? `Type-escape anti-pattern(s): ${uniqueHits.join(", ")}` : "Clean (0 new type escapes)",
-      );
-    }
-  }
   checkVerificationReceipt("G-3");
   runAntiCheatAndHygieneChecks();
 }
@@ -1553,9 +1563,10 @@ if (gateId === "G-4") {
   const revReportNorm = revReportText.replace(/[*_`]/g, "");
   const revReportConflict = /(?:verdict|status)[^\n]{0,30}\b(?:FAIL|REJECT|BLOCK)\b|\b(?:blockers?|majors?)\s*:\s*[1-9]\d*/i.test(revReportNorm);
   const revReportPositive = /\b(?:PASS|PASSED|APPROVE|APPROVED|CLEAN|0\s+blockers?)\b/i.test(revReportNorm);
-  const revReportOk = revReportText.trim().length >= 80 && revReportPositive && !revReportConflict;
-  check("Review report substantive & matches clean verdict (.cto-memory/reports/review-report.md)", revReportOk,
-    !revReportText ? "Missing .cto-memory/reports/review-report.md" : `len=${revReportText.trim().length}, positive=${revReportPositive}, conflict=${revReportConflict}`);
+  const revReportQuality = /(?:solid|dry|pattern|strict|contract|type[- ]?safety|anti[- ]?pattern|dto|enum|switch)/i.test(revReportNorm);
+  const revReportOk = revReportText.trim().length >= 80 && revReportPositive && revReportQuality && !revReportConflict;
+  check("Review report substantive, checks SOLID/strictness/anti-patterns & matches clean verdict (.cto-memory/reports/review-report.md)", revReportOk,
+    !revReportText ? "Missing .cto-memory/reports/review-report.md" : `len=${revReportText.trim().length}, positive=${revReportPositive}, qualityAudit=${revReportQuality}, conflict=${revReportConflict}`);
 
   const retroTicket = gateTickets.filter((t) => t.type === "retrospective").slice(-1)[0];
   check("Milestone Retrospective ticket DONE", Boolean(retroTicket), retroTicket ? `${retroTicket.id} DONE` : "Missing type=\"retrospective\" ticket");

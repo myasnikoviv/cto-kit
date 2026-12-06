@@ -182,7 +182,7 @@ test("check-gate.mjs G-1 rejects false-positive search.test.ts and enforces 3 au
     fs.mkdirSync(path.join(repo, ".cto-memory/reports"), { recursive: true });
     fs.writeFileSync(
       path.join(repo, ".cto-memory/shared/project-context.md"),
-      "# Project Context\n\n## Code Roots & CI Audit\nScanned src/ and CI workflows; npm audit verified 0 high vulnerabilities. Documentation & Doc-Audit checked across 5 axes.\n",
+      "# Project Context\n\n## Code Roots, CI & Strictness Audit\nScanned src/ and CI workflows; npm audit verified 0 high vulnerabilities. Audited strict contracts and anti-patterns (enums, exhaustive switch). Documentation & Doc-Audit checked across 5 axes.\n",
     );
     fs.writeFileSync(
       path.join(repo, ".cto-memory/reports/audit-security.md"),
@@ -220,7 +220,10 @@ test("check-gate.mjs G-1 rejects false-positive search.test.ts and enforces 3 au
     writeLedger(repo, {
       project: "demo",
       projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false },
-      rulesMatrix: [{ rule: "Layer isolation", status: "ENFORCED" }],
+      rulesMatrix: [
+        { rule: "Layer isolation", status: "ENFORCED" },
+        { rule: "Strict contracts & zero any anti-patterns", status: "ENFORCED" },
+      ],
       findings: [{ id: "F-1", area: "Documentation & Context", finding: "ATL added", horizon: "Now", status: "DONE", ticketId: "T-03" }],
       gates: [{ id: "G-1", status: "PENDING", baselineSha, initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T12:00:00Z" }],
       tickets: [
@@ -453,7 +456,7 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
     assert.match(g1Fail.out, /\[FAIL\] G-1 Docs vs CI rulesMatrix\[\] populated/);
 
     // Add substantive ## UI & Design System + Code Roots/CI + 3 audit tickets + rulesMatrix + findings + baselineSha + HITL -> G-1 PASS
-    fs.appendFileSync(path.join(repo, ".cto-memory/shared/project-context.md"), "\n## Code Roots & CI\nAudited src/ and CI workflows, npm audit clean, Doc-Audit verified.\n\n## UI & Design System\nUses src/scene/tokens.css variables and dedicated route stylesheets (like admin.css); zero inline styles.\n");
+    fs.appendFileSync(path.join(repo, ".cto-memory/shared/project-context.md"), "\n## Code Roots, CI & Strictness\nAudited src/ and CI workflows, npm audit clean, Doc-Audit verified, strict contracts and anti-patterns checked.\n\n## UI & Design System\nUses src/scene/tokens.css variables and dedicated route stylesheets (like admin.css); zero inline styles.\n");
     writeLedger(repo, {
       project: "demo-ui",
       projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
@@ -861,7 +864,7 @@ test("check-gate.mjs G-4 (hasWebUi) rejects fake PNGs, negated/contradictory UC-
     // Fake 9-byte non-PNG file
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/screenshots/ui.png"), "PNG_BYTES");
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/security-report.md"), "# Security Red-Team Report\n\nVerdict: PASS. Verified CORS, input validation, PII scrubbing, and fail-closed boundaries with 0 blockers and 0 majors.\n");
-    fs.writeFileSync(path.join(repo, ".cto-memory/reports/review-report.md"), "# Independent Code Review\n\nVerdict: PASS. Verified architecture boundaries, test coverage, and zero inline styles with 0 blockers and 0 majors.\n");
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/review-report.md"), "# Independent Code Review\n\nVerdict: PASS. Verified SOLID/DRY, strict contracts & anti-pattern hygiene, architecture boundaries, test coverage, and zero inline styles with 0 blockers and 0 majors.\n");
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/retrospective.md"), "# Milestone Retrospective\n\nCompleted T-10..T-13 cleanly; key lesson is to enforce contract schemas early and track deferred backlog items explicitly.\n");
     // Adversarial report: plain bullet UC-1 with indented FAIL, UC-2 contradictory PASS+FAIL, Visual Acceptance "Unable to pass"
     fs.writeFileSync(
@@ -1277,8 +1280,9 @@ test("check-gate.mjs & sync-ledger.mjs enforce verification receipts, real ATL a
     assert.equal(g1Bad.code, 1, g1Bad.out);
     assert.match(g1Bad.out, /\[FAIL\] G-1 ATL test contains executable assertions/);
     assert.match(g1Bad.out, /\[FAIL\] G-1 verification receipt on current HEAD/);
+    assert.match(g1Bad.out, /\[FAIL\] G-1 Docs vs CI rulesMatrix\[\] populated & includes strictness\/contract\/anti-pattern rule/);
     assert.match(g1Bad.out, /\[FAIL\] G-1 Production Readiness findings\[\] populated/);
-    assert.match(g1Bad.out, /\[FAIL\] G-1 project-context\.md documents Code Roots, CI\/Supply-Chain & Documentation audit/);
+    assert.match(g1Bad.out, /\[FAIL\] G-1 project-context\.md documents Code Roots, CI\/Supply-Chain, Documentation & Strictness\/Anti-Pattern audit/);
     assert.match(g1Bad.out, /\[FAIL\] G-1 Audit & Backlog HITL approved chronologically/);
 
     // Newly added prod file > 350 LOC + loose `any` / `@ts-ignore` must fail G-3
@@ -1332,7 +1336,7 @@ test("check-gate.mjs & sync-ledger.mjs enforce verification receipts, real ATL a
     const g4Bad = run("node", [CHECK_GATE, "G-4", "--repo", repo], repo);
     assert.equal(g4Bad.code, 1, g4Bad.out);
     assert.match(g4Bad.out, /\[FAIL\] Security report substantive & matches PASS verdict/);
-    assert.match(g4Bad.out, /\[FAIL\] Review report substantive & matches clean verdict/);
+    assert.match(g4Bad.out, /\[FAIL\] Review report substantive, checks SOLID\/strictness\/anti-patterns & matches clean verdict/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }
