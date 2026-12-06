@@ -1130,18 +1130,21 @@ test("cto-flow.mjs enforces mandatory requiredChain[] handoffs, HITL approvals, 
         findings: "not-an-array",
         decisions: [null, { decision: "Ship", rationale: "Safe" }],
         mermaid: "flowchart LR\n  A --> B",
-        mermaidCaption: "English diagram explanation",
-        ru: { title: "Заголовок RU", mermaidCaption: "Пояснение схемы на русском" },
+        diagramBreakdown: { howItWorks: "English flow", pros: ["Strong isolation"], cons: ["Direct stream"] },
+        ru: { title: "Заголовок RU", diagramBreakdown: { howItWorks: "Поток на русском", pros: ["Сильная изоляция"], cons: ["Прямой стрим"] } },
         ticketIds: ["T-30"],
       }],
     };
     jSandbox._exp.render();
     assert.doesNotMatch(els.timeline.innerHTML, /<script>xss<\/script>/);
-    assert.match(els.timeline.innerHTML, /English diagram explanation/);
+    assert.match(els.timeline.innerHTML, /English flow/);
+    assert.match(els.timeline.innerHTML, /pc-card pros/);
+    assert.match(els.timeline.innerHTML, /Strong isolation/);
     jSandbox._exp.state.lang = "ru";
     jSandbox._exp.render();
     assert.match(els.timeline.innerHTML, /Заголовок RU/);
-    assert.match(els.timeline.innerHTML, /Пояснение схемы на русском/);
+    assert.match(els.timeline.innerHTML, /Поток на русском/);
+    assert.match(els.timeline.innerHTML, /Сильная изоляция/);
     jSandbox._exp.openTicketModal("T-30");
     assert.match(els["ticket-modal"].innerHTML, /status-pill GAP">FAILED/);
     assert.doesNotMatch(els["ticket-modal"].innerHTML, /✓ builder/);

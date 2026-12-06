@@ -53,6 +53,14 @@
     .mermaid-box { background: #090d14; border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; }
     .mermaid-box pre { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--cyan); white-space: pre-wrap; }
     .mermaid-caption { margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: rgba(255,255,255,.03); border-left: 3px solid var(--accent); font-size: 12.5px; line-height: 1.5; color: var(--text); }
+    .pros-cons-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 10px; }
+    .pc-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    .pc-card.pros { border-left: 3px solid var(--pass); }
+    .pc-card.cons { border-left: 3px solid var(--gap); }
+    .pc-card h5 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    .pc-card.pros h5 { color: var(--pass); }
+    .pc-card.cons h5 { color: var(--gap); }
+    .pc-card ul { margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 4px; }
     .lang-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
     .lang-btn { border: 0; border-radius: 0; padding: 6px 10px; font-weight: 700; background: var(--surface2); color: var(--muted); }
     .lang-btn.active { background: var(--accent); color: #0b0f17; }
@@ -128,6 +136,8 @@
         colRule: "Rule / Skill",
         decisionsTitle: (n) => `Decisions & Rationale (${n})`,
         diagramTitle: "Architecture / Process Flow",
+        prosTitle: "✓ Strengths (Pros)",
+        consTitle: "⚠ Weaknesses & Risks (Cons)",
         ticketsTitle: "Linked Ledger Tickets (click to inspect)",
         openLedger: "Open in Ledger ↗",
         descTitle: "Description",
@@ -152,6 +162,8 @@
         colRule: "Правило / Скилл",
         decisionsTitle: (n) => `Принятые решения и обоснование (${n})`,
         diagramTitle: "Архитектура / Поток процесса",
+        prosTitle: "✓ Сильные стороны (Pros)",
+        consTitle: "⚠ Слабые места и риски (Cons)",
         ticketsTitle: "Связанные тикеты леджера (кликните для просмотра)",
         openLedger: "Открыть в леджере ↗",
         descTitle: "Описание",
@@ -339,7 +351,12 @@
               const decisions = Array.isArray(e.decisions) ? e.decisions.filter((d) => d !== null && d !== undefined) : [];
               return decisions.length ? `<div class="sub-block"><h4>${esc(tUi.decisionsTitle(decisions.length))}</h4><div class="decision-list">${decisions.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${esc(typeof d === "object" ? d.decision : d)}</strong>${typeof d === "object" && d.rationale ? ` — <span style="color:var(--muted)">${esc(d.rationale)}</span>` : ""}</span></div>`).join("")}</div></div>` : "";
             })()}
-            ${e.mermaid ? `<div class="sub-block"><h4>${esc(tUi.diagramTitle)}</h4><div class="mermaid-box"><pre class="mermaid">${esc(e.mermaid)}</pre></div>${e.mermaidCaption ? `<div class="mermaid-caption">${esc(e.mermaidCaption)}</div>` : ""}</div>` : ""}
+            ${e.mermaid ? `<div class="sub-block"><h4>${esc(tUi.diagramTitle)}</h4><div class="mermaid-box"><pre class="mermaid">${esc(e.mermaid)}</pre></div>${e.diagramBreakdown?.howItWorks ? `<div class="mermaid-caption">${esc(e.diagramBreakdown.howItWorks)}</div>` : (e.mermaidCaption ? `<div class="mermaid-caption">${esc(e.mermaidCaption)}</div>` : "")}${(() => {
+              const pros = Array.isArray(e.diagramBreakdown?.pros) ? e.diagramBreakdown.pros.filter((x) => typeof x === "string" && x.trim()) : [];
+              const cons = Array.isArray(e.diagramBreakdown?.cons) ? e.diagramBreakdown.cons.filter((x) => typeof x === "string" && x.trim()) : [];
+              if (!pros.length && !cons.length) return "";
+              return `<div class="pros-cons-grid">${pros.length ? `<div class="pc-card pros"><h5>${esc(tUi.prosTitle)}</h5><ul>${pros.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}${cons.length ? `<div class="pc-card cons"><h5>${esc(tUi.consTitle)}</h5><ul>${cons.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}</div>`;
+            })()}</div>` : ""}
             ${Array.isArray(e.ticketIds) && e.ticketIds.length ? `<div class="sub-block"><h4>${esc(tUi.ticketsTitle)}</h4><div class="chip-list">${e.ticketIds.map((tid) => { const tk = ticketMap.get(tid); return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span><strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`; }).join("")}</div></div>` : ""}
           </div>
         </article>

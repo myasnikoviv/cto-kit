@@ -285,6 +285,20 @@ if (cmd === "record-step") {
       : [],
     mermaid: typeof flags.mermaid === "string" ? flags.mermaid.trim() : "",
     mermaidCaption: typeof flags["mermaid-caption"] === "string" ? flags["mermaid-caption"].trim() : "",
+    diagramBreakdown: (() => {
+      if (flags["diagram-breakdown"] === undefined) return undefined;
+      try {
+        const parsed = JSON.parse(String(flags["diagram-breakdown"]));
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          console.error("--diagram-breakdown must be a JSON object { howItWorks?, pros?: [], cons?: [] }");
+          process.exit(1);
+        }
+        return parsed;
+      } catch (err) {
+        console.error(`Invalid JSON for --diagram-breakdown: ${err.message}`);
+        process.exit(1);
+      }
+    })(),
     ru: (() => {
       if (flags.ru === undefined) return undefined;
       try {
