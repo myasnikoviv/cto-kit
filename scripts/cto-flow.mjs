@@ -748,6 +748,7 @@ if (cmd === "request-hitl") {
     }
   }
 
+  const summaryRu = typeof flags["summary-ru"] === "string" ? flags["summary-ru"].trim() : "";
   const journal = loadJson(journalPath, { project: ledger?.project || path.basename(repoRoot), updatedAt: now, entries: [] });
   if (!Array.isArray(journal.entries)) journal.entries = [];
   journal.entries.push({
@@ -765,6 +766,11 @@ if (cmd === "request-hitl") {
     ticketIds: [],
     artifacts: [".cto-memory/reports/hitl-state.json", ".cto-memory/reports/cto-journal.html"],
     mermaid: "",
+    ru: {
+      title: `Запрошена остановка HITL (${gateId} · ${kind} · ${challengeId})`,
+      summary: summaryRu ? `[${challengeId}] ${summaryRu}` : `[${challengeId}] Запрошено подтверждение владельца продукта на этапе ${gateId} (${kind}): ${summary}`,
+      decisions: [{ decision: `Пауза на этапе ${gateId} (${kind})`, rationale: `Ожидание явного подтверждения от владельца продукта / пользователя (${challengeId}).` }],
+    },
   });
   syncJournal(repoRoot, journal);
   console.log(`STOP — HITL requested (${gateId} · ${kind} · ${challengeId}) at ${now}.`);
@@ -863,6 +869,11 @@ if (cmd === "approve-hitl") {
     ticketIds: [],
     artifacts: [".cto-memory/reports/hitl-state.json", ".cto-memory/reports/ledger-viewer.html", ".cto-memory/reports/ledger.json"],
     mermaid: "",
+    ru: {
+      title: `Зафиксировано одобрение HITL (${gateId} · ${kind} · ${cp.challengeId} · ${signedBy})`,
+      summary: `[${cp.challengeId}] Владелец продукта одобрил этап ${gateId} (${kind}) в ${now} (${signedBy}). Дословный ответ: «${userResponse}»`,
+      decisions: [{ decision: `Одобрить ${gateId} (${kind})`, rationale: `Ответ пользователя (${signedBy}, ${cp.challengeId}): «${userResponse}»` }],
+    },
   });
   syncJournal(repoRoot, journal);
   console.log(`Approved HITL (${kind}) for ${gateId} (${cp.challengeId}) at ${now} (${signedBy}).`);

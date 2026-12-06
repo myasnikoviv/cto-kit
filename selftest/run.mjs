@@ -1617,6 +1617,34 @@ test("check-artifacts.mjs catches Mermaid v11 syntax errors (unquoted parens in 
     const good = run("node", [CHECK_ARTIFACTS, "--repo", repo], repo);
     assert.equal(good.code, 0, good.out);
     assert.match(good.out, /Artifact compilation & syntax check PASSED/);
+
+    // Partial bilingual journal (J-001 has ru{}, J-002 missing ru{}) MUST FAIL; mixed Cyrillic + Latin technical terms MUST PASS
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/journal.json"),
+      JSON.stringify({
+        project: "demo",
+        entries: [
+          { id: "J-001", title: "Audit", summary: "Ran ATL.", ru: { title: "Аудит ATL", summary: "Проверен React 19 и Worker." } },
+          { id: "J-002", title: "HITL Pause", summary: "Waiting for approval." },
+        ],
+      }),
+    );
+    const partialRu = run("node", [CHECK_ARTIFACTS, "--repo", repo], repo);
+    assert.equal(partialRu.code, 1, partialRu.out);
+    assert.match(partialRu.out, /Localization parity error in \.cto-memory\/reports\/journal\.json\[J-002\]/);
+
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/journal.json"),
+      JSON.stringify({
+        project: "demo",
+        entries: [
+          { id: "J-001", title: "Audit", summary: "Ran ATL.", ru: { title: "Аудит ATL", summary: "Проверен React 19 и Worker." } },
+          { id: "J-002", title: "HITL Pause", summary: "Waiting for approval.", ru: { title: "Пауза HITL", summary: "Ожидание подтверждения для G-1." } },
+        ],
+      }),
+    );
+    const fullRu = run("node", [CHECK_ARTIFACTS, "--repo", repo], repo);
+    assert.equal(fullRu.code, 0, fullRu.out);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

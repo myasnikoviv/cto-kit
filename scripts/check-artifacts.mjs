@@ -133,6 +133,55 @@ function scanMarkdownMermaid(absPath, relLabel) {
   }
 }
 
+function hasCyrillic(s) {
+  return /[\u0400-\u04FF]/.test(String(s || ""));
+}
+
+function validateJournalLocalization(entries, rel) {
+  const hasAnyRu = entries.some((e) => e && e.ru && typeof e.ru === "object");
+  if (!hasAnyRu) return;
+  for (const je of entries) {
+    if (!je || typeof je !== "object") continue;
+    const id = je.id || "?";
+    checkedCount += 1;
+    if (!je.ru || typeof je.ru !== "object") {
+      errors.push(`Localization parity error in ${rel}[${id}]: missing ru{} block while journal is bilingual`);
+      continue;
+    }
+    const ru = je.ru;
+    if (typeof je.title === "string" && je.title.trim()) {
+      if (typeof ru.title !== "string" || !ru.title.trim() || ru.title.trim() === je.title.trim() || !hasCyrillic(ru.title)) {
+        errors.push(`Localization parity error in ${rel}[${id}].ru.title: must be translated (distinct from EN and contain Cyrillic; technical Latin terms allowed)`);
+      }
+    }
+    if (typeof je.summary === "string" && je.summary.trim()) {
+      if (typeof ru.summary !== "string" || !ru.summary.trim() || ru.summary.trim() === je.summary.trim() || !hasCyrillic(ru.summary)) {
+        errors.push(`Localization parity error in ${rel}[${id}].ru.summary: must be translated (distinct from EN and contain Cyrillic; technical Latin terms allowed)`);
+      }
+    }
+    if (Array.isArray(je.decisions) && je.decisions.length > 0) {
+      if (!Array.isArray(ru.decisions) || ru.decisions.length !== je.decisions.length) {
+        errors.push(`Localization parity error in ${rel}[${id}].ru.decisions: expected ${je.decisions.length} translated item(s)`);
+      } else if (!ru.decisions.every((d) => d && hasCyrillic(`${d.decision || ""} ${d.rationale || ""}`))) {
+        errors.push(`Localization parity error in ${rel}[${id}].ru.decisions: every decision must include Cyrillic translation`);
+      }
+    }
+    if (Array.isArray(je.findings) && je.findings.length > 0) {
+      if (!Array.isArray(ru.findings) || ru.findings.length !== je.findings.length) {
+        errors.push(`Localization parity error in ${rel}[${id}].ru.findings: expected ${je.findings.length} translated item(s)`);
+      } else if (!ru.findings.every((f) => f && hasCyrillic(`${f.area || ""} ${f.observation || ""}`))) {
+        errors.push(`Localization parity error in ${rel}[${id}].ru.findings: every finding must include Cyrillic translation`);
+      }
+    }
+    if (je.diagramBreakdown && typeof je.diagramBreakdown === "object") {
+      const rb = ru.diagramBreakdown;
+      if (!rb || typeof rb !== "object" || !hasCyrillic(rb.howItWorks)) {
+        errors.push(`Localization parity error in ${rel}[${id}].ru.diagramBreakdown: missing translated howItWorks`);
+      }
+    }
+  }
+}
+
 // 1. Scan .cto-memory/reports/
 const reportsDir = path.join(repoRoot, ".cto-memory/reports");
 if (fs.existsSync(reportsDir)) {
@@ -148,6 +197,7 @@ if (fs.existsSync(reportsDir)) {
               validateMermaid(je.mermaid, `${rel}[${je.id || "?"}].mermaid`);
             }
           }
+          validateJournalLocalization(parsed.entries, rel);
         }
       } else if (entry.name.endsWith(".js")) {
         const code = fs.readFileSync(abs, "utf8");
