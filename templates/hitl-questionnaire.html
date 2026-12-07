@@ -262,6 +262,29 @@
     </div>
   </div>
 
+  <!-- Ticket Preview Modal -->
+  <div class="modal fade" id="ticketPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content bg-dark border-secondary">
+        <div class="modal-header border-secondary">
+          <div class="d-flex align-items-center flex-wrap gap-2">
+            <span class="badge text-bg-primary mono" id="tpId"></span>
+            <h5 class="modal-title mb-0 fs-6" id="tpTitle"></h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="tpBody"></div>
+        <div class="modal-footer border-secondary d-flex justify-content-between">
+          <span class="small text-secondary" id="tpMeta"></span>
+          <div class="d-flex gap-2">
+            <a href="ledger-viewer.html" target="_blank" class="btn btn-sm btn-outline-info" id="tpOpenLedgerBtn">Open in Ledger Viewer ↗</a>
+            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Lightbox Dialog -->
   <dialog id="lightboxDialog" class="lightbox-dialog">
     <div class="d-flex justify-content-between align-items-center mb-2 gap-3">
@@ -439,10 +462,15 @@
 
     function linkify(text) {
       let html = esc(text);
-      // Linkify Ticket / Epic IDs: T-001, B-022, E-005, UC-1
-      html = html.replace(/\b((?:T|B|E)-\d{3,4})\b/g, (m, id) =>
-        `<a class="ticket-link" href="ledger-viewer.html#ticket=${encodeURIComponent(id)}" target="_blank" title="Open ${id} in Ledger">${id}</a>`
-      );
+      const tmap = DATA.tickets || {};
+      // Linkify Ticket / Epic IDs: T-001, B-022, E-005
+      html = html.replace(/\b((?:T|B|E)-\d{3,4})\b/g, (m, id) => {
+        const tk = tmap[id.toUpperCase()];
+        const tip = tk
+          ? `${tk.id} [${[tk.priority, tk.points != null ? `${tk.points}pt` : "", tk.status].filter(Boolean).join(" · ")}]: ${tk.title}`
+          : `Open ${id} in Ledger`;
+        return `<a class="ticket-link" href="ledger-viewer.html?ticket=${encodeURIComponent(id)}" data-ticket-id="${esc(id)}" title="${esc(tip)}">${id}</a>`;
+      });
       // Linkify relative repo file paths like src/foo/bar.ts or docs/SPEC.md or .cto-memory/...
       html = html.replace(/(^|[\s(`'"])((?:\.cto-memory|docs|src|server|worker|scripts|tests)\/[A-Za-z0-9._\-\/]+(?:\.[A-Za-z0-9]+)?)/g, (m, pfx, rel) => {
         const href = DATA.repoFileBase ? `${DATA.repoFileBase}/${rel}` : `../../${rel}`;
@@ -450,6 +478,52 @@
       });
       return html;
     }
+
+    function openTicketPreview(id) {
+      const tk = (DATA.tickets || {})[String(id || "").toUpperCase()];
+      const ledgerUrl = `ledger-viewer.html?ticket=${encodeURIComponent(id)}`;
+      if (!tk || !window.bootstrap?.Modal) {
+        window.open(ledgerUrl, "_blank");
+        return;
+      }
+      document.getElementById("tpId").textContent = tk.id;
+      document.getElementById("tpTitle").textContent = tk.title || tk.id;
+      document.getElementById("tpOpenLedgerBtn").href = ledgerUrl;
+      document.getElementById("tpOpenLedgerBtn").textContent = lang === "ru" ? "Открыть в Ledger Viewer ↗" : "Open in Ledger Viewer ↗";
+
+      const badges = [
+        tk.status ? `<span class="badge text-bg-secondary">${esc(tk.status)}</span>` : "",
+        tk.priority ? `<span class="badge text-bg-warning text-dark">${esc(tk.priority)}</span>` : "",
+        tk.points != null ? `<span class="badge text-bg-info text-dark">${esc(tk.points)} pt</span>` : "",
+        tk.gateId ? `<span class="badge text-bg-primary">${esc(tk.gateId)}</span>` : "",
+        tk.type ? `<span class="badge text-bg-dark border border-secondary mono">${esc(tk.type)}</span>` : "",
+        tk.parentId ? `<span class="badge text-bg-dark border border-info mono">Epic: ${esc(tk.parentId)}</span>` : "",
+      ].filter(Boolean).join(" ");
+
+      let body = `<div class="d-flex flex-wrap gap-2 mb-3">${badges}</div>`;
+      if (tk.description) {
+        body += `<p class="small mb-3" style="line-height:1.55;">${esc(tk.description)}</p>`;
+      }
+      if (Array.isArray(tk.scope) && tk.scope.length) {
+        body += `<div class="mb-3"><div class="muted-label text-uppercase fw-semibold mb-1">Scope</div><ul class="small mb-0 ps-3">${tk.scope.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>`;
+      }
+      if (Array.isArray(tk.acceptanceCriteria) && tk.acceptanceCriteria.length) {
+        body += `<div class="mb-3"><div class="muted-label text-uppercase fw-semibold mb-1">Acceptance Criteria</div><ul class="small mb-0 ps-3">${tk.acceptanceCriteria.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>`;
+      }
+      if (Array.isArray(tk.artifacts) && tk.artifacts.length) {
+        body += `<div class="d-flex flex-wrap gap-2 pt-2 border-top border-secondary border-opacity-50">${tk.artifacts.map((a) => `<span class="badge text-bg-dark border border-secondary mono">${esc(a)}</span>`).join("")}</div>`;
+      }
+      document.getElementById("tpBody").innerHTML = body;
+      document.getElementById("tpMeta").textContent = tk.owner ? `Owner: ${tk.owner}` : "";
+      window.bootstrap.Modal.getOrCreateInstance(document.getElementById("ticketPreviewModal")).show();
+    }
+
+    document.addEventListener("click", (ev) => {
+      const a = ev.target.closest("a.ticket-link[data-ticket-id]");
+      if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
+      ev.preventDefault();
+      openTicketPreview(a.getAttribute("data-ticket-id"));
+    });
 
     function updateDictationLabel() {
       const el = document.getElementById("dictationStatusLabel");
@@ -631,7 +705,9 @@
         html += `<div class="d-flex flex-wrap align-items-center gap-2 pt-2 border-top border-secondary border-opacity-50">
           <span class="muted-label text-uppercase fw-semibold me-1">${esc(t("artifactsHeading"))}:</span>`;
         for (const tid of tickets) {
-          html += `<a class="ticket-link" href="ledger-viewer.html#ticket=${encodeURIComponent(tid)}" target="_blank">${esc(tid)}</a>`;
+          const tk = (DATA.tickets || {})[String(tid || "").toUpperCase()];
+          const tip = tk ? `${tk.id} [${[tk.priority, tk.status].filter(Boolean).join(" · ")}]: ${tk.title}` : `Open ${tid}`;
+          html += `<a class="ticket-link" href="ledger-viewer.html?ticket=${encodeURIComponent(tid)}" data-ticket-id="${esc(tid)}" title="${esc(tip)}">${esc(tid)}</a>`;
         }
         for (const art of artifacts) {
           const href = DATA.repoFileBase ? `${DATA.repoFileBase}/${art}` : `../../${art}`;

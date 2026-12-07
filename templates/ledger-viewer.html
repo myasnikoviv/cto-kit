@@ -251,10 +251,15 @@
       render();
       if (!initialDeepLinkHandled) {
         initialDeepLinkHandled = true;
-        const ticketParam = new URLSearchParams(location.search).get("ticket");
+        const hashMatch = (location.hash || "").match(/^#ticket=(.+)$/);
+        const ticketParam = new URLSearchParams(location.search).get("ticket") || (hashMatch ? decodeURIComponent(hashMatch[1]) : "");
         if (ticketParam) openModal(ticketParam.trim());
       }
     }
+    window.addEventListener("hashchange", () => {
+      const m = (location.hash || "").match(/^#ticket=(.+)$/);
+      if (m) openModal(decodeURIComponent(m[1]).trim());
+    });
 
     function filteredTickets() {
       const tickets = state.data?.tickets || [];

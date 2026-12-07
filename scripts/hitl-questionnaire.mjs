@@ -424,6 +424,26 @@ export function generateHitlQuestionnaire({
     ? preferredLocale
     : (summaryRu || contextBriefRu || srcBrief.locales?.ru || srcBrief.ru ? "ru" : "en");
 
+  const ticketMap = {};
+  for (const tk of Array.isArray(ledger?.tickets) ? ledger.tickets : []) {
+    if (!tk || !tk.id) continue;
+    ticketMap[String(tk.id).toUpperCase()] = {
+      id: tk.id,
+      title: tk.title || "",
+      status: tk.status || "",
+      priority: tk.priority || "",
+      points: tk.points ?? null,
+      gateId: tk.gateId || "",
+      type: tk.type || "",
+      parentId: tk.parentId || "",
+      owner: tk.owner || "",
+      description: tk.description || "",
+      scope: Array.isArray(tk.scope) ? tk.scope : [],
+      acceptanceCriteria: Array.isArray(tk.acceptanceCriteria) ? tk.acceptanceCriteria : [],
+      artifacts: Array.isArray(tk.artifacts) ? tk.artifacts : [],
+    };
+  }
+
   const payload = {
     project: ledger?.project || path.basename(repoRoot),
     repoFileBase: `file://${repoRoot.replace(/\\/g, "/")}`,
@@ -436,6 +456,7 @@ export function generateHitlQuestionnaire({
     defaultLang,
     availableLocales: Object.keys(locales),
     locales,
+    tickets: ticketMap,
     // Keep top-level EN fields for backward compatibility
     summary: locales.en.summary,
     summaryRu: locales.ru?.summary || summaryRu || "",
