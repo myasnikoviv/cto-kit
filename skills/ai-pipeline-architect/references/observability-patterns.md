@@ -7,10 +7,12 @@ All AI calls emit structured metrics through one interface (`traceId`, `operatio
 - **POC (0 dependencies):** structured JSON logger (never logging raw secrets or unmasked PII) + in-memory/DB counters (calls, p95 latency, tokens, guardrail hit rate).
 - **Production:** **OpenTelemetry** (end-to-end `traceId` from client → API → worker/orchestrator → LLM) + an LLM observability platform suited to the project's cloud/stack (e.g., LangFuse, Arize Phoenix, or native cloud telemetry for prompt versions, cost per model, and eval datasets).
 
-## 2. Token & Budget Controls
-1. **Hard Input Caps:** max body size, bounded conversation window (last N turns or rolling summary), `max_tokens` per call.
-2. **Atomic Budget Guard:** reserve worst-case cost before the upstream call and settle actual `usage` afterwards.
-3. **Model Tiering:** fast/cheap models (`flash` / `mini`) for classification and extraction; reasoning models only where needed.
+## 2. Tokenomics, Context-Budget & Data-Volume Engineering (AI FinOps)
+Audit and design every AI/conversational pipeline against 4 universal tokenomics & volume questions (independent of specific vendor):
+1. **Context Growth Bound ($O(1)$ vs. $O(N^2)$):** Does payload size grow linearly with every turn? If yes, enforce **Context Compaction / Rolling Window Summarization** (keep the latest `K` turns + compact older turns into a bounded summary/topic digest) rather than re-sending unbounded raw history.
+2. **Pre-Send Noise & Filler Stripping:** Strip non-informative payload before paid LLM calls or storage (spoken filler words, empty/duplicate utterances, raw HTML/boilerplate, redundant system instructions, verbose JSON fields).
+3. **Tiered Model Routing & Prompt Caching:** Cascade from `<15 ms` deterministic heuristics → cheap/fast classifier model (`flash`/`mini`) for semantic classification/extraction → primary reasoning/voice model only where needed, and cache static system prompt prefixes where supported.
+4. **Atomic Budget Guard & Bounded Retention:** Reserve worst-case cost before upstream calls, settle actual `usage` afterwards, and cap stored history/alerts by item count, snippet length, and TTL.
 
 ## 3. Eval Tests as CI
 - Maintain a golden fixture set (`eval-cases.json`): positive, negative, edge cases, and prompt injection attempts.

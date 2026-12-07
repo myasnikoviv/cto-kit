@@ -272,11 +272,14 @@ export function validateTechDecisionBrief(brief, { ledger = null } = {}) {
     }
   }
 
-  // AI Pipeline Classification / Guardrail Strategy (when hasAiPipeline=true and aiPipelineStrategy is declared, or explicitly provided)
-  if (brief.aiPipelineStrategy !== undefined) {
+  // AI Pipeline Semantic-vs-Lexical Strategy & Tokenomics Controls (mandatory when hasAiPipeline=true with diagrams, or whenever provided)
+  const hasAiPipeline = ledger?.projectProfile?.hasAiPipeline === true;
+  if (brief.aiPipelineStrategy !== undefined || (hasAiPipeline && Boolean(diagrams))) {
     const ai = brief.aiPipelineStrategy && typeof brief.aiPipelineStrategy === "object" ? brief.aiPipelineStrategy : null;
     const VALID_AI_MODES = new Set(["hybrid-deterministic-and-llm-judge", "deterministic-only", "llm-only"]);
-    if (!ai || !VALID_AI_MODES.has(String(ai.mode || "").trim().toLowerCase())) {
+    if (!ai) {
+      errors.push("D6 aiPipelineStrategy is required when projectProfile.hasAiPipeline=true: explicitly evaluate the Semantic vs. Lexical boundary (hybrid-deterministic-and-llm-judge vs deterministic-only) and tokenomicsControls[]");
+    } else if (!VALID_AI_MODES.has(String(ai.mode || "").trim().toLowerCase())) {
       errors.push(`aiPipelineStrategy.mode must be one of [hybrid-deterministic-and-llm-judge, deterministic-only, llm-only] (got ${JSON.stringify(ai?.mode)})`);
     } else {
       if (String(ai.rationale || "").trim().length < 30) {
@@ -287,6 +290,10 @@ export function validateTechDecisionBrief(brief, { ledger = null } = {}) {
         if (gaps.length === 0) {
           errors.push("aiPipelineStrategy with mode=\"deterministic-only\" must explicitly list knownSemanticGaps[] (e.g. spoken paraphrases or indirect PII regexes cannot catch) and must not leave dangling test-only async hooks");
         }
+      }
+      const tokenomics = Array.isArray(ai.tokenomicsControls) ? ai.tokenomicsControls.filter((x) => String(x || "").trim().length >= 15) : [];
+      if (tokenomics.length === 0) {
+        errors.push("aiPipelineStrategy.tokenomicsControls[] must list at least 1 concrete tokenomics/context-budget control (>= 15 chars, e.g. rolling context compaction, pre-send filler/noise stripping, tiered model routing, prompt caching, or bounded retention)");
       }
     }
   }

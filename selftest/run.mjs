@@ -2707,29 +2707,44 @@ test("23. Product Brainstorm (P1..Pn + Backlog Epic), Reused Repo Capabilities &
       reusedRepoCapabilities: [
         { capability: "Edge LLM Proxy (/llm/v1/chat/completions)", sourcePath: "worker/llm.js", disposition: "reuse-now", rationale: "Already deployed with budget cap and model allowlist; ideal for async semantic judge." },
       ],
-      aiPipelineStrategy: {
-        mode: "deterministic-only",
-        rationale: "Evaluating deterministic-only baseline without secondary LLM call.",
-        knownSemanticGaps: [],
-      },
+      aiPipelineStrategy: undefined,
+    };
+    // 2a. hasAiPipeline=true without aiPipelineStrategy MUST FAIL!
+    fs.writeFileSync(tdPath, JSON.stringify(td, null, 2));
+    const missingAi = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "Tech brief missing aiPipelineStrategy", "--repo", repo], repo);
+    assert.equal(missingAi.code, 1, missingAi.out);
+    assert.match(missingAi.out, /D6 aiPipelineStrategy is required/);
+
+    // 2b. deterministic-only with empty knownSemanticGaps[] and empty tokenomicsControls[] MUST FAIL!
+    td.aiPipelineStrategy = {
+      mode: "deterministic-only",
+      rationale: "Evaluating deterministic-only baseline without secondary LLM call.",
+      knownSemanticGaps: [],
+      tokenomicsControls: [],
     };
     fs.writeFileSync(tdPath, JSON.stringify(td, null, 2));
-    const badAi = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "Tech brief missing semantic gaps", "--repo", repo], repo);
+    const badAi = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "Tech brief missing semantic gaps & tokenomics", "--repo", repo], repo);
     assert.equal(badAi.code, 1, badAi.out);
     assert.match(badAi.out, /knownSemanticGaps/);
+    assert.match(badAi.out, /tokenomicsControls/);
 
     td.aiPipelineStrategy = {
       mode: "hybrid-deterministic-and-llm-judge",
       rationale: "Fast <15ms deterministic pre-check plus async LLM JSON judge reusing existing worker/llm.js proxy.",
       knownSemanticGaps: [],
+      tokenomicsControls: [
+        "Rolling context compaction keeping last 6 turns plus top-5 topic digest",
+        "Pre-send filler & noise stripping before async LLM judge invocation",
+      ],
     };
     fs.writeFileSync(tdPath, JSON.stringify(td, null, 2));
-    const okTd = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "Tech brief with reused capabilities & hybrid AI judge", "--repo", repo], repo);
+    const okTd = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "Tech brief with reused capabilities, hybrid AI judge & tokenomics", "--repo", repo], repo);
     assert.equal(okTd.code, 0, okTd.out);
     const chalTd = okTd.out.match(/HITL-G-2-TECH-DESIGN-[0-9A-F]{4}/)?.[0];
     const htmlTd = fs.readFileSync(path.join(repo, ".cto-memory/reports", `hitl-${chalTd}.html`), "utf8");
     assert.match(htmlTd, /Existing Repo Capabilities Disposition/);
     assert.match(htmlTd, /hybrid-deterministic-and-llm-judge/);
+    assert.match(htmlTd, /Rolling context compaction/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

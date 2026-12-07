@@ -229,17 +229,20 @@ function buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, ledger
       });
     }
 
-    // D6: AI Pipeline Classification / Guardrail Strategy (when declared)
+    // D6: AI Pipeline Classification / Guardrail Strategy & Tokenomics (when declared)
     if (techBrief.aiPipelineStrategy && typeof techBrief.aiPipelineStrategy === "object") {
       const ai = techBrief.aiPipelineStrategy;
       const gaps = Array.isArray(ai.knownSemanticGaps) && ai.knownSemanticGaps.length
         ? ` Known semantic gaps: ${ai.knownSemanticGaps.join("; ")}.`
         : "";
+      const tok = Array.isArray(ai.tokenomicsControls) && ai.tokenomicsControls.length
+        ? ` Tokenomics & context-budget controls: ${ai.tokenomicsControls.join("; ")}.`
+        : "";
       questions.push({
         id: "D6",
         axis: "aiPipelineStrategy",
-        why: `${ai.rationale || ""}${gaps}`.trim(),
-        prompt: `Approve AI pipeline evaluation strategy (proposed: ${ai.mode})?`,
+        why: `${ai.rationale || ""}${gaps}${tok}`.trim(),
+        prompt: `Approve AI pipeline evaluation & tokenomics strategy (proposed: ${ai.mode})?`,
         options: [
           `Approve proposed strategy: ${ai.mode} (Recommended)`,
           "Upgrade to hybrid (fast deterministic pre-check + async LLM JSON judge reusing existing repo proxy)",
