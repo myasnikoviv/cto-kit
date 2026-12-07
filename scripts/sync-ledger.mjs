@@ -13,7 +13,7 @@ const ALLOWED_STATUSES = new Set(["BACKLOG", "TODO", "IN_PROGRESS", "IN_REVIEW",
 const ALLOWED_PRIORITIES = new Set(["P0", "P1", "P2", "P3"]);
 const ALLOWED_TYPES = new Set(["audit", "intake", "epic", "story", "task", "bug", "review", "security", "e2e", "retrospective", "self-healing", "bar-raiser", "summary"]);
 const ALLOWED_GATES = new Set(["G-1", "G-2", "G-3", "G-4", "G-5"]);
-const ALLOWED_GATE_STATUSES = new Set(["PENDING", "PASSED", "FAILED", "SKIPPED"]);
+const ALLOWED_GATE_STATUSES = new Set(["PENDING", "PASSED", "FAILED", "SKIPPED", "WAIVED"]);
 
 function detectRepoRoot(cwd) {
   try {

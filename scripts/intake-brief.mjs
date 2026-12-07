@@ -32,9 +32,14 @@ export function validateIntakeBrief(brief, { ledger = null, projectProfile = nul
   }
 
   const profile = projectProfile || ledger?.projectProfile || {};
+  const intakeMode = String(brief.intakeMode || "product").toLowerCase();
+  if (!["product", "technical"].includes(intakeMode)) {
+    errors.push(`intakeMode must be "product" or "technical" (got ${JSON.stringify(brief.intakeMode)})`);
+  }
 
-  if (brief.authoredBy !== "product-manager") {
-    errors.push(`authoredBy must be "product-manager" (got ${JSON.stringify(brief.authoredBy)}). Orchestrator must NEVER improvise intake questions.`);
+  const allowedAuthors = intakeMode === "technical" ? ["architect", "systems-architect", "project-manager", "product-manager"] : ["product-manager"];
+  if (!allowedAuthors.includes(String(brief.authoredBy || ""))) {
+    errors.push(`authoredBy must be ${allowedAuthors.map((a) => `"${a}"`).join(" or ")} for intakeMode="${intakeMode}" (got ${JSON.stringify(brief.authoredBy)}). Orchestrator must NEVER improvise intake questions.`);
   }
 
   const round = Number(brief.round);
@@ -80,10 +85,10 @@ export function validateIntakeBrief(brief, { ledger = null, projectProfile = nul
   }
 
   const questions = Array.isArray(brief.questions) ? brief.questions : [];
-  const minQ = round === 1 ? 5 : 1;
-  const maxQ = round === 1 ? 7 : 5;
+  const minQ = intakeMode === "technical" ? 1 : (round === 1 ? 5 : 1);
+  const maxQ = intakeMode === "technical" ? 5 : (round === 1 ? 7 : 5);
   if (questions.length < minQ || questions.length > maxQ) {
-    errors.push(`questions must contain ${minQ}..${maxQ} targeted questions for Round ${round || 1} (got ${questions.length})`);
+    errors.push(`questions must contain ${minQ}..${maxQ} targeted questions for Round ${round || 1} (${intakeMode}) (got ${questions.length})`);
   }
 
   const questionIds = [];
@@ -113,15 +118,15 @@ export function validateIntakeBrief(brief, { ledger = null, projectProfile = nul
     if (prompt.length < 15 || PLACEHOLDER_RE.test(prompt)) {
       errors.push(`questions[${idx}].prompt must be a clear question (>= 15 chars)`);
     }
-    if (RAW_BACKLOG_ID_RE.test(prompt) || STAKEHOLDER_DEBT_DUMP_RE.test(prompt)) {
-      errors.push(`questions[${idx}] ("${qid}") violates Separation of Concerns: do not dump raw backlog ticket IDs (B-XXX) or tech-debt triage onto the stakeholder. PM triages backlog debt autonomously.`);
+    if (intakeMode === "product" && (RAW_BACKLOG_ID_RE.test(prompt) || STAKEHOLDER_DEBT_DUMP_RE.test(prompt))) {
+      errors.push(`questions[${idx}] ("${qid}") violates Separation of Concerns: do not dump raw backlog ticket IDs (B-XXX) or tech-debt triage onto the stakeholder in product intake. PM/Architect propose debt triage at G-2:tech-design.`);
     }
     if (options.length < 2) {
       errors.push(`questions[${idx}] ("${qid}") must provide at least 2 concrete options`);
     }
   });
 
-  if (round === 1) {
+  if (intakeMode === "product" && round === 1) {
     const cov = brief.coverageAxes && typeof brief.coverageAxes === "object" ? brief.coverageAxes : null;
     if (!cov) {
       errors.push(`coverageAxes object is required in Round 1 covering: ${REQUIRED_INTAKE_AXES.join(", ")}`);

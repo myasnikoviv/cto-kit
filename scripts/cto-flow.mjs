@@ -20,6 +20,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { loadAndValidateIntakeBrief } from "./intake-brief.mjs";
+import { loadAndValidateTechDecisionBrief } from "./tech-decision-brief.mjs";
 
 const SCRIPT_DIR = import.meta.dirname;
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
@@ -360,18 +361,31 @@ if (cmd === "next") {
 
   const gates = Array.isArray(ledger.gates) ? ledger.gates : [];
   const tickets = Array.isArray(ledger.tickets) ? ledger.tickets : [];
-  const track = String(ledger.projectProfile?.track || "B").toUpperCase();
+  const activeCycle = Array.isArray(ledger.cycles) && ledger.activeCycleId
+    ? ledger.cycles.find((c) => c.id === ledger.activeCycleId) || null
+    : null;
+  const track = String(activeCycle?.track || ledger.projectProfile?.track || "B").toUpperCase();
   const journal = loadJson(journalPath, { entries: [] });
+  const isGateWaivedValidly = (gid, g) => {
+    if (!g || g.status !== "WAIVED" || !g.waiverChallengeId) return false;
+    const wcp = cpOf(gid, "waive-gate");
+    return Boolean(wcp && wcp.approvedAt && wcp.challengeId === g.waiverChallengeId);
+  };
   const activeGate = VALID_GATES.find((gid) => {
     const g = gates.find((x) => x.id === gid);
     if (track === "A" && (gid === "G-2" || gid === "G-5")) return false;
-    return !g || (g.status !== "PASSED" && g.status !== "SKIPPED");
+    if (track === "T" && gid === "G-5" && g?.status === "SKIPPED") return false;
+    if (isGateWaivedValidly(gid, g)) return false;
+    // Block silent unwaived SKIPPED on non-Track-A gates (e.g., manual G-5 SKIPPED bypass)
+    if (g?.status === "SKIPPED" && track !== "A" && !(track === "T" && gid === "G-5")) return true;
+    return !g || g.status !== "PASSED";
   }) || "COMPLETE";
 
   if (activeGate === "COMPLETE") {
-    emitNext({ action: "COMPLETE", gateId: null, mustStop: false, reason: "All required gates PASSED." });
+    emitNext({ action: "COMPLETE", gateId: null, mustStop: false, reason: "All required gates PASSED (or validly waived). Start a new cycle via 'cto-flow.mjs cycle start --type feature|tech-debt|hotfix --title \"...\"'." });
   }
 
+  const hitlOwnerForNext = (gid, kind) => (gid === "G-2" && kind === "intake" ? "product-owner" : "human-cto");
   const checkHitlStep = (gid, kind, label, extraCmdFlags = "") => {
     const cp = cpOf(gid, kind);
     if (!cp || !cp.requestedAt || cp.status === "NEEDS_CLARIFICATION") {
@@ -394,8 +408,8 @@ if (cmd === "next") {
         kind,
         challengeId: cp.challengeId,
         mustStop: true,
-        role: "product-owner",
-        reason: `Waiting for user approval of ${label} (${cp.challengeId}). STOP until user responds.`,
+        role: hitlOwnerForNext(gid, kind),
+        reason: `Waiting for ${hitlOwnerForNext(gid, kind)} approval of ${label} (${cp.challengeId}). STOP until user responds.`,
         command: `node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gid} --kind ${kind} --challenge ${cp.challengeId} --user-response "<verbatim user reply>"`,
       });
     }
@@ -405,7 +419,12 @@ if (cmd === "next") {
 
   const parentIds = new Set(tickets.map((t) => t.parentId).filter(Boolean));
   const gateTickets = tickets.filter(
-    (t) => t.gateId === activeGate && t.status !== "BACKLOG" && t.type !== "epic" && !(t.type === "story" && parentIds.has(t.id)),
+    (t) =>
+      t.gateId === activeGate &&
+      t.status !== "BACKLOG" &&
+      t.type !== "epic" &&
+      !(t.type === "story" && parentIds.has(t.id)) &&
+      (!activeCycle || !t.cycleId || t.cycleId === activeCycle.id),
   );
 
   if (activeGate === "G-2") {
@@ -817,21 +836,35 @@ if (cmd === "handoff") {
 
 const hitlStatePath = path.join(repoRoot, ".cto-memory/reports/hitl-state.json");
 const HITL_MIN_GAP_MS = 5000;
-const VALID_HITL_KINDS = new Set(["init", "intake", "gate", "verification-waiver"]);
+const VALID_HITL_KINDS = new Set([
+  "init", "intake", "tech-design", "gate",
+  "escalation", "amendment", "risk-signoff", "verification-waiver", "waive-gate",
+]);
+
+function hitlOwnerFor(gateId, kind) {
+  return gateId === "G-2" && kind === "intake" ? "product-owner" : "human-cto";
+}
 
 function isValidHitlPair(gateId, kind) {
   if (!VALID_HITL_KINDS.has(kind)) return false;
-  if (kind === "verification-waiver") return gateId === "G-4";
-  if (!HITL_GATES.includes(gateId)) return false;
-  if (kind === "init" && gateId !== "G-1") return false;
-  if (kind === "intake" && gateId !== "G-2") return false;
-  return true;
+  if (kind === "init") return gateId === "G-1";
+  if (kind === "intake" || kind === "tech-design") return gateId === "G-2";
+  if (kind === "escalation") return gateId === "G-3";
+  if (kind === "amendment") return gateId === "G-3" || gateId === "G-4";
+  if (kind === "risk-signoff" || kind === "verification-waiver") return gateId === "G-4";
+  if (kind === "waive-gate") return ["G-2", "G-4", "G-5"].includes(gateId);
+  return HITL_GATES.includes(gateId);
 }
 
 function hitlFieldPrefix(kind) {
   if (kind === "init") return "init";
   if (kind === "intake") return "intake";
+  if (kind === "tech-design") return "techDesign";
   if (kind === "verification-waiver") return "waiver";
+  if (kind === "risk-signoff") return "riskSignoff";
+  if (kind === "waive-gate") return "gateWaiver";
+  if (kind === "amendment") return "amendment";
+  if (kind === "escalation") return "escalation";
   return "hitl";
 }
 
@@ -842,7 +875,7 @@ if (cmd === "request-hitl") {
   let contextBrief = typeof flags["context-brief"] === "string" ? flags["context-brief"].trim() : "";
   const contextBriefRu = typeof flags["context-brief-ru"] === "string" ? flags["context-brief-ru"].trim() : "";
   if (!isValidHitlPair(gateId, kind) || summary.length < 10) {
-    console.error("Usage: cto-flow.mjs request-hitl <G-1|G-2|G-4|G-5> [--kind init|intake|gate|verification-waiver] --summary \"<>=10 chars>\" [--context-brief \"<>=80 chars>\"] [--brief-file <path>] [--repo <path>]");
+    console.error("Usage: cto-flow.mjs request-hitl <G-1..G-5> [--kind init|intake|tech-design|gate|escalation|amendment|risk-signoff|verification-waiver|waive-gate] --summary \"<>=10 chars>\" [--context-brief \"<>=80 chars>\"] [--brief-file <path>] [--repo <path>]");
     process.exit(1);
   }
 
@@ -859,7 +892,7 @@ if (cmd === "request-hitl") {
     const expectedRound = prevCp?.status === "NEEDS_CLARIFICATION" ? Number(prevCp.activeRound || 1) + 1 : 1;
     const briefCheck = loadAndValidateIntakeBrief(briefAbs, { ledger, expectedRound });
     if (!briefCheck.ok) {
-      console.error(`Error: request-hitl G-2 --kind intake requires a valid PM-authored ${briefRel}:`);
+      console.error(`Error: request-hitl G-2 --kind intake requires a valid PM/Architect-authored ${briefRel}:`);
       for (const e of briefCheck.errors) console.error(`  - ${e}`);
       process.exit(1);
     }
@@ -874,8 +907,34 @@ if (cmd === "request-hitl") {
       assumptionIds: briefCheck.assumptionIds,
     };
   }
+  if (gateId === "G-2" && kind === "tech-design") {
+    const briefRel = typeof flags["brief-file"] === "string" ? flags["brief-file"].trim() : ".cto-memory/reports/tech-decision-brief.json";
+    const briefAbs = path.isAbsolute(briefRel) ? briefRel : path.join(repoRoot, briefRel);
+    const briefCheck = loadAndValidateTechDecisionBrief(briefAbs, { ledger });
+    if (!briefCheck.ok) {
+      console.error(`Error: request-hitl G-2 --kind tech-design requires a valid ${briefRel}:`);
+      for (const e of briefCheck.errors) console.error(`  - ${e}`);
+      process.exit(1);
+    }
+    if (!contextBrief) contextBrief = briefCheck.contextBrief;
+    intakeMeta = {
+      briefPath: path.relative(repoRoot, briefAbs).replace(/\\/g, "/"),
+      briefHash: briefCheck.hash,
+      round: briefCheck.round,
+      authoredBy: briefCheck.authoredBy,
+      recommendedOptionId: briefCheck.recommendedOptionId,
+      targetTopologyTicketId: briefCheck.targetTopologyTicketId,
+      questionIds: ["D1", "D2", "D3", "D4"],
+      assumptionIds: [],
+    };
+  }
 
-  const needsContextBrief = (gateId === "G-1" && kind === "init") || (gateId === "G-2" && kind === "intake") || (gateId === "G-4" && kind === "verification-waiver");
+  const needsContextBrief =
+    (gateId === "G-1" && kind === "init") ||
+    (gateId === "G-2" && (kind === "intake" || kind === "tech-design")) ||
+    (gateId === "G-3" && (kind === "escalation" || kind === "amendment")) ||
+    (gateId === "G-4" && (kind === "verification-waiver" || kind === "risk-signoff" || kind === "amendment")) ||
+    kind === "waive-gate";
   if (needsContextBrief && contextBrief.length < 80) {
     console.error(`Error: request-hitl ${gateId} --kind ${kind} requires --context-brief (>= 80 chars explaining repo audit/stack, gray areas, and trade-offs) so context-free questions cannot be sent to the user.`);
     process.exit(1);
@@ -1078,7 +1137,7 @@ if (cmd === "approve-hitl") {
     id: nextJournalId(journal.entries),
     kind: "hitl-approval",
     gateId,
-    actor: "product-owner",
+    actor: hitlOwnerFor(gateId, kind),
     timestamp: now,
     title: isClarify
       ? `HITL Clarification Round Recorded (${gateId} · ${kind} · R${cp.activeRound || 1} · ${cp.challengeId} · ${signedBy})`
@@ -1155,6 +1214,240 @@ if (cmd === "gate") {
   if (flags["allow-detached"]) gateArgs.push("--allow-detached");
   const gateCode = runSubscript("check-gate.mjs", gateArgs);
   process.exit(gateCode);
+}
+
+// --- Human-as-CTO Steering & Multi-Cycle Adaptability Commands ---
+
+if (cmd === "steer") {
+  const gateId = String(flags.gate || "G-3").toUpperCase();
+  const directive = typeof flags.directive === "string" ? flags.directive.trim() : "";
+  const supersedes = typeof flags.supersedes === "string" ? flags.supersedes.trim() : "";
+  if (!VALID_GATES.includes(gateId) || directive.length < 10) {
+    console.error('Usage: cto-flow.mjs steer --gate <G-1..G-5> --directive "<>=10 chars>" [--supersedes "<ref>"] [--repo <path>]');
+    process.exit(1);
+  }
+  const now = new Date().toISOString();
+  const ledger = loadJson(ledgerPath, null);
+  if (ledger) {
+    if (!Array.isArray(ledger.ctoDirectives)) ledger.ctoDirectives = [];
+    ledger.ctoDirectives.push({ gateId, directive, supersedes: supersedes || null, at: now, actor: "human-cto" });
+    ledger.updatedAt = now;
+    writeJsonAtomic(ledgerPath, ledger);
+    runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
+  }
+  const journal = loadJson(journalPath, { project: ledger?.project || path.basename(repoRoot), updatedAt: now, entries: [] });
+  if (!Array.isArray(journal.entries)) journal.entries = [];
+  journal.entries.push({
+    id: nextJournalId(journal.entries),
+    kind: "reasoning-step",
+    gateId,
+    actor: "human-cto",
+    timestamp: now,
+    title: `Human CTO Steering Directive (${gateId}${supersedes ? ` · supersedes ${supersedes}` : ""})`,
+    skillPath: "contracts/governance-matrix.md",
+    command: `node .cto-kit/scripts/cto-flow.mjs steer --gate ${gateId}`,
+    summary: directive,
+    blocks: [{ type: "callout", tone: "info", badge: "CTO DIRECTIVE", title: "Human CTO Steering", body: directive }],
+    ticketIds: [],
+    artifacts: [".cto-memory/reports/ledger.json"],
+    ru: {
+      title: `Техническая директива Human CTO (${gateId}${supersedes ? ` · заменяет ${supersedes}` : ""})`,
+      summary: `Директива CTO: ${directive}`,
+      blocks: [{ type: "callout", tone: "info", badge: "ДИРЕКТИВА CTO", title: "Корректировка от Human CTO", body: `Директива CTO: ${directive}` }],
+    },
+  });
+  syncJournal(repoRoot, journal);
+  console.log(`Recorded Human CTO steering directive for ${gateId} at ${now}.`);
+  process.exit(0);
+}
+
+if (cmd === "cycle") {
+  const sub = String(positional[1] || "").toLowerCase();
+  const cycleType = String(flags.type || "").toLowerCase();
+  const title = typeof flags.title === "string" ? flags.title.trim() : "";
+  const CYCLE_PROFILES = {
+    feature: { track: "B", intakeMode: "product", requiredGates: ["G-2", "G-3", "G-4", "G-5"] },
+    "tech-debt": { track: "T", intakeMode: "technical", requiredGates: ["G-2", "G-3", "G-4"] },
+    hotfix: { track: "A", intakeMode: "none", requiredGates: ["G-3", "G-4"] },
+  };
+  if (sub !== "start" || !CYCLE_PROFILES[cycleType] || title.length < 5) {
+    console.error('Usage: cto-flow.mjs cycle start --type <feature|tech-debt|hotfix> --title "<>=5 chars>" [--repo <path>]');
+    process.exit(1);
+  }
+  const ledger = loadJson(ledgerPath, null);
+  if (!ledger || !Array.isArray(ledger.gates)) {
+    console.error("Error: initialize repo baseline (G-1) before starting a new delivery cycle.");
+    process.exit(1);
+  }
+  const g1 = ledger.gates.find((g) => g.id === "G-1");
+  if (!g1 || g1.status !== "PASSED") {
+    console.error("Error: G-1 Repo Baseline must be PASSED before starting a new delivery cycle.");
+    process.exit(1);
+  }
+  const now = new Date().toISOString();
+  const profile = CYCLE_PROFILES[cycleType];
+  if (!Array.isArray(ledger.cycles)) ledger.cycles = [];
+  const prevCycleId = ledger.activeCycleId || "C-000";
+  const nextCycleId = `C-${String(ledger.cycles.length + 1).padStart(3, "0")}`;
+  const headSha = execFileSync("git", ["-C", repoRoot, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  ledger.cycles.push({
+    id: nextCycleId,
+    type: cycleType,
+    track: profile.track,
+    intakeMode: profile.intakeMode,
+    title,
+    requiredGates: profile.requiredGates,
+    baseSha: headSha,
+    startedAt: now,
+    status: "ACTIVE",
+  });
+  ledger.activeCycleId = nextCycleId;
+  for (const g of ledger.gates) {
+    if (g.id === "G-1") continue;
+    g.status = profile.requiredGates.includes(g.id) ? "PENDING" : "SKIPPED";
+    g.epoch = Number(g.epoch || 1) + 1;
+    delete g.intakeRequestedAt;
+    delete g.intakeApprovedAt;
+    delete g.intakeChallengeId;
+    delete g.intakeUserResponse;
+    delete g.techDesignRequestedAt;
+    delete g.techDesignApprovedAt;
+    delete g.techDesignChallengeId;
+    delete g.hitlRequestedAt;
+    delete g.hitlApprovedAt;
+    delete g.hitlChallengeId;
+    delete g.hitlUserResponse;
+    delete g.waiverChallengeId;
+  }
+  ledger.updatedAt = now;
+  writeJsonAtomic(ledgerPath, ledger);
+
+  const hs = loadJson(hitlStatePath, { checkpoints: {} });
+  if (!hs.archivedCycles || typeof hs.archivedCycles !== "object") hs.archivedCycles = {};
+  const archived = {};
+  for (const [k, v] of Object.entries(hs.checkpoints || {})) {
+    if (!k.startsWith("G-1:")) {
+      archived[k] = v;
+      delete hs.checkpoints[k];
+    }
+  }
+  if (Object.keys(archived).length > 0) hs.archivedCycles[prevCycleId] = archived;
+  writeJsonAtomic(hitlStatePath, hs);
+
+  const code = runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
+  if (code !== 0) process.exit(code);
+  console.log(`Started delivery cycle ${nextCycleId} (type=${cycleType}, track=${profile.track}, intakeMode=${profile.intakeMode}, gates=${profile.requiredGates.join("->")}).`);
+  process.exit(0);
+}
+
+if (cmd === "amend") {
+  const summary = typeof flags.summary === "string" ? flags.summary.trim() : "";
+  const addsFr = typeof flags["adds-fr"] === "string" ? flags["adds-fr"].split(",").map((s) => s.trim()).filter(Boolean) : [];
+  const addsUc = typeof flags["adds-uc"] === "string" ? flags["adds-uc"].split(",").map((s) => s.trim()).filter(Boolean) : [];
+  if (summary.length < 10) {
+    console.error('Usage: cto-flow.mjs amend --summary "<>=10 chars>" [--adds-fr "FR-9"] [--adds-uc "UC-6"] [--repo <path>]');
+    process.exit(1);
+  }
+  const ledger = loadJson(ledgerPath, null);
+  if (!ledger) {
+    console.error(`Missing ${ledgerPath}`);
+    process.exit(1);
+  }
+  const now = new Date().toISOString();
+  if (!Array.isArray(ledger.amendments)) ledger.amendments = [];
+  const id = `AMD-${String(ledger.amendments.length + 1).padStart(3, "0")}`;
+  ledger.amendments.push({ id, cycleId: ledger.activeCycleId || null, summary, addsFr, addsUc, recordedAt: now });
+  ledger.updatedAt = now;
+  writeJsonAtomic(ledgerPath, ledger);
+  runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
+  console.log(`Recorded append-only Change Request ${id} (FR=[${addsFr.join(",")}], UC=[${addsUc.join(",")}]). Preserves G-2 briefHash & chronology.`);
+  process.exit(0);
+}
+
+if (cmd === "reopen-gate") {
+  const gateId = String(positional[1] || "").toUpperCase();
+  const reason = typeof flags.reason === "string" ? flags.reason.trim() : "";
+  if (!["G-2", "G-3", "G-4", "G-5"].includes(gateId) || reason.length < 10) {
+    console.error('Usage: cto-flow.mjs reopen-gate <G-2|G-3|G-4|G-5> --reason "<>=10 chars>" [--repo <path>]');
+    process.exit(1);
+  }
+  const ledger = loadJson(ledgerPath, null);
+  if (!ledger || !Array.isArray(ledger.gates)) {
+    console.error(`Missing ${ledgerPath}`);
+    process.exit(1);
+  }
+  const startIdx = VALID_GATES.indexOf(gateId);
+  const reopened = VALID_GATES.slice(startIdx);
+  const now = new Date().toISOString();
+  for (const g of ledger.gates) {
+    if (reopened.includes(g.id)) {
+      g.status = "PENDING";
+      g.epoch = Number(g.epoch || 1) + 1;
+      g.reopenedReason = reason;
+      g.reopenedAt = now;
+      delete g.intakeApprovedAt;
+      delete g.techDesignApprovedAt;
+      delete g.hitlApprovedAt;
+      delete g.waiverChallengeId;
+    }
+  }
+  ledger.updatedAt = now;
+  writeJsonAtomic(ledgerPath, ledger);
+
+  const hs = loadJson(hitlStatePath, { checkpoints: {} });
+  if (!Array.isArray(hs.archivedRounds)) hs.archivedRounds = [];
+  for (const [k, v] of Object.entries(hs.checkpoints || {})) {
+    if (reopened.some((gid) => k.startsWith(`${gid}:`))) {
+      hs.archivedRounds.push({ key: k, archivedAt: now, reason, checkpoint: v });
+      delete hs.checkpoints[k];
+    }
+  }
+  writeJsonAtomic(hitlStatePath, hs);
+  runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
+  console.log(`Reopened ${reopened.join(", ")} (new epoch incremented; prior HITL checkpoints archived cleanly).`);
+  process.exit(0);
+}
+
+if (cmd === "waive-gate") {
+  const gateId = String(positional[1] || "").toUpperCase();
+  const challenge = typeof flags.challenge === "string" ? flags.challenge.trim() : "";
+  const reason = typeof flags.reason === "string" ? flags.reason.trim() : "";
+  const userResponse = typeof flags["user-response"] === "string" ? flags["user-response"].trim() : "";
+  if (!["G-2", "G-4", "G-5"].includes(gateId) || !challenge || reason.length < 10 || userResponse.length < 2) {
+    console.error('Usage: cto-flow.mjs waive-gate <G-2|G-4|G-5> --challenge <HITL-ID> --reason "<>=10 chars>" --user-response "<verbatim>" [--repo <path>]');
+    process.exit(1);
+  }
+  const state = loadJson(hitlStatePath, null);
+  const key = `${gateId}:waive-gate`;
+  const cp = state?.checkpoints?.[key];
+  if (!cp || cp.challengeId !== challenge || !cp.requestedAt) {
+    console.error(`Error: waive-gate ${gateId} requires prior 'cto-flow.mjs request-hitl ${gateId} --kind waive-gate --summary "..." --context-brief "..."'.`);
+    process.exit(1);
+  }
+  const nowMs = Date.now();
+  if (nowMs - Date.parse(cp.requestedAt) < HITL_MIN_GAP_MS) {
+    console.error(`Error: HITL cooldown violated for waive-gate (${nowMs - Date.parse(cp.requestedAt)}ms < ${HITL_MIN_GAP_MS}ms).`);
+    process.exit(1);
+  }
+  const now = new Date(nowMs).toISOString();
+  state.checkpoints[key] = { ...cp, status: "APPROVED", approvedAt: now, userResponse, signedBy: "chat-mediated" };
+  writeJsonAtomic(hitlStatePath, state);
+
+  const ledger = loadJson(ledgerPath, null);
+  const gate = ledger?.gates?.find((g) => g.id === gateId);
+  if (!gate) {
+    console.error(`Missing gate ${gateId} in ${ledgerPath}`);
+    process.exit(1);
+  }
+  gate.status = "WAIVED";
+  gate.waiverChallengeId = challenge;
+  gate.waiverReason = reason;
+  gate.waivedAt = now;
+  ledger.updatedAt = now;
+  writeJsonAtomic(ledgerPath, ledger);
+  runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
+  console.log(`Waived gate ${gateId} (${challenge}) at ${now} with Human CTO audit trail.`);
+  process.exit(0);
 }
 
 console.error(`Unknown cto-flow command: ${cmd}`);

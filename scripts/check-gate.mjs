@@ -9,6 +9,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { hasOrderedSubsequence, isAllowedTypeForGate, mandatoryFloorFor } from "./chain-policy.mjs";
 import { loadAndValidateIntakeBrief } from "./intake-brief.mjs";
+import { loadAndValidateTechDecisionBrief } from "./tech-decision-brief.mjs";
 import { loadJsonFileSafe, validateE2eEvidence, validateVerificationPlan } from "./verification-plan.mjs";
 
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
@@ -1402,6 +1403,25 @@ if (gateId === "G-2") {
         : answerMatches < expectedQIds.length
           ? `Found ${answerMatches} answer(s) for ${expectedQIds.length} intake question(s)`
           : `All ${expectedQIds.length} question(s) answered (${expectedQIds.join(", ")})`,
+    );
+  }
+
+  const techBriefAbs = path.join(repoRoot, ".cto-memory/reports/tech-decision-brief.json");
+  if (fs.existsSync(techBriefAbs)) {
+    const tdCheck = loadAndValidateTechDecisionBrief(techBriefAbs, { ledger });
+    const tdCp = g2HitlState?.checkpoints?.["G-2:tech-design"] || null;
+    const tdHashOk = !tdCp?.briefHash || (tdCheck.hash && tdCheck.hash === tdCp.briefHash);
+    const tdApproved = Boolean(tdCp && tdCp.approvedAt);
+    check(
+      "G-2 Human-as-CTO Technical Decision Brief (.cto-memory/reports/tech-decision-brief.json — D1..D4 & Topology Ticket)",
+      tdCheck.ok && tdHashOk && tdApproved,
+      !tdCheck.ok
+        ? tdCheck.errors.join("; ")
+        : !tdApproved
+          ? "Missing approved G-2:tech-design HITL checkpoint in hitl-state.json"
+          : !tdHashOk
+            ? "tech-decision-brief.json modified after Human CTO sign-off"
+            : `Approved (${tdCp.challengeId}), recommended=${tdCheck.recommendedOptionId}, topologyTicket=${tdCheck.targetTopologyTicketId || "none"}`,
     );
   }
 

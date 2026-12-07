@@ -3,10 +3,22 @@
  * Used by both sync-ledger.mjs and check-gate.mjs so direct gate runs cannot bypass floor checks.
  */
 
+const ROLE_CANON = {
+  "orchestrator": "cto",
+  "human-cto": "product-owner",
+  "systems-architect": "architect",
+  "external-bar-raiser": "bar-raiser",
+};
+
+function canonRole(r) {
+  const s = String(r || "").trim().toLowerCase();
+  return ROLE_CANON[s] || s;
+}
+
 export function hasOrderedSubsequence(chain, floor) {
   let fi = 0;
   for (const role of chain) {
-    if (role === floor[fi]) {
+    if (canonRole(role) === canonRole(floor[fi])) {
       fi += 1;
       if (fi === floor.length) return true;
     }
@@ -38,6 +50,7 @@ export function mandatoryFloorFor(ticket) {
     return ["product-manager", "architect", "product-owner"];
   }
   if (ticket.gateId === "G-3") {
+    if (ticket.cycleType === "hotfix") return ["builder", "verifier", "reviewer"];
     return ["project-manager", "builder", "reviewer", "verifier", "project-manager"];
   }
   if (ticket.gateId === "G-4") {

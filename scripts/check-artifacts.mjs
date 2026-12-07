@@ -14,6 +14,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { execFileSync } from "node:child_process";
 import { validateIntakeBrief } from "./intake-brief.mjs";
+import { validateTechDecisionBrief } from "./tech-decision-brief.mjs";
 import { validateE2eEvidence, validateVerificationPlan } from "./verification-plan.mjs";
 
 function detectRepoRoot(cwd) {
@@ -228,6 +229,16 @@ if (fs.existsSync(reportsDir)) {
           const briefRes = validateIntakeBrief(parsed, { ledger: ledgerObj });
           if (!briefRes.ok) {
             for (const be of briefRes.errors) errors.push(`Intake brief schema error in ${rel}: ${be}`);
+          }
+        }
+        if (entry.name === "tech-decision-brief.json" && parsed) {
+          checkedCount += 1;
+          const ledgerPath = path.join(reportsDir, "ledger.json");
+          let ledgerObj = null;
+          try { if (fs.existsSync(ledgerPath)) ledgerObj = JSON.parse(fs.readFileSync(ledgerPath, "utf8")); } catch { /* handled separately */ }
+          const tdRes = validateTechDecisionBrief(parsed, { ledger: ledgerObj });
+          if (!tdRes.ok) {
+            for (const te of tdRes.errors) errors.push(`Tech decision brief schema error in ${rel}: ${te}`);
           }
         }
         if (entry.name === "verification-plan.json" && parsed) {

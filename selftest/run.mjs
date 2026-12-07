@@ -1816,7 +1816,7 @@ test("cto-flow.mjs & check-gate.mjs enforce PM-authored intake-brief.json, 5-axi
     // Orchestrator trying to call request-hitl G-2 --kind intake WITHOUT intake-brief.json MUST FAIL
     const noBrief = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "intake", "--summary", "Improvised 3 questions", "--context-brief", "A".repeat(100), "--repo", repo], repo);
     assert.equal(noBrief.code, 1, noBrief.out);
-    assert.match(noBrief.out, /requires a valid PM-authored/);
+    assert.match(noBrief.out, /requires a valid PM(?:\/Architect)?-authored/);
 
     // Bad intake-brief.json: authoredBy orchestrator, only 3 questions, dumps raw B-001 tech-debt ticket, marks uiUxAndAccess N/A despite hasWebUi=true -> MUST FAIL
     const briefPath = path.join(repo, ".cto-memory/reports/intake-brief.json");
@@ -2095,6 +2095,193 @@ test("verification-plan.mjs, cto-flow.mjs & check-gate.mjs enforce Testability b
     );
     const okWaived = run("node", [CHECK_ARTIFACTS, "--repo", repo], repo);
     assert.equal(okWaived.code, 0, okWaived.out);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("Human-as-CTO Decision Gate (tech-decision-brief.json), Topology Accountability ticket check & cto-flow.mjs steer", () => {
+  const CHECK_ARTIFACTS = path.join(KIT_DIR, "scripts/check-artifacts.mjs");
+  const repo = createTempGitRepo("feat/cto-decision-gate");
+  try {
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+    writeLedger(repo, {
+      project: "demo-cto-agency",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, hitlSignoff: "chat", atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T11:55:00Z" },
+        { id: "G-2", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({ id: "T-001", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
+        makeTicket({ id: "B-030", status: "BACKLOG", priority: "P1", title: "Reorganize flat src/lib/ into domain/adapters/routes target topology", expectedArtifacts: [], artifacts: [] }),
+      ],
+    });
+    fs.rmSync(path.join(repo, ".cto-memory/reports/journal.json"), { force: true });
+
+    const tdPath = path.join(repo, ".cto-memory/reports/tech-decision-brief.json");
+    const baseTd = {
+      authoredBy: "systems-architect",
+      round: 1,
+      contextBrief: "Repo audit confirmed zero runtime npm deps, flat src/lib/ directory debt, and direct streaming constraints; presenting D1..D4 for Human CTO decision before freezing contracts.",
+      architectureOptions: [
+        { id: "Option-A", name: "Browser-Only Storage", pros: ["Zero backend process"], cons: ["No atomic cross-tab erasure or key isolation"] },
+        { id: "Option-B", name: "Hexagonal Local Node+SQLite Sidecar + Browser Fallback", pros: ["Zero new runtime deps", "Atomic erasureEpoch & clean port swap"], cons: ["Requires local sidecar in dev"] },
+      ],
+      recommendedOptionId: "Option-B",
+      recommendationRationale: "Option-B preserves zero runtime deps while giving atomic erasure and a clean port seam to migrate to cloud later.",
+      techDebtTriage: {
+        nowTicketIds: ["B-001", "B-005"],
+        deferredHighRiskNotes: ["B-006 (localhost CORS) deferred to Next — confirm with CTO"],
+      },
+      topologyAndContracts: {
+        newModules: ["src/domain/safety/*", "src/adapters/*", "server/*"],
+        targetTopologyChanged: true,
+        targetTopologyTicketId: null,
+        keyTradeoffs: ["Loopback 127.0.0.1:4174", "scryptSync PIN + exponential lockout", "8s > 6s > 4.5s timeouts"],
+      },
+      verificationSummary: {
+        planPath: ".cto-memory/reports/verification-plan.json",
+        nonLiveUseCases: [],
+      },
+    };
+
+    // 1. targetTopologyChanged=true WITHOUT targetTopologyTicketId -> MUST FAIL request-hitl & check-artifacts!
+    fs.writeFileSync(tdPath, JSON.stringify(baseTd, null, 2));
+    const missingTopoTicket = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "CTO Technical Decision Card (D1..D4)", "--repo", repo], repo);
+    assert.equal(missingTopoTicket.code, 1, missingTopoTicket.out);
+    assert.match(missingTopoTicket.out, /Topology Accountability/);
+
+    // 2. Link real BACKLOG ticket B-030 -> request-hitl G-2 --kind tech-design + approve-hitl -> actor is human-cto & check-artifacts PASSES!
+    baseTd.topologyAndContracts.targetTopologyTicketId = "B-030";
+    fs.writeFileSync(tdPath, JSON.stringify(baseTd, null, 2));
+    const okTdReq = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "CTO Technical Decision Card (D1..D4 + B-030 topology ticket)", "--repo", repo], repo);
+    assert.equal(okTdReq.code, 0, okTdReq.out);
+    const tdChal = okTdReq.out.match(/HITL-G-2-TECH-DESIGN-[0-9A-F]{4}/)?.[0];
+    assert.ok(tdChal, okTdReq.out);
+
+    const hsPath = path.join(repo, ".cto-memory/reports/hitl-state.json");
+    const hs = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+    hs.checkpoints["G-2:tech-design"].requestedAt = new Date(Date.now() - 6000).toISOString();
+    fs.writeFileSync(hsPath, JSON.stringify(hs, null, 2));
+
+    const okTdApp = run("node", [CTO_FLOW, "approve-hitl", "G-2", "--kind", "tech-design", "--challenge", tdChal, "--user-response", "Approved Option-B; keep B-030 in backlog.", "--repo", repo], repo);
+    assert.equal(okTdApp.code, 0, okTdApp.out);
+
+    const journal = JSON.parse(fs.readFileSync(path.join(repo, ".cto-memory/reports/journal.json"), "utf8"));
+    const appEntry = journal.entries.find((e) => e.kind === "hitl-approval");
+    assert.equal(appEntry.actor, "human-cto");
+
+    // 3. Mid-execution Human CTO steering directive
+    const steerRes = run("node", [CTO_FLOW, "steer", "--gate", "G-3", "--directive", "Pull B-006 into current sprint and enforce strict CORS origin check.", "--supersedes", "D2", "--repo", repo], repo);
+    assert.equal(steerRes.code, 0, steerRes.out);
+    const updatedLedger = JSON.parse(fs.readFileSync(path.join(repo, ".cto-memory/reports/ledger.json"), "utf8"));
+    assert.equal(updatedLedger.ctoDirectives.length, 1);
+    assert.equal(updatedLedger.ctoDirectives[0].actor, "human-cto");
+
+    const artOk = run("node", [CHECK_ARTIFACTS, "--repo", repo], repo);
+    assert.equal(artOk.code, 0, artOk.out);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("Multi-cycle adaptability: cycle start (hotfix/tech-debt), intakeMode=technical, amend, reopen-gate, and audited waive-gate vs silent SKIPPED", () => {
+  const CHECK_ARTIFACTS = path.join(KIT_DIR, "scripts/check-artifacts.mjs");
+  const repo = createTempGitRepo("feat/multi-cycle");
+  try {
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+    // Completed Track B run (all G-1..G-5 PASSED) -> next returns COMPLETE
+    writeLedger(repo, {
+      project: "demo-multicycle",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, hitlSignoff: "chat", atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T11:55:00Z" },
+        { id: "G-2", status: "PASSED", hitlApprovedAt: "2026-12-05T12:00:00Z" },
+        { id: "G-3", status: "PASSED" },
+        { id: "G-4", status: "PASSED" },
+        { id: "G-5", status: "PASSED", hitlApprovedAt: "2026-12-05T13:00:00Z" },
+      ],
+      tickets: [
+        makeTicket({ id: "T-001", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
+      ],
+    });
+    fs.rmSync(path.join(repo, ".cto-memory/reports/journal.json"), { force: true });
+    assert.equal(JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out).action, "COMPLETE");
+
+    // 1. Start a hotfix cycle (Track A) inside a Track B repo -> next wakes up at G-3 PLAN_TICKETS!
+    const startHotfix = run("node", [CTO_FLOW, "cycle", "start", "--type", "hotfix", "--title", "Fix header button alignment", "--repo", repo], repo);
+    assert.equal(startHotfix.code, 0, startHotfix.out);
+    const nextAfterHotfix = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(nextAfterHotfix.action, "PLAN_TICKETS");
+    assert.equal(nextAfterHotfix.gateId, "G-3");
+
+    // 2. Append-only amend mid-flight
+    const amendRes = run("node", [CTO_FLOW, "amend", "--summary", "Add keyboard Escape close handler for modal", "--adds-fr", "FR-9", "--adds-uc", "UC-6", "--repo", repo], repo);
+    assert.equal(amendRes.code, 0, amendRes.out);
+
+    // 3. Start a tech-debt cycle (Track T, intakeMode=technical) -> allows referencing B-001..B-005 without Catch-22!
+    const startDebt = run("node", [CTO_FLOW, "cycle", "start", "--type", "tech-debt", "--title", "Fix B-001 and B-005 backlog items", "--repo", repo], repo);
+    assert.equal(startDebt.code, 0, startDebt.out);
+    const ledgerT = JSON.parse(fs.readFileSync(path.join(repo, ".cto-memory/reports/ledger.json"), "utf8"));
+    ledgerT.tickets.push(makeTicket({ id: "T-020", type: "intake", gateId: "G-2", cycleId: ledgerT.activeCycleId, status: "IN_PROGRESS", expectedArtifacts: [".cto-memory/reports/intake-brief.json"], artifacts: [], handoffs: [] }));
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/ledger.json"), JSON.stringify(ledgerT, null, 2));
+
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/intake-brief.json"), JSON.stringify({
+      intakeMode: "technical",
+      authoredBy: "systems-architect",
+      intakeTicketId: "T-020",
+      round: 1,
+      contextBrief: "Technical backlog sprint targeting B-001 and B-005 from G-1 security audit; scoping exact rollout constraints and verification targets without unnecessary product UX ceremony.",
+      featuresDraft: [{ id: "F-TD1", name: "Supply Chain & Timeout Hardening", surface: "backend" }],
+      grayAreas: ["Raising Worker fetch timeout affects cold-start latency budgets."],
+      questions: [
+        { id: "Q1", axis: "nfrSlaAndFailMode", why: "Aligns B-001 and B-005 timeout budgets with production SLA.", prompt: "Confirm fixing B-001 and B-005 with 18s client > 15s Worker timeout budget?", options: ["(Recommended) Yes, 18s > 15s", "Use 12s > 10s"] },
+      ],
+      explicitAssumptions: [{ id: "A1", statement: "No UI screens are modified in this tech-debt cycle.", requiresConfirmation: true }],
+      techDebtTriageOwner: "product-manager",
+    }, null, 2));
+    assert.equal(run("node", [CHECK_ARTIFACTS, "--repo", repo], repo).code, 0);
+
+    // 4. reopen-gate G-2 increments epoch cleanly
+    const reopenRes = run("node", [CTO_FLOW, "reopen-gate", "G-2", "--reason", "Rethinking persistence layer after CTO review", "--repo", repo], repo);
+    assert.equal(reopenRes.code, 0, reopenRes.out);
+    const afterReopen = JSON.parse(fs.readFileSync(path.join(repo, ".cto-memory/reports/ledger.json"), "utf8"));
+    assert.ok(afterReopen.gates.find((g) => g.id === "G-2").epoch >= 3);
+
+    // 5. Silent manual SKIPPED on Track B G-5 is BLOCKED by next; Two-Phase waive-gate G-5 succeeds cleanly!
+    const startFeat = run("node", [CTO_FLOW, "cycle", "start", "--type", "feature", "--title", "Feature cycle with waived G-5", "--repo", repo], repo);
+    assert.equal(startFeat.code, 0, startFeat.out);
+    const lFeat = JSON.parse(fs.readFileSync(path.join(repo, ".cto-memory/reports/ledger.json"), "utf8"));
+    for (const g of lFeat.gates) {
+      if (["G-2", "G-3", "G-4"].includes(g.id)) g.status = "PASSED";
+      if (g.id === "G-5") g.status = "SKIPPED"; // silent unauthorized skip!
+    }
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/ledger.json"), JSON.stringify(lFeat, null, 2));
+    const blockedSkip = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.notEqual(blockedSkip.action, "COMPLETE", "Silent unwaived G-5 SKIPPED must NOT complete!");
+    assert.equal(blockedSkip.gateId, "G-5");
+
+    // Audited Two-Phase waive-gate G-5 -> COMPLETE!
+    const reqGateWaive = run("node", [
+      CTO_FLOW, "request-hitl", "G-5", "--kind", "waive-gate",
+      "--summary", "Human CTO requests waiving G-5 Bar-Raiser for internal prototype.",
+      "--context-brief", "All G-1..G-4 checks, security red-team, and E2E passed. Human CTO explicitly chooses to waive G-5 Bar-Raiser for this internal iteration.",
+      "--repo", repo,
+    ], repo);
+    assert.equal(reqGateWaive.code, 0, reqGateWaive.out);
+    const gwChal = reqGateWaive.out.match(/HITL-G-5-WAIVE-GATE-[0-9A-F]{4}/)?.[0];
+    assert.ok(gwChal, reqGateWaive.out);
+
+    const hsPath = path.join(repo, ".cto-memory/reports/hitl-state.json");
+    const hs = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+    hs.checkpoints["G-5:waive-gate"].requestedAt = new Date(Date.now() - 6000).toISOString();
+    fs.writeFileSync(hsPath, JSON.stringify(hs, null, 2));
+
+    const okWaive = run("node", [CTO_FLOW, "waive-gate", "G-5", "--challenge", gwChal, "--reason", "Internal prototype approved by Human CTO", "--user-response", "Waive G-5 for this cycle.", "--repo", repo], repo);
+    assert.equal(okWaive.code, 0, okWaive.out);
+    const doneNext = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(doneNext.action, "COMPLETE");
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }
