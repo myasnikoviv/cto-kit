@@ -165,6 +165,43 @@ export function validateIntakeBrief(brief, { ledger = null, projectProfile = nul
     }
   });
 
+  // Optional / Product Brainstorm & Value-Add Proposals (P1..Pn) + Backlog Epic Accountability
+  const brainstormIds = [];
+  let productExpansionBacklogEpicId = null;
+  if (brief.productBrainstorm !== undefined) {
+    const ideas = Array.isArray(brief.productBrainstorm) ? brief.productBrainstorm : [];
+    const seenP = new Set();
+    if (ideas.length < 2 || ideas.length > 5) {
+      errors.push(`productBrainstorm[] must contain 2..5 concrete user-value proposals (got ${ideas.length})`);
+    } else {
+      ideas.forEach((p, idx) => {
+        const pid = String(p?.id || "").trim().toUpperCase();
+        const title = String(p?.title || "").trim();
+        const val = String(p?.userValue || "").trim();
+        const effort = String(p?.effortDelta || "").trim();
+        const rec = String(p?.recommendedDecision || "").trim().toLowerCase();
+        if (!/^P\d+$/.test(pid) || seenP.has(pid)) {
+          errors.push(`productBrainstorm[${idx}].id must be a unique P<number> (got ${JSON.stringify(p?.id)})`);
+        } else {
+          seenP.add(pid);
+          brainstormIds.push(pid);
+        }
+        if (title.length < 5) errors.push(`productBrainstorm[${idx}].title must be >= 5 chars`);
+        if (val.length < 20 || PLACEHOLDER_RE.test(val)) errors.push(`productBrainstorm[${idx}].userValue must explain concrete user value (>= 20 chars)`);
+        if (!effort) errors.push(`productBrainstorm[${idx}].effortDelta is required (e.g. "+1 pt Now" or "Next sprint")`);
+        if (!["now", "next", "drop"].includes(rec)) errors.push(`productBrainstorm[${idx}].recommendedDecision must be "now", "next", or "drop" (got ${JSON.stringify(p?.recommendedDecision)})`);
+      });
+    }
+  }
+  if (brief.productExpansionBacklogEpicId !== undefined) {
+    productExpansionBacklogEpicId = String(brief.productExpansionBacklogEpicId || "").trim() || null;
+    if (!productExpansionBacklogEpicId || PLACEHOLDER_RE.test(productExpansionBacklogEpicId)) {
+      errors.push("productExpansionBacklogEpicId must reference a valid BACKLOG Epic/Ticket ID in ledger.json");
+    } else if (ledger && Array.isArray(ledger.tickets) && !ledger.tickets.some((t) => t && t.id === productExpansionBacklogEpicId)) {
+      errors.push(`productExpansionBacklogEpicId "${productExpansionBacklogEpicId}" does not exist in ledger.json`);
+    }
+  }
+
   // Multi-locale artifact validation when projectProfile.preferredLocale is non-English (e.g. "ru")
   const preferredLocale = String(profile.preferredLocale || "").trim().toLowerCase();
   if (preferredLocale && preferredLocale !== "en") {

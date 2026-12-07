@@ -251,6 +251,46 @@ export function validateTechDecisionBrief(brief, { ledger = null } = {}) {
     }
   }
 
+  // Reusable Repo Capabilities Disposition (prevents silently ignoring existing proxies/endpoints/services)
+  if (brief.reusedRepoCapabilities !== undefined) {
+    const caps = Array.isArray(brief.reusedRepoCapabilities) ? brief.reusedRepoCapabilities : [];
+    const VALID_DISP = new Set(["reuse-now", "extend-now", "not-reused"]);
+    if (caps.length === 0) {
+      errors.push("reusedRepoCapabilities[] must list at least 1 inspected repository capability when provided");
+    } else {
+      caps.forEach((c, idx) => {
+        if (!String(c?.capability || "").trim() || !String(c?.sourcePath || "").trim()) {
+          errors.push(`reusedRepoCapabilities[${idx}] must include non-empty capability and sourcePath`);
+        }
+        if (!VALID_DISP.has(String(c?.disposition || "").trim().toLowerCase())) {
+          errors.push(`reusedRepoCapabilities[${idx}].disposition must be one of [reuse-now, extend-now, not-reused] (got ${JSON.stringify(c?.disposition)})`);
+        }
+        if (String(c?.rationale || "").trim().length < 20) {
+          errors.push(`reusedRepoCapabilities[${idx}].rationale must explain why this existing capability is reused or deferred (>= 20 chars)`);
+        }
+      });
+    }
+  }
+
+  // AI Pipeline Classification / Guardrail Strategy (when hasAiPipeline=true and aiPipelineStrategy is declared, or explicitly provided)
+  if (brief.aiPipelineStrategy !== undefined) {
+    const ai = brief.aiPipelineStrategy && typeof brief.aiPipelineStrategy === "object" ? brief.aiPipelineStrategy : null;
+    const VALID_AI_MODES = new Set(["hybrid-deterministic-and-llm-judge", "deterministic-only", "llm-only"]);
+    if (!ai || !VALID_AI_MODES.has(String(ai.mode || "").trim().toLowerCase())) {
+      errors.push(`aiPipelineStrategy.mode must be one of [hybrid-deterministic-and-llm-judge, deterministic-only, llm-only] (got ${JSON.stringify(ai?.mode)})`);
+    } else {
+      if (String(ai.rationale || "").trim().length < 30) {
+        errors.push("aiPipelineStrategy.rationale must be >= 30 chars explaining deterministic vs LLM judge trade-offs");
+      }
+      if (String(ai.mode).toLowerCase() === "deterministic-only") {
+        const gaps = Array.isArray(ai.knownSemanticGaps) ? ai.knownSemanticGaps.filter((x) => String(x || "").trim().length >= 10) : [];
+        if (gaps.length === 0) {
+          errors.push("aiPipelineStrategy with mode=\"deterministic-only\" must explicitly list knownSemanticGaps[] (e.g. spoken paraphrases or indirect PII regexes cannot catch) and must not leave dangling test-only async hooks");
+        }
+      }
+    }
+  }
+
   // Anti-Bare-Questions validation for optional ctoQuestions[]
   if (Array.isArray(brief.ctoQuestions)) {
     brief.ctoQuestions.forEach((q, idx) => {

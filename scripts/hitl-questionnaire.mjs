@@ -71,6 +71,23 @@ function buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, ledger
     for (const a of Array.isArray(intakeBrief.explicitAssumptions) ? intakeBrief.explicitAssumptions : []) {
       assumptions.push({ id: a.id, statement: a.statement || "" });
     }
+    for (const p of Array.isArray(intakeBrief.productBrainstorm) ? intakeBrief.productBrainstorm : []) {
+      const rec = String(p.recommendedDecision || "next").toLowerCase();
+      const recIdx = rec === "now" ? 0 : (rec === "drop" ? 2 : 1);
+      const epicHint = intakeBrief.productExpansionBacklogEpicId ? ` (tracked under ${intakeBrief.productExpansionBacklogEpicId})` : "";
+      questions.push({
+        id: p.id,
+        axis: "productBrainstorm",
+        why: `Product Value-Add Brainstorm (${p.effortDelta || "TBD"}): ${p.userValue || ""}`,
+        prompt: `[Brainstorm] ${p.title} — include in this sprint or park in Backlog${epicHint}?`,
+        options: [
+          `Pull into Now (Sprint 1)${rec === "now" ? " (Recommended)" : ""}`,
+          `Park in Backlog Epic (Next)${epicHint}${rec === "next" ? " (Recommended)" : ""}`,
+          `Drop (Out of scope)${rec === "drop" ? " (Recommended)" : ""}`,
+        ],
+        recommendedIndex: recIdx,
+      });
+    }
   } else if (gateId === "G-2" && kind === "tech-design" && techBrief && typeof techBrief === "object") {
     // 3 Mermaid views
     if (techBrief.diagrams && typeof techBrief.diagrams === "object") {
@@ -102,6 +119,15 @@ function buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, ledger
         columns: ["Component (Now)", "Known SPOF / Limit", "Port / Seam", "Target Scale-Up", "Migration Trigger"],
         rows: techBrief.spofsAndScaleSeams.map((s) => [
           s.componentNow || "", s.knownSpofOrBottleneck || "", s.portOrSeam || "", s.targetScaleUp || "", s.migrationTrigger || "",
+        ]),
+      });
+    }
+    if (Array.isArray(techBrief.reusedRepoCapabilities) && techBrief.reusedRepoCapabilities.length > 0) {
+      referenceTables.push({
+        title: "Existing Repo Capabilities Disposition (Reuse vs Defer)",
+        columns: ["Capability", "Source Path", "Disposition", "Rationale"],
+        rows: techBrief.reusedRepoCapabilities.map((c) => [
+          c.capability || "", c.sourcePath || "", c.disposition || "", c.rationale || "",
         ]),
       });
     }
@@ -200,6 +226,26 @@ function buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, ledger
           };
         }),
         recommendedIndex: recTIdx,
+      });
+    }
+
+    // D6: AI Pipeline Classification / Guardrail Strategy (when declared)
+    if (techBrief.aiPipelineStrategy && typeof techBrief.aiPipelineStrategy === "object") {
+      const ai = techBrief.aiPipelineStrategy;
+      const gaps = Array.isArray(ai.knownSemanticGaps) && ai.knownSemanticGaps.length
+        ? ` Known semantic gaps: ${ai.knownSemanticGaps.join("; ")}.`
+        : "";
+      questions.push({
+        id: "D6",
+        axis: "aiPipelineStrategy",
+        why: `${ai.rationale || ""}${gaps}`.trim(),
+        prompt: `Approve AI pipeline evaluation strategy (proposed: ${ai.mode})?`,
+        options: [
+          `Approve proposed strategy: ${ai.mode} (Recommended)`,
+          "Upgrade to hybrid (fast deterministic pre-check + async LLM JSON judge reusing existing repo proxy)",
+          "Use deterministic-only (remove any dangling async hooks and log semantic gaps to backlog)",
+        ],
+        recommendedIndex: 0,
       });
     }
 

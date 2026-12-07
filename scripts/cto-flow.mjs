@@ -1103,6 +1103,14 @@ if (cmd === "request-hitl") {
         rows: techBriefObj.spofsAndScaleSeams.map((s) => [s.componentNow, s.knownSpofOrBottleneck, s.portOrSeam, s.targetScaleUp, s.migrationTrigger]),
       });
     }
+    if (Array.isArray(techBriefObj.reusedRepoCapabilities) && techBriefObj.reusedRepoCapabilities.length > 0) {
+      blocks.push({
+        type: "table",
+        title: isRu ? "Переиспользование существующих сервисов и прокси репозитория" : "Existing Repo Capabilities Disposition (Reuse vs Defer)",
+        columns: isRu ? ["Компонент", "Путь", "Решение", "Обоснование"] : ["Capability", "Source Path", "Disposition", "Rationale"],
+        rows: techBriefObj.reusedRepoCapabilities.map((c) => [c.capability, c.sourcePath, c.disposition, c.rationale]),
+      });
+    }
     if (Array.isArray(techBriefObj.adrDrafts) && techBriefObj.adrDrafts.length > 0) {
       blocks.push({
         type: "decisions",

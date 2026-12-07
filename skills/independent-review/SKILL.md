@@ -20,6 +20,7 @@ Catch defects, blind spots, boundary violations, and weak tests before finalizin
 3. **Audit against the 5 axes of `REVIEW_GATE.md` and `references/engineering/solid-oop-dry.md`:**
    - Coverage of `FR`, `UC-*` user journeys, and `AC` in `docs/SPEC.md`, plus UI & Design-System compliance (mockup parity, audited tokens/stylesheets, zero forbidden inline styles).
    - **OOP / SOLID / DRY** and stack guides (`references/stacks/`): encapsulation, SRP, DIP, zero duplicated blocks.
+   - **Zero Dead Abstractions & Production Reachability (Mandatory):** verify that every port, callback, or hook declared in `.cto-memory/shared/contracts.md` is actually wired in a **production** (non-test, non-replay) call path. Any optional hook (e.g., an async safety check or telemetry sink) wired *only* in tests/replay mocks while remaining `undefined` in production is an automatic **Major** finding (either wire it to a real adapter or remove the decorative hook).
    - Target repo conventions (module boundaries, runtime dependencies, performance invariants).
    - Test quality: behavioral assertions, revert-failure check.
    - Security, privacy & AI safety (`references/security/privacy-compliance.md`): no secret/PII leaks, input validation, prompt injection isolation, timeouts, fail-mode, data deletion.

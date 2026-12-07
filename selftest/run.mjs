@@ -2618,3 +2618,119 @@ test("22. D5 Target Scale-Up 3-Horizon Choice (Conservative/Moderate/Transformat
     fs.rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test("23. Product Brainstorm (P1..Pn + Backlog Epic), Reused Repo Capabilities & AI Pipeline Strategy (D6)", () => {
+  const repo = createTempGitRepo("feat/brainstorm-and-reuse");
+  try {
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+    writeLedger(repo, {
+      project: "brainstorm-reuse-app",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: true, hitlSignoff: "chat", atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T11:55:00Z" },
+        { id: "G-2", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({ id: "E-011", gateId: "G-1", type: "epic", status: "BACKLOG", title: "Product Expansion Ideas (Next)" }),
+        makeTicket({ id: "E-012", gateId: "G-1", type: "epic", status: "BACKLOG", title: "Target Scale-Up Architecture" }),
+        makeTicket({ id: "B-022", gateId: "G-1", status: "BACKLOG", title: "Directory topology reform" }),
+        makeTicket({ id: "T-005", gateId: "G-2", type: "intake", status: "IN_PROGRESS", title: "Intake Q&A" }),
+        makeTicket({ id: "T-007", gateId: "G-2", status: "IN_PROGRESS", title: "Architecture presentation" }),
+      ],
+    });
+
+    // 1. Product Brainstorm P1..P2 + non-existent epic fails, then valid E-011 passes & renders P1..P2 in Bootstrap HTML
+    const intakePath = path.join(repo, ".cto-memory/reports/intake-brief.json");
+    const intake = {
+      intakeMode: "technical",
+      authoredBy: "architect",
+      intakeTicketId: "T-005",
+      round: 1,
+      techDebtTriageOwner: "product-manager",
+      contextBrief: "Repository exposes an existing edge LLM proxy and interactive UI; stakeholder confirms core scope and optional product extensions.",
+      featuresDraft: [{ id: "F-1", name: "Core Feature", surface: "both" }],
+      grayAreas: ["Async LLM review latency vs fast local rules."],
+      questions: [{ id: "Q1", axis: "scopeAndUseCases", why: "Lock core scope before Sprint 1 build.", prompt: "Confirm core MVP scope?", options: ["Core MVP (Recommended)", "Extended"] }],
+      explicitAssumptions: [{ id: "A1", statement: "All rules verified offline in CI." }],
+      productBrainstorm: [
+        { id: "P1", title: "User Interest Profile", userValue: "Personalizes session responses based on user-declared hobbies and level.", effortDelta: "+1 pt Now", recommendedDecision: "next" },
+        { id: "P2", title: "Neutral Session Topic Digest", userValue: "Shows a privacy-safe high-level summary of conversation themes.", effortDelta: "Next sprint", recommendedDecision: "next" },
+      ],
+      productExpansionBacklogEpicId: "E-999",
+    };
+    fs.writeFileSync(intakePath, JSON.stringify(intake, null, 2));
+    const badEpic = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "intake", "--brief-file", ".cto-memory/reports/intake-brief.json", "--summary", "Intake with bad epic", "--repo", repo], repo);
+    assert.equal(badEpic.code, 1, badEpic.out);
+    assert.match(badEpic.out, /E-999.*does not exist/);
+
+    intake.productExpansionBacklogEpicId = "E-011";
+    fs.writeFileSync(intakePath, JSON.stringify(intake, null, 2));
+    const okIntake = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "intake", "--brief-file", ".cto-memory/reports/intake-brief.json", "--summary", "Intake with valid P1..P2 brainstorm", "--repo", repo], repo);
+    assert.equal(okIntake.code, 0, okIntake.out);
+    const chalIn = okIntake.out.match(/HITL-G-2-INTAKE-[0-9A-F]{4}/)?.[0];
+    const htmlIn = fs.readFileSync(path.join(repo, ".cto-memory/reports", `hitl-${chalIn}.html`), "utf8");
+    assert.match(htmlIn, /User Interest Profile/);
+    assert.match(htmlIn, /E-011/);
+
+    // 2. Tech decision brief: deterministic-only with empty knownSemanticGaps[] MUST FAIL; valid reusedRepoCapabilities[] + aiPipelineStrategy PASSES & renders D6!
+    const tdPath = path.join(repo, ".cto-memory/reports/tech-decision-brief.json");
+    const td = {
+      authoredBy: "systems-architect",
+      archTicketId: "T-007",
+      round: 1,
+      contextNarrative: {
+        repoBaseline: "Existing repository already hosts a budget-capped /llm/v1/chat/completions proxy alongside static SPA.",
+        problemAndConstraints: "Need fast deterministic safety checks plus an explicit decision on reusing the existing LLM proxy as an async judge.",
+        fitWithTargetArchitecture: "All adapters sit behind vendor-free ports with zero dangling test-only hooks.",
+      },
+      diagrams: {
+        asIs: { code: "flowchart LR\n  SPA[\"SPA\"] --> Proxy[\"LLM Proxy\"]", caption: "As-Is baseline with existing LLM proxy already deployed on edge." },
+        proposedSprint: { code: "flowchart LR\n  SPA[\"SPA\"] --> Guard[\"Hybrid Guard\"] --> Proxy[\"LLM Proxy\"]", caption: "Proposed Sprint 1 wires fast deterministic check plus async LLM judge." },
+        targetScaleUp: { code: "flowchart LR\n  SPA[\"SPA\"] --> Engine[\"Dedicated Engine\"]", caption: "Target Scale-Up consolidates pipeline into dedicated workflow engine." },
+      },
+      architectureOptions: [
+        { id: "Option-A", name: "Deterministic only", pros: ["Sub-15ms zero network"], cons: ["Misses spoken paraphrases"] },
+        { id: "Option-B", name: "Hybrid deterministic + existing LLM proxy judge", pros: ["Catches semantic paraphrases reusing existing proxy"], cons: ["Async latency on secondary check"] },
+      ],
+      recommendedOptionId: "Option-B",
+      recommendationRationale: "Reuses existing LLM proxy so asyncSafetyCheck is wired in production with zero dangling hooks.",
+      techDebtTriage: { nowTicketIds: [], deferredHighRiskNotes: [] },
+      topologyAndContracts: { newModules: ["src/domain/"], targetTopologyChanged: true, targetTopologyTicketId: "B-022", keyTradeoffs: ["Hybrid guard"] },
+      verificationSummary: { planPath: ".cto-memory/reports/verification-plan.json", nonLiveUseCases: [] },
+      targetScaleUpOptions: [
+        { id: "T1", tier: "conservative", name: "Edge evolution", stackAndLibraries: ["Edge Worker"], relaxedRepoConstraints: [], pros: ["Low migration cost"], cons: ["Custom glue"], migrationTrigger: "Multi-device sync needed" },
+        { id: "T2", tier: "moderate", name: "BFF + managed DB", stackAndLibraries: ["Fastify", "Postgres"], relaxedRepoConstraints: ["Relax zero-deps for DB driver"], pros: ["Less custom glue"], cons: ["Adds DB ops"], migrationTrigger: "High write concurrency" },
+        { id: "T3", tier: "transformative", name: "Dedicated Workflow Engine", stackAndLibraries: ["Temporal", "OpenTelemetry"], relaxedRepoConstraints: ["Relax zero-deps rule", "Replace edge-only constraint"], pros: ["Unified orchestration"], cons: ["Higher migration effort"], migrationTrigger: "Enterprise multi-tenant SLA" },
+      ],
+      recommendedTargetOptionId: "T2",
+      targetScaleUpBacklogEpicId: "E-012",
+      reusedRepoCapabilities: [
+        { capability: "Edge LLM Proxy (/llm/v1/chat/completions)", sourcePath: "worker/llm.js", disposition: "reuse-now", rationale: "Already deployed with budget cap and model allowlist; ideal for async semantic judge." },
+      ],
+      aiPipelineStrategy: {
+        mode: "deterministic-only",
+        rationale: "Evaluating deterministic-only baseline without secondary LLM call.",
+        knownSemanticGaps: [],
+      },
+    };
+    fs.writeFileSync(tdPath, JSON.stringify(td, null, 2));
+    const badAi = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "Tech brief missing semantic gaps", "--repo", repo], repo);
+    assert.equal(badAi.code, 1, badAi.out);
+    assert.match(badAi.out, /knownSemanticGaps/);
+
+    td.aiPipelineStrategy = {
+      mode: "hybrid-deterministic-and-llm-judge",
+      rationale: "Fast <15ms deterministic pre-check plus async LLM JSON judge reusing existing worker/llm.js proxy.",
+      knownSemanticGaps: [],
+    };
+    fs.writeFileSync(tdPath, JSON.stringify(td, null, 2));
+    const okTd = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "Tech brief with reused capabilities & hybrid AI judge", "--repo", repo], repo);
+    assert.equal(okTd.code, 0, okTd.out);
+    const chalTd = okTd.out.match(/HITL-G-2-TECH-DESIGN-[0-9A-F]{4}/)?.[0];
+    const htmlTd = fs.readFileSync(path.join(repo, ".cto-memory/reports", `hitl-${chalTd}.html`), "utf8");
+    assert.match(htmlTd, /Existing Repo Capabilities Disposition/);
+    assert.match(htmlTd, /hybrid-deterministic-and-llm-judge/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
