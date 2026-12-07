@@ -165,6 +165,44 @@ export function validateIntakeBrief(brief, { ledger = null, projectProfile = nul
     }
   });
 
+  // Multi-locale artifact validation when projectProfile.preferredLocale is non-English (e.g. "ru")
+  const preferredLocale = String(profile.preferredLocale || "").trim().toLowerCase();
+  if (preferredLocale && preferredLocale !== "en") {
+    const locPack = (brief.locales && typeof brief.locales === "object" ? brief.locales[preferredLocale] : null) || brief[preferredLocale];
+    if (!locPack || typeof locPack !== "object") {
+      errors.push(`projectProfile.preferredLocale="${preferredLocale}" requires localized content in intake-brief.json under locales.${preferredLocale} (contextBrief, grayAreas, questions, explicitAssumptions)`);
+    } else {
+      const locCtx = String(locPack.contextBrief || "").trim();
+      if (locCtx.length < 80) {
+        errors.push(`locales.${preferredLocale}.contextBrief must be >= 80 chars`);
+      }
+      if (preferredLocale === "ru" && !/[А-Яа-яЁё]{10,}/.test(locCtx)) {
+        errors.push(`locales.ru.contextBrief must contain genuine Russian prose (not untranslated English)`);
+      }
+      const locQs = Array.isArray(locPack.questions) ? locPack.questions : [];
+      const locQMap = new Map(locQs.map((q) => [String(q?.id || "").toUpperCase(), q]));
+      for (const qid of questionIds) {
+        const lq = locQMap.get(qid);
+        if (!lq || String(lq.prompt || "").trim().length < 10 || !Array.isArray(lq.options) || lq.options.length < 2) {
+          errors.push(`locales.${preferredLocale}.questions is missing localized prompt/options for ${qid}`);
+        }
+      }
+      if (Array.isArray(brief.grayAreas) && brief.grayAreas.length > 0 && (!Array.isArray(locPack.grayAreas) || locPack.grayAreas.length < brief.grayAreas.length)) {
+        errors.push(`locales.${preferredLocale}.grayAreas must localize all ${brief.grayAreas.length} grayAreas`);
+      }
+      if (assumptionIds.length > 0) {
+        const locAs = Array.isArray(locPack.explicitAssumptions) ? locPack.explicitAssumptions : [];
+        const locAMap = new Map(locAs.map((a) => [String(a?.id || "").toUpperCase(), a]));
+        for (const aid of assumptionIds) {
+          const la = locAMap.get(aid);
+          if (!la || String(la.statement || "").trim().length < 10) {
+            errors.push(`locales.${preferredLocale}.explicitAssumptions is missing localized statement for ${aid}`);
+          }
+        }
+      }
+    }
+  }
+
   return {
     ok: errors.length === 0,
     errors,

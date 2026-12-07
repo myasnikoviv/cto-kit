@@ -213,6 +213,144 @@ function buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, ledger
   return { questions, assumptions, diagrams, referenceTables, featuresDraft, grayAreas };
 }
 
+function localizePack({ enBuilt, locPack, locCode, summary, summaryRu, contextBrief, contextBriefRu, gateId, kind }) {
+  const isRu = locCode === "ru";
+  const lp = locPack && typeof locPack === "object" ? locPack : {};
+  const locSummary = String(lp.summary || (isRu ? summaryRu : "") || summary || "");
+  const locContext = String(
+    lp.contextBrief ||
+    (lp.contextNarrative ? [lp.contextNarrative.repoBaseline, lp.contextNarrative.problemAndConstraints, lp.contextNarrative.fitWithTargetArchitecture].filter(Boolean).join(" ") : "") ||
+    (isRu ? contextBriefRu : "") ||
+    contextBrief || "",
+  );
+
+  // Features draft
+  const locFeatMap = new Map((Array.isArray(lp.featuresDraft) ? lp.featuresDraft : []).map((f) => [String(f?.id || ""), f]));
+  const featuresDraft = enBuilt.featuresDraft.map((f) => {
+    const lf = locFeatMap.get(String(f.id || ""));
+    return lf ? { ...f, name: lf.name || f.name } : f;
+  });
+
+  // Gray areas
+  const grayAreas = Array.isArray(lp.grayAreas) && lp.grayAreas.length > 0 ? lp.grayAreas : enBuilt.grayAreas;
+
+  // Diagrams (localize title & caption while keeping Mermaid code identical)
+  const ruDiagTitles = {
+    asIs: "Архитектура As-Is (текущее состояние)",
+    proposedSprint: "Предлагаемая архитектура спринта (Now)",
+    targetScaleUp: "Целевая архитектура масштабирования (Target)",
+  };
+  const diagKeys = ["asIs", "proposedSprint", "targetScaleUp"];
+  const diagrams = enBuilt.diagrams.map((dg, idx) => {
+    const dk = diagKeys[idx];
+    const ldg = dk && lp.diagrams?.[dk] ? lp.diagrams[dk] : null;
+    return {
+      ...dg,
+      title: ldg?.title || (isRu && dk ? ruDiagTitles[dk] : dg.title),
+      caption: ldg?.caption || dg.caption,
+    };
+  });
+
+  // Reference tables
+  const referenceTables = enBuilt.referenceTables.map((tbl, idx) => {
+    if (isRu && idx === 0 && Array.isArray(lp.entryPointsAndTrustBoundaries)) {
+      return {
+        title: "Точки входа, границы доверия и слабые места",
+        columns: ["Точка входа", "Граница доверия", "Слабое место", "Защита сейчас"],
+        rows: lp.entryPointsAndTrustBoundaries.map((e) => [e.entryPoint || "", e.trustBoundary || "", e.weakSpot || "", e.mitigationNow || ""]),
+      };
+    }
+    if (isRu && idx === 1 && Array.isArray(lp.spofsAndScaleSeams)) {
+      return {
+        title: "SPOF, узкие места и швы масштабирования (Scale-Up Seams)",
+        columns: ["Компонент (Now)", "SPOF / Лимит", "Порт / Шов", "Целевое масштабирование", "Триггер"],
+        rows: lp.spofsAndScaleSeams.map((s) => [s.componentNow || "", s.knownSpofOrBottleneck || "", s.portOrSeam || "", s.targetScaleUp || "", s.migrationTrigger || ""]),
+      };
+    }
+    return tbl;
+  });
+
+  // Questions
+  const locQMap = new Map((Array.isArray(lp.questions) ? lp.questions : []).map((q) => [String(q?.id || "").toUpperCase(), q]));
+  const locCtoQMap = new Map((Array.isArray(lp.ctoQuestions) ? lp.ctoQuestions : []).map((q) => [String(q?.id || "").toUpperCase(), q]));
+  const locArchOptMap = new Map((Array.isArray(lp.architectureOptions) ? lp.architectureOptions : []).map((o) => [String(o?.id || ""), o]));
+
+  const questions = enBuilt.questions.map((q) => {
+    const qid = String(q.id || "").toUpperCase();
+    if (locQMap.has(qid)) {
+      const lq = locQMap.get(qid);
+      return {
+        ...q,
+        why: lq.why || q.why,
+        prompt: lq.prompt || q.prompt,
+        options: Array.isArray(lq.options) && lq.options.length > 0 ? lq.options : q.options,
+      };
+    }
+    if (locCtoQMap.has(qid)) {
+      const lq = locCtoQMap.get(qid);
+      return {
+        ...q,
+        why: lq.context || lq.why || q.why,
+        prompt: lq.question || lq.prompt || q.prompt,
+        options: Array.isArray(lq.options) && lq.options.length > 0 ? lq.options : q.options,
+      };
+    }
+    if (gateId === "G-2" && kind === "tech-design" && qid === "D1" && locArchOptMap.size > 0) {
+      return {
+        ...q,
+        why: lp.recommendationRationale || q.why,
+        prompt: isRu ? "Какой вариант архитектуры утверждаем для этого спринта и будущего масштабирования?" : q.prompt,
+        options: q.options.map((opt) => {
+          const lo = typeof opt === "object" ? locArchOptMap.get(String(opt.id || "")) : null;
+          if (!lo) return opt;
+          return {
+            ...opt,
+            label: `${lo.name || opt.label}${opt.recommended ? (isRu ? " (Рекомендуется)" : " (Recommended)") : ""}`,
+            pros: Array.isArray(lo.pros) ? lo.pros.join("; ") : opt.pros,
+            cons: Array.isArray(lo.cons) ? lo.cons.join("; ") : opt.cons,
+          };
+        }),
+      };
+    }
+    if (isRu && gateId !== "G-2" && qid === "D1" && q.options.length === 2) {
+      return {
+        ...q,
+        why: `Требуется явное подтверждение для перехода дальше этапа ${gateId} (${kind}).`,
+        prompt: `Подтвердить решение по этапу ${gateId} (${kind})?`,
+        options: [
+          `Утвердить ${gateId} (${kind}) и продолжить (Рекомендуется)`,
+          `Приостановить ${gateId} (${kind}) — внести правки (опишите ниже)`,
+        ],
+      };
+    }
+    return q;
+  });
+
+  // Assumptions / ADRs
+  const locAMap = new Map((Array.isArray(lp.explicitAssumptions) ? lp.explicitAssumptions : []).map((a) => [String(a?.id || "").toUpperCase(), a]));
+  const locAdrMap = new Map((Array.isArray(lp.adrDrafts) ? lp.adrDrafts : []).map((a) => [String(a?.id || "").toUpperCase(), a]));
+  const assumptions = enBuilt.assumptions.map((a) => {
+    const aid = String(a.id || "").toUpperCase();
+    if (locAMap.has(aid)) return { ...a, statement: locAMap.get(aid).statement || a.statement };
+    if (locAdrMap.has(aid)) {
+      const la = locAdrMap.get(aid);
+      return { ...a, statement: `${la.title || aid} — Предложение: ${la.recommendedOption || "Принять"} (${la.rationale || ""})` };
+    }
+    return a;
+  });
+
+  return {
+    summary: locSummary,
+    contextBrief: locContext,
+    featuresDraft,
+    grayAreas,
+    diagrams,
+    referenceTables,
+    questions,
+    assumptions,
+  };
+}
+
 export function generateHitlQuestionnaire({
   repoRoot,
   kitRoot = DEFAULT_KIT_ROOT,
@@ -241,9 +379,50 @@ export function generateHitlQuestionnaire({
   const built = buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, ledger });
 
   const allDiagrams = [...built.diagrams, ...(Array.isArray(extraDiagrams) ? extraDiagrams : [])];
+  const enBuilt = { ...built, diagrams: allDiagrams };
   const normalizedImages = (Array.isArray(images) ? images : [])
     .filter(Boolean)
     .map((img) => (typeof img === "string" ? { src: img, caption: path.basename(img) } : img));
+
+  const srcBrief = intakeBrief || techBrief || {};
+  const locales = {
+    en: {
+      summary: summary || checkpoint.summary || "",
+      contextBrief: contextBrief || checkpoint.contextBrief || "",
+      featuresDraft: enBuilt.featuresDraft,
+      grayAreas: enBuilt.grayAreas,
+      diagrams: enBuilt.diagrams,
+      referenceTables: enBuilt.referenceTables,
+      questions: enBuilt.questions,
+      assumptions: enBuilt.assumptions,
+    },
+  };
+
+  // Collect all declared locales (supports brief.locales.<lang> and shorthand brief.ru)
+  const declaredLocales = new Set(["ru"]);
+  if (srcBrief.locales && typeof srcBrief.locales === "object") {
+    for (const k of Object.keys(srcBrief.locales)) declaredLocales.add(k.toLowerCase());
+  }
+  for (const locCode of declaredLocales) {
+    if (locCode === "en") continue;
+    const locPack = (srcBrief.locales && srcBrief.locales[locCode]) || srcBrief[locCode] || null;
+    locales[locCode] = localizePack({
+      enBuilt,
+      locPack,
+      locCode,
+      summary: summary || checkpoint.summary || "",
+      summaryRu,
+      contextBrief: contextBrief || checkpoint.contextBrief || "",
+      contextBriefRu,
+      gateId,
+      kind,
+    });
+  }
+
+  const preferredLocale = String(ledger?.projectProfile?.preferredLocale || "").trim().toLowerCase();
+  const defaultLang = preferredLocale && locales[preferredLocale]
+    ? preferredLocale
+    : (summaryRu || contextBriefRu || srcBrief.locales?.ru || srcBrief.ru ? "ru" : "en");
 
   const payload = {
     project: ledger?.project || path.basename(repoRoot),
@@ -254,18 +433,21 @@ export function generateHitlQuestionnaire({
     challengeId,
     requestedAt: checkpoint.requestedAt || new Date().toISOString(),
     owner,
-    defaultLang: summaryRu || contextBriefRu ? "ru" : "en",
-    summary: summary || checkpoint.summary || "",
-    summaryRu: summaryRu || "",
-    contextBrief: contextBrief || checkpoint.contextBrief || "",
-    contextBriefRu: contextBriefRu || "",
-    featuresDraft: built.featuresDraft,
-    grayAreas: built.grayAreas,
-    diagrams: allDiagrams,
-    referenceTables: built.referenceTables,
+    defaultLang,
+    availableLocales: Object.keys(locales),
+    locales,
+    // Keep top-level EN fields for backward compatibility
+    summary: locales.en.summary,
+    summaryRu: locales.ru?.summary || summaryRu || "",
+    contextBrief: locales.en.contextBrief,
+    contextBriefRu: locales.ru?.contextBrief || contextBriefRu || "",
+    featuresDraft: locales.en.featuresDraft,
+    grayAreas: locales.en.grayAreas,
+    diagrams: locales.en.diagrams,
+    referenceTables: locales.en.referenceTables,
     images: normalizedImages,
-    questions: built.questions,
-    assumptions: built.assumptions,
+    questions: locales.en.questions,
+    assumptions: locales.en.assumptions,
     ticketIds: Array.from(new Set(ticketIds.filter(Boolean))),
     artifacts: Array.from(new Set(artifacts.filter(Boolean))),
   };

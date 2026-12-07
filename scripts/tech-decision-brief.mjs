@@ -207,6 +207,26 @@ export function validateTechDecisionBrief(brief, { ledger = null } = {}) {
     }
   }
 
+  // Multi-locale artifact validation when projectProfile.preferredLocale is non-English (e.g. "ru")
+  const preferredLocale = String(ledger?.projectProfile?.preferredLocale || "").trim().toLowerCase();
+  if (preferredLocale && preferredLocale !== "en") {
+    const locPack = (brief.locales && typeof brief.locales === "object" ? brief.locales[preferredLocale] : null) || brief[preferredLocale];
+    if (!locPack || typeof locPack !== "object") {
+      errors.push(`projectProfile.preferredLocale="${preferredLocale}" requires localized content in tech-decision-brief.json under locales.${preferredLocale}`);
+    } else {
+      const locCtx = String(locPack.contextBrief || locPack.contextNarrative?.repoBaseline || "").trim();
+      if (locCtx.length < 60) {
+        errors.push(`locales.${preferredLocale}.contextBrief (or contextNarrative) must be >= 60 chars`);
+      }
+      if (preferredLocale === "ru" && !/[А-Яа-яЁё]{10,}/.test(locCtx)) {
+        errors.push(`locales.ru.contextBrief must contain genuine Russian prose (not untranslated English)`);
+      }
+      if (!Array.isArray(locPack.architectureOptions) || locPack.architectureOptions.length < options.length) {
+        errors.push(`locales.${preferredLocale}.architectureOptions must localize all ${options.length} architecture options`);
+      }
+    }
+  }
+
   return {
     ok: errors.length === 0,
     errors,

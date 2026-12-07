@@ -363,6 +363,71 @@
 
     const isHttpServer = location.protocol === "http:" || location.protocol === "https:";
     const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+    const L = () => (DATA.locales && DATA.locales[lang]) || (DATA.locales && DATA.locales.en) || DATA;
+
+    function snapshotFormState() {
+      const state = { answers: {}, assumptions: {}, outcome: null, overallNotes: "" };
+      document.querySelectorAll(".question-card").forEach((card) => {
+        const id = card.getAttribute("data-qid");
+        const checked = card.querySelector(".q-radio:checked");
+        state.answers[id] = {
+          selectedOption: checked ? checked.value : null,
+          customText: document.getElementById(`custom_text_${id}`)?.value || "",
+          comment: document.getElementById(`comment_${id}`)?.value || "",
+        };
+      });
+      document.querySelectorAll(".assumption-row").forEach((row) => {
+        const id = row.getAttribute("data-aid");
+        state.assumptions[id] = {
+          confirmed: Boolean(document.getElementById(`assump_${id}`)?.checked),
+          note: document.getElementById(`assump_note_${id}`)?.value || "",
+        };
+      });
+      state.outcome = document.querySelector('input[name="hitlOutcome"]:checked')?.value || null;
+      state.overallNotes = document.getElementById("overallNotes")?.value || "";
+      return state;
+    }
+
+    function restoreFormState(state) {
+      if (!state) return;
+      for (const [id, val] of Object.entries(state.answers || {})) {
+        const card = document.querySelector(`.question-card[data-qid="${CSS.escape(id)}"]`);
+        if (!card) continue;
+        if (val.selectedOption) {
+          const r = card.querySelector(`.q-radio[value="${CSS.escape(val.selectedOption)}"]`);
+          if (r) {
+            r.checked = true;
+            card.querySelectorAll(".option-card").forEach((oc) => oc.classList.remove("selected"));
+            r.closest(".option-card")?.classList.add("selected");
+            const wrap = document.getElementById(`custom_wrap_${id}`);
+            if (wrap) wrap.classList.toggle("d-none", val.selectedOption !== "CUSTOM");
+          }
+        }
+        const ct = document.getElementById(`custom_text_${id}`);
+        if (ct) ct.value = val.customText || "";
+        const cm = document.getElementById(`comment_${id}`);
+        if (cm) cm.value = val.comment || "";
+      }
+      for (const [id, val] of Object.entries(state.assumptions || {})) {
+        const sw = document.getElementById(`assump_${id}`);
+        if (sw) {
+          sw.checked = Boolean(val.confirmed);
+          const lbl = document.getElementById(`assump_lbl_${id}`);
+          if (lbl) lbl.textContent = sw.checked ? t("confirmLabel") : t("challengeLabel");
+          const wrap = document.getElementById(`assump_note_wrap_${id}`);
+          if (wrap) wrap.classList.toggle("d-none", sw.checked);
+        }
+        const nt = document.getElementById(`assump_note_${id}`);
+        if (nt) nt.value = val.note || "";
+      }
+      if (state.outcome) {
+        const ro = document.querySelector(`input[name="hitlOutcome"][value="${CSS.escape(state.outcome)}"]`);
+        if (ro) ro.checked = true;
+      }
+      const on = document.getElementById("overallNotes");
+      if (on && state.overallNotes) on.value = state.overallNotes;
+      updateProgress();
+    }
 
     function esc(s) {
       return String(s ?? "")
@@ -531,10 +596,11 @@
     }
 
     function renderContext() {
-      const summaryText = lang === "ru" && DATA.summaryRu ? DATA.summaryRu : DATA.summary;
-      const contextText = lang === "ru" && DATA.contextBriefRu ? DATA.contextBriefRu : DATA.contextBrief;
-      const grayAreas = Array.isArray(DATA.grayAreas) ? DATA.grayAreas : [];
-      const features = Array.isArray(DATA.featuresDraft) ? DATA.featuresDraft : [];
+      const loc = L();
+      const summaryText = loc.summary || (lang === "ru" && DATA.summaryRu ? DATA.summaryRu : DATA.summary);
+      const contextText = loc.contextBrief || (lang === "ru" && DATA.contextBriefRu ? DATA.contextBriefRu : DATA.contextBrief);
+      const grayAreas = Array.isArray(loc.grayAreas) ? loc.grayAreas : [];
+      const features = Array.isArray(loc.featuresDraft) ? loc.featuresDraft : [];
       const artifacts = Array.isArray(DATA.artifacts) ? DATA.artifacts : [];
       const tickets = Array.isArray(DATA.ticketIds) ? DATA.ticketIds : [];
 
@@ -578,9 +644,10 @@
     }
 
     function renderVisuals() {
-      const diagrams = Array.isArray(DATA.diagrams) ? DATA.diagrams : [];
+      const loc = L();
+      const diagrams = Array.isArray(loc.diagrams) ? loc.diagrams : [];
       const images = Array.isArray(DATA.images) ? DATA.images : [];
-      const tables = Array.isArray(DATA.referenceTables) ? DATA.referenceTables : [];
+      const tables = Array.isArray(loc.referenceTables) ? loc.referenceTables : [];
       if (!diagrams.length && !images.length && !tables.length) {
         document.getElementById("visualsSection").innerHTML = "";
         return;
@@ -643,7 +710,8 @@
     }
 
     function renderQuestions() {
-      const questions = Array.isArray(DATA.questions) ? DATA.questions : [];
+      const loc = L();
+      const questions = Array.isArray(loc.questions) ? loc.questions : [];
       const container = document.getElementById("questionsSection");
       let html = `<div class="d-flex justify-content-between align-items-center"><h5 class="mb-0">${esc(t("questionsHeading"))}</h5></div>`;
 
@@ -723,7 +791,8 @@
     }
 
     function renderAssumptions() {
-      const assumptions = Array.isArray(DATA.assumptions) ? DATA.assumptions : [];
+      const loc = L();
+      const assumptions = Array.isArray(loc.assumptions) ? loc.assumptions : [];
       const container = document.getElementById("assumptionsSection");
       if (!assumptions.length) {
         container.innerHTML = "";
@@ -930,14 +999,18 @@
 
     // Event bindings
     document.getElementById("langEnBtn").addEventListener("click", () => {
+      const prev = snapshotFormState();
       lang = "en";
       localStorage.setItem("cto_hitl_lang", lang);
       renderAll();
+      restoreFormState(prev);
     });
     document.getElementById("langRuBtn").addEventListener("click", () => {
+      const prev = snapshotFormState();
       lang = "ru";
       localStorage.setItem("cto_hitl_lang", lang);
       renderAll();
+      restoreFormState(prev);
     });
     document.getElementById("dictEngineSelect").addEventListener("change", (e) => {
       document.getElementById("whisperUrlGroup").classList.toggle("d-none", e.target.value !== "whisper");

@@ -65,3 +65,12 @@ The Bootstrap questionnaire supports two dictation backends (configurable via th
 
 - **Browser Web Speech API (Default, zero setup):** Uses `SpeechRecognition` / `webkitSpeechRecognition` with instant `RU (ru-RU)` / `EN (en-US)` language toggle.
 - **Local Whisper Endpoint (Optional):** Records audio via `MediaRecorder` and POSTs `multipart/form-data` (`file`) to a user-configured local endpoint (e.g. `http://127.0.0.1:8765/transcribe`, `whisper.cpp` `/inference`, or OpenAI-compatible `/v1/audio/transcriptions` returning `{ text }`).
+
+## Artifact-First Multi-Locale Support (`locales.<lang>`)
+
+All HITL context briefs (`intake-brief.json`, `tech-decision-brief.json`) and generated Bootstrap questionnaires (`hitl-<CHALLENGE_ID>.html`) are **first-class localized artifacts**:
+
+- Set `projectProfile.preferredLocale` (e.g. `"ru"`) in `.cto-memory/reports/ledger.json` whenever the stakeholder / CTO communicates in a non-English language.
+- Authors (`product-manager`, `systems-architect`) MUST include full localized content under `locales.<lang>` (e.g. `locales.ru: { contextBrief, featuresDraft, grayAreas, questions, explicitAssumptions }` or `locales.ru: { contextBrief, architectureOptions, diagrams, entryPointsAndTrustBoundaries, spofsAndScaleSeams, adrDrafts, ctoQuestions }`) alongside canonical English.
+- `intake-brief.mjs` and `tech-decision-brief.mjs` deterministically fail validation if `projectProfile.preferredLocale` is non-English and `locales.<lang>` is missing or contains untranslated English placeholders.
+- Toggling `EN | RU` in the Bootstrap questionnaire switches 100% of prose, gray areas, questions, options, assumptions, diagram captions, and tables while preserving any answers or dictated comments already entered in the form.

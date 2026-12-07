@@ -48,6 +48,7 @@ Product brief / stakeholder request + `.cto-memory/reports/ledger.json` + `.cto-
    - Create the feature Epic (`E-*`) and Parent Stories in `.cto-memory/reports/ledger.json` (`status: "TODO"`).
 
 ## Definition of Done
+- `intake-brief.json` includes full `locales.<preferredLocale>` translations (`contextBrief`, `featuresDraft`, `grayAreas`, `questions`, `explicitAssumptions`) whenever `projectProfile.preferredLocale` is non-English (e.g. `"ru"`), so the auto-generated Bootstrap HITL questionnaire (`hitl-<CHALLENGE_ID>.html`) renders 100% localized in both EN and the stakeholder's language.
 - `type: "intake"` ticket `DONE` with `.cto-memory/reports/intake-qa.md` recording all questions, `product-owner` / user answers, and `product-manager -> product-owner -> product-manager` handoff.
 - Complex brief decomposed into discrete features with per-feature FR, NFR, and User Journeys (`UC-*`).
 - For Web UI screens: interactive HTML mockup(s) saved in `.cto-memory/reports/mockups/*.html`, UI Design Contract frozen in `.cto-memory/shared/contracts.md`, and `gates[G-2].hitlApprovedAt` recorded after user/PO approval.

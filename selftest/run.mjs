@@ -2475,6 +2475,61 @@ test("21. Interactive Bootstrap HITL Questionnaire auto-generates on request-hit
     assert.equal(hsAfter.checkpoints["G-1:init"].signedBy, "hitl-form");
     assert.match(hsAfter.checkpoints["G-1:init"].userResponse, /D1=A/);
     assert.match(hsAfter.checkpoints["G-1:init"].userResponse, /Proceed with Track B/);
+
+    // 4. Multi-locale artifact enforcement: preferredLocale="ru" blocks untranslated intake-brief.json and renders 100% localized RU pack when locales.ru is present
+    writeLedger(repo, {
+      project: "hitl-form-app",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, hitlSignoff: "chat", preferredLocale: "ru", atlPaths: ["src/architecture.test.ts"] },
+      gates: [{ id: "G-1", status: "PASSED" }, { id: "G-2", status: "PENDING" }],
+      tickets: [makeTicket({ id: "T-005", gateId: "G-2", type: "intake", status: "IN_PROGRESS" })],
+    });
+    const briefPath = path.join(repo, ".cto-memory/reports/intake-brief.json");
+    const briefBase = {
+      intakeMode: "technical",
+      authoredBy: "architect",
+      intakeTicketId: "T-005",
+      round: 1,
+      techDebtTriageOwner: "product-manager",
+      contextBrief: "Repository uses Node 22 + TypeScript with zero runtime dependencies and requires explicit stakeholder approval on runtime boundaries before design freeze.",
+      featuresDraft: [{ id: "F-1", name: "Guardrail Engine", surface: "both" }],
+      grayAreas: ["Browser audio streaming races finalized text transcripts across providers."],
+      questions: [{
+        id: "Q1",
+        axis: "scopeAndUseCases",
+        why: "Language scope governs dictionary rules and fallback notices across engines.",
+        prompt: "Which languages must be supported in MVP?",
+        options: ["RU + EN (Recommended)", "EN only"],
+      }],
+      explicitAssumptions: [{ id: "A1", statement: "All checks run offline in CI without live API keys." }],
+    };
+    fs.writeFileSync(briefPath, JSON.stringify(briefBase, null, 2));
+    const missingRu = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "intake", "--brief-file", ".cto-memory/reports/intake-brief.json", "--summary", "Intake R1 missing RU locale", "--repo", repo], repo);
+    assert.equal(missingRu.code, 1, missingRu.out);
+    assert.match(missingRu.out, /locales\.ru/);
+
+    briefBase.locales = {
+      ru: {
+        contextBrief: "Репозиторий на Node 22 + TypeScript без новых runtime-зависимостей; перед заморозкой архитектуры нужно зафиксировать продуктовые границы.",
+        featuresDraft: [{ id: "F-1", name: "Движок защитных правил" }],
+        grayAreas: ["Прямой аудио-стриминг опережает финализацию текста у провайдеров."],
+        questions: [{
+          id: "Q1",
+          why: "Языковой скоуп определяет словари правил и поведение при фоллбэке.",
+          prompt: "Какие языки поддерживаем в MVP?",
+          options: ["RU + EN (Рекомендуется)", "Только EN"],
+        }],
+        explicitAssumptions: [{ id: "A1", statement: "Все проверки запускаются офлайн в CI без живых ключей API." }],
+      },
+    };
+    fs.writeFileSync(briefPath, JSON.stringify(briefBase, null, 2));
+    const withRu = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "intake", "--brief-file", ".cto-memory/reports/intake-brief.json", "--summary", "Intake R1 with full RU locale", "--repo", repo], repo);
+    assert.equal(withRu.code, 0, withRu.out);
+    const chalRu = withRu.out.match(/HITL-G-2-INTAKE-[0-9A-F]{4}/)?.[0];
+    assert.ok(chalRu, withRu.out);
+    const htmlRu = fs.readFileSync(path.join(repo, ".cto-memory/reports", `hitl-${chalRu}.html`), "utf8");
+    assert.match(htmlRu, /Какие языки поддерживаем в MVP\?/);
+    assert.match(htmlRu, /Прямой аудио-стриминг опережает финализацию текста/);
+    assert.match(htmlRu, /Все проверки запускаются офлайн в CI/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }
