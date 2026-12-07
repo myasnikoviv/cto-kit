@@ -629,6 +629,28 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/mockups/settings-panel.html"), validMockup);
     fs.writeFileSync(path.join(repo, ".cto-memory/reports/mockups/app-home.html"), validMockup);
     fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/verification-plan.json"),
+      JSON.stringify({
+        authoredBy: "architect",
+        useCases: [
+          {
+            id: "UC-1",
+            externalDeps: [],
+            plannedVerificationMode: "browser-fixture-replay",
+            requiresUiVisual: true,
+            testabilityEnabler: "Local HTTP server + deterministic UI test harness",
+          },
+          {
+            id: "UC-2",
+            externalDeps: [],
+            plannedVerificationMode: "browser-fixture-replay",
+            requiresUiVisual: true,
+            testabilityEnabler: "Local HTTP server + deterministic UI test harness",
+          },
+        ],
+      }, null, 2),
+    );
+    fs.writeFileSync(
       path.join(repo, ".cto-memory/reports/intake-qa.md"),
       "# Intake Q&A\n\n## Questions & Answers\n- **Q1 (Scope):** Which features are Now?\n  - **Answer:** F-1 and F-2.\n\n## Gray Areas & Explicit Assumptions\n",
     );
@@ -747,6 +769,28 @@ test("check-gate.mjs G-1 & G-2 (hasWebUi) enforce UI/Design-System audit, UC-* j
           { id: "A1", statement: "Upstream stream delivers chunks directly; reactive post-event stop is accepted for MVP.", requiresConfirmation: true },
         ],
         techDebtTriageOwner: "product-manager",
+      }, null, 2),
+    );
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/verification-plan.json"),
+      JSON.stringify({
+        authoredBy: "architect",
+        useCases: [
+          {
+            id: "UC-1",
+            externalDeps: [],
+            plannedVerificationMode: "browser-fixture-replay",
+            requiresUiVisual: true,
+            testabilityEnabler: "Local HTTP server + deterministic UI test harness",
+          },
+          {
+            id: "UC-2",
+            externalDeps: [],
+            plannedVerificationMode: "browser-fixture-replay",
+            requiresUiVisual: true,
+            testabilityEnabler: "Local HTTP server + deterministic UI test harness",
+          },
+        ],
       }, null, 2),
     );
     fs.writeFileSync(
@@ -1893,6 +1937,164 @@ test("cto-flow.mjs & check-gate.mjs enforce PM-authored intake-brief.json, 5-axi
     assert.equal(s5.action, "DISPATCH_SUBAGENT");
     assert.equal(s5.ticketId, "T-005");
     assert.match(s5.reason, /mark T-005 DONE BEFORE starting SPEC\.md/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("verification-plan.mjs, cto-flow.mjs & check-gate.mjs enforce Testability by Design, block silent E2E downgrade, and support G-4 verification-waiver HITL", () => {
+  const CHECK_ARTIFACTS = path.join(KIT_DIR, "scripts/check-artifacts.mjs");
+  const repo = createTempGitRepo("feat/e2e-honesty");
+  try {
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+    fs.mkdirSync(path.join(repo, ".cto-memory/reports/screenshots"), { recursive: true });
+    // Create a valid 68-byte minimal PNG header + padding
+    const validPng = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(64, 0x00),
+    ]);
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/screenshots/uc1.png"), validPng);
+
+    // G-2 verification-plan.json declaring UC-1 (browser-fixture-replay) and UC-2 (live-sandbox)
+    fs.writeFileSync(
+      path.join(repo, ".cto-memory/reports/verification-plan.json"),
+      JSON.stringify({
+        authoredBy: "architect",
+        useCases: [
+          {
+            id: "UC-1",
+            externalDeps: [],
+            plannedVerificationMode: "browser-fixture-replay",
+            requiresUiVisual: true,
+            testabilityEnabler: "Local Node+SQLite server + Playwright browser walkthrough",
+          },
+          {
+            id: "UC-2",
+            externalDeps: ["third-party-voice-api"],
+            plannedVerificationMode: "live-sandbox",
+            requiresUiVisual: true,
+            testabilityEnabler: "Deterministic fixture replay adapter or sandbox API key",
+          },
+        ],
+      }, null, 2),
+    );
+
+    // 1. Silent downgrade: UC-2 planned live-sandbox, but e2e-evidence.json tries to pass it with waived-unit-only -> MUST FAIL check-artifacts.mjs!
+    const evPath = path.join(repo, ".cto-memory/reports/e2e-evidence.json");
+    fs.writeFileSync(
+      evPath,
+      JSON.stringify({
+        useCases: [
+          {
+            id: "UC-1",
+            uiVisual: { status: "PASS", screenshot: ".cto-memory/reports/screenshots/uc1.png" },
+            systemE2e: { status: "PASS", actualMode: "browser-fixture-replay", command: "npm run e2e" },
+            unitMocked: { status: "PASS", testFile: "src/uc1.test.tsx" },
+          },
+          {
+            id: "UC-2",
+            uiVisual: { status: "NOT_APPLICABLE" },
+            systemE2e: { status: "PASS", actualMode: "waived-unit-only" },
+            unitMocked: { status: "PASS", testFile: "src/uc2.test.tsx" },
+          },
+        ],
+      }, null, 2),
+    );
+    const silentDowngrade = run("node", [CHECK_ARTIFACTS, "--repo", repo], repo);
+    assert.equal(silentDowngrade.code, 1, silentDowngrade.out);
+    assert.match(silentDowngrade.out, /uiVisual cannot be NOT_APPLICABLE/);
+    assert.match(silentDowngrade.out, /actualMode="waived-unit-only" cannot claim systemE2e\.status="PASS"/);
+
+    // 2. Claiming WAIVED without an approved G-4:verification-waiver HITL challenge -> MUST FAIL!
+    fs.writeFileSync(
+      evPath,
+      JSON.stringify({
+        useCases: [
+          {
+            id: "UC-1",
+            uiVisual: { status: "PASS", screenshot: ".cto-memory/reports/screenshots/uc1.png" },
+            systemE2e: { status: "PASS", actualMode: "browser-fixture-replay", command: "npm run e2e" },
+            unitMocked: { status: "PASS", testFile: "src/uc1.test.tsx" },
+          },
+          {
+            id: "UC-2",
+            uiVisual: { status: "WAIVED", waiverChallengeId: "HITL-FAKE-0000" },
+            systemE2e: { status: "WAIVED", waiverChallengeId: "HITL-FAKE-0000" },
+            unitMocked: { status: "PASS", testFile: "src/uc2.test.tsx" },
+          },
+        ],
+      }, null, 2),
+    );
+    const fakeWaiver = run("node", [CHECK_ARTIFACTS, "--repo", repo], repo);
+    assert.equal(fakeWaiver.code, 1, fakeWaiver.out);
+    assert.match(fakeWaiver.out, /requires an approved G-4:verification-waiver challengeId/);
+
+    // 3. Escalate via cto-flow.mjs request-hitl G-4 --kind verification-waiver -> approve-hitl -> e2e-evidence.json PASSES!
+    writeLedger(repo, {
+      project: "demo-e2e-waiver",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, hitlSignoff: "chat", atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T11:55:00Z" },
+        { id: "G-2", status: "PASSED", hitlApprovedAt: "2026-12-05T12:00:00Z" },
+        { id: "G-3", status: "PASSED" },
+        { id: "G-4", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({ id: "T-001", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
+        makeTicket({ id: "T-014", type: "e2e", gateId: "G-4", status: "IN_PROGRESS", expectedArtifacts: [".cto-memory/reports/e2e-report.md"], artifacts: [], handoffs: [] }),
+      ],
+    });
+    // Also verify G-4 next --json resolves a REAL skillPath on disk (skills/final-verify/SKILL.md, not broken skills/verification/SKILL.md)
+    const g4Next = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(g4Next.action, "DISPATCH_SUBAGENT");
+    assert.equal(g4Next.skillPath, "skills/final-verify/SKILL.md");
+
+    // Remove English-only synthetic journal seeded by writeLedger so bilingual HITL entries pass localization parity
+    fs.rmSync(path.join(repo, ".cto-memory/reports/journal.json"), { force: true });
+    const reqWaiver = run("node", [
+      CTO_FLOW, "request-hitl", "G-4", "--kind", "verification-waiver",
+      "--summary", "UC-2 blocked on missing third-party sandbox token; requesting user decision (token vs fixture replay vs unit waiver).",
+      "--context-brief", "UC-2 requires a third-party voice provider API token not present in the local environment. Options: (A) provide sandbox key, (B) build deterministic fixture replay adapter, (C) accept unit-mocked coverage with explicit G-4 waiver.",
+      "--repo", repo,
+    ], repo);
+    assert.equal(reqWaiver.code, 0, reqWaiver.out);
+    const waiverChal = reqWaiver.out.match(/HITL-G-4-VERIFICATION-WAIVER-[0-9A-F]{4}/)?.[0];
+    assert.ok(waiverChal, reqWaiver.out);
+
+    const hsPath = path.join(repo, ".cto-memory/reports/hitl-state.json");
+    const hs = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+    hs.checkpoints["G-4:verification-waiver"].requestedAt = new Date(Date.now() - 6000).toISOString();
+    fs.writeFileSync(hsPath, JSON.stringify(hs, null, 2));
+
+    const appWaiver = run("node", [
+      CTO_FLOW, "approve-hitl", "G-4", "--kind", "verification-waiver",
+      "--challenge", waiverChal,
+      "--user-response", "Option C: accept unit-mocked waiver for UC-2 in this sprint.",
+      "--repo", repo,
+    ], repo);
+    assert.equal(appWaiver.code, 0, appWaiver.out);
+
+    fs.writeFileSync(
+      evPath,
+      JSON.stringify({
+        useCases: [
+          {
+            id: "UC-1",
+            uiVisual: { status: "PASS", screenshot: ".cto-memory/reports/screenshots/uc1.png" },
+            systemE2e: { status: "PASS", actualMode: "browser-fixture-replay", command: "npm run e2e" },
+            unitMocked: { status: "PASS", testFile: "src/uc1.test.tsx" },
+          },
+          {
+            id: "UC-2",
+            uiVisual: { status: "WAIVED", waiverChallengeId: waiverChal },
+            systemE2e: { status: "WAIVED", waiverChallengeId: waiverChal },
+            unitMocked: { status: "PASS", testFile: "src/uc2.test.tsx" },
+          },
+        ],
+      }, null, 2),
+    );
+    const okWaived = run("node", [CHECK_ARTIFACTS, "--repo", repo], repo);
+    assert.equal(okWaived.code, 0, okWaived.out);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

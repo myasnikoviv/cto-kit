@@ -9,6 +9,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { hasOrderedSubsequence, isAllowedTypeForGate, mandatoryFloorFor } from "./chain-policy.mjs";
 import { loadAndValidateIntakeBrief } from "./intake-brief.mjs";
+import { loadJsonFileSafe, validateE2eEvidence, validateVerificationPlan } from "./verification-plan.mjs";
 
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
 const IGNORE_DIRS = new Set([
@@ -1443,6 +1444,21 @@ if (gateId === "G-2") {
   const archLines = archText ? archText.split("\n").length : 0;
   const specIsTemplate = /<(?:Feature \/ Task Name|e\.g\.,|configurable from|business problem|user roles?|concrete observable behavior|starting state|step 1 -> step 2|route or query param|existing CSS tokens|screen-1|precondition|observable outcome|invariants, latency budgets|partial\/chunked delivery|explicitly name what is strictly guaranteed)/i.test(specText);
   const archIsTemplate = /<(?:Feature \/ System Increment|detected language|Brownfield Production Increment|existing DB, queue|dir|External API \/ DB|e\.g\., 5s timeout|explicit behavior|idempotencyKey \/ tx|state whether checks run pre-delivery|current boundary \+ production gap|scrubbing before logs|structured latency|Adapter A ->|tracked in \.cto-memory)/i.test(archText);
+  const specUcsForPlan = [...new Set((specActive.match(/\bUC-\d+\b/gi) || []).map((id) => id.toUpperCase()))];
+  const verPlanPath = path.join(repoRoot, ".cto-memory/reports/verification-plan.json");
+  const verPlanLoaded = loadJsonFileSafe(verPlanPath);
+  if (!verPlanLoaded.missing || specUcsForPlan.length > 0) {
+    const planRes = verPlanLoaded.missing
+      ? { ok: false, errors: ["Missing .cto-memory/reports/verification-plan.json (Testability by Design: declare externalDeps, plannedVerificationMode, requiresUiVisual & testabilityEnabler for every UC-* before G-3)"] }
+      : verPlanLoaded.error
+        ? { ok: false, errors: [verPlanLoaded.error] }
+        : validateVerificationPlan(verPlanLoaded.data, { specUcs: specUcsForPlan });
+    check(
+      "G-2 Testability by Design: Verification & External-Dependency Plan (.cto-memory/reports/verification-plan.json)",
+      planRes.ok,
+      planRes.ok ? `Covers ${specUcsForPlan.length || planRes.ucMap.size} UC-* journey(s)` : planRes.errors.join("; "),
+    );
+  }
   const hasFr = /\bFR-1\b/i.test(specActive);
   const nfrSec = extractMarkdownSection(specActive, /Non-Functional|\bNFR\b/i);
   const hasNfr = nfrSec.length >= 15 || /(?:^|\n)\s*[-*]\s*\*?\*?NFR\b[^\n]{10,}/i.test(specActive);
@@ -1655,6 +1671,32 @@ if (gateId === "G-4") {
     const e2eReportText = readText(e2eReportPath);
     const specUcs = [...new Set((specNoOutOfScope.match(/\bUC-\d+\b/gi) || []).map((id) => id.toUpperCase()))];
     const uncoveredUcs = specUcs.filter((uc) => !evaluateUcInE2eReport(e2eReportText, uc));
+
+    const verPlanAbs = path.join(repoRoot, ".cto-memory/reports/verification-plan.json");
+    const e2eEvAbs = path.join(repoRoot, ".cto-memory/reports/e2e-evidence.json");
+    const hasVerPlan = fs.existsSync(verPlanAbs);
+    const hasE2eEv = fs.existsSync(e2eEvAbs);
+    if (hasVerPlan || hasE2eEv) {
+      const planLoaded = hasVerPlan ? loadJsonFileSafe(verPlanAbs) : { missing: true, data: null };
+      const evLoaded = loadJsonFileSafe(e2eEvAbs);
+      let g4HitlState = null;
+      try {
+        const hsPath = path.join(repoRoot, ".cto-memory/reports/hitl-state.json");
+        if (fs.existsSync(hsPath)) g4HitlState = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+      } catch { /* ignore */ }
+      const evRes = evLoaded.missing
+        ? { ok: false, errors: ["Missing .cto-memory/reports/e2e-evidence.json (required when G-2 verification-plan.json exists — prevents silent downgrade of E2E to unit mocks)"] }
+        : evLoaded.error
+          ? { ok: false, errors: [evLoaded.error] }
+          : validateE2eEvidence(evLoaded.data, { repoRoot, specUcs, plan: planLoaded.data, hitlState: g4HitlState, isValidImageFile });
+      check(
+        "G-4 Honest Multi-Tier E2E Evidence (.cto-memory/reports/e2e-evidence.json — zero silent downgrade)",
+        evRes.ok,
+        evRes.ok
+          ? `${evRes.verifiedCount} UC(s) verified at/above planned mode, ${evRes.waivedCount} explicitly waived via HITL`
+          : evRes.errors.join("; "),
+      );
+    }
 
     if (uiScreensRequired) {
       const validShots = [];

@@ -14,6 +14,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { execFileSync } from "node:child_process";
 import { validateIntakeBrief } from "./intake-brief.mjs";
+import { validateE2eEvidence, validateVerificationPlan } from "./verification-plan.mjs";
 
 function detectRepoRoot(cwd) {
   try {
@@ -227,6 +228,24 @@ if (fs.existsSync(reportsDir)) {
           const briefRes = validateIntakeBrief(parsed, { ledger: ledgerObj });
           if (!briefRes.ok) {
             for (const be of briefRes.errors) errors.push(`Intake brief schema error in ${rel}: ${be}`);
+          }
+        }
+        if (entry.name === "verification-plan.json" && parsed) {
+          checkedCount += 1;
+          const vpRes = validateVerificationPlan(parsed);
+          if (!vpRes.ok) {
+            for (const ve of vpRes.errors) errors.push(`Verification plan schema error in ${rel}: ${ve}`);
+          }
+        }
+        if (entry.name === "e2e-evidence.json" && parsed) {
+          checkedCount += 1;
+          let planObj = null;
+          let hsObj = null;
+          try { const vp = path.join(reportsDir, "verification-plan.json"); if (fs.existsSync(vp)) planObj = JSON.parse(fs.readFileSync(vp, "utf8")); } catch { /* handled separately */ }
+          try { const hs = path.join(reportsDir, "hitl-state.json"); if (fs.existsSync(hs)) hsObj = JSON.parse(fs.readFileSync(hs, "utf8")); } catch { /* handled separately */ }
+          const evRes = validateE2eEvidence(parsed, { repoRoot, plan: planObj, hitlState: hsObj });
+          if (!evRes.ok) {
+            for (const ee of evRes.errors) errors.push(`E2E evidence schema error in ${rel}: ${ee}`);
           }
         }
         if (entry.name === "journal.json" && parsed && Array.isArray(parsed.entries)) {

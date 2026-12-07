@@ -298,17 +298,26 @@ if (cmd === "next") {
 
   const hitlState = loadJson(path.join(repoRoot, ".cto-memory/reports/hitl-state.json"), { checkpoints: {} });
   const cpOf = (gid, kind) => hitlState?.checkpoints?.[`${gid}:${kind}`] || null;
-  const skillForGate = (gid, type) => {
-    if (gid === "G-1") return "skills/repo-audit/SKILL.md";
-    if (gid === "G-2") return "skills/spec-intake/SKILL.md";
-    if (gid === "G-3") return "skills/ticket-flow/SKILL.md";
-    if (gid === "G-4") {
-      if (type === "security") return "skills/security-audit/SKILL.md";
-      if (type === "review") return "skills/independent-review/SKILL.md";
-      if (type === "retrospective") return "skills/retrospective/SKILL.md";
-      return "skills/verification/SKILL.md";
+  const resolveVerifiedSkillPath = (relPath) => {
+    const kitRoot = path.resolve(SCRIPT_DIR, "..");
+    if (!fs.existsSync(path.join(kitRoot, relPath))) {
+      console.error(`Internal cto-kit error: skillPath "${relPath}" does not exist under ${kitRoot}`);
+      process.exit(1);
     }
-    return "agents/bar-raiser.md";
+    return relPath;
+  };
+  const skillForGate = (gid, type) => {
+    if (gid === "G-1") return resolveVerifiedSkillPath("skills/repo-audit/SKILL.md");
+    if (gid === "G-2") return resolveVerifiedSkillPath("skills/spec-intake/SKILL.md");
+    if (gid === "G-3") return resolveVerifiedSkillPath("skills/ticket-flow/SKILL.md");
+    if (gid === "G-4") {
+      if (type === "security") return resolveVerifiedSkillPath("agents/security-tester.md");
+      if (type === "review") return resolveVerifiedSkillPath("skills/independent-review/SKILL.md");
+      if (type === "retrospective") return resolveVerifiedSkillPath("agents/project-manager.md");
+      return resolveVerifiedSkillPath("skills/final-verify/SKILL.md");
+    }
+    if (type === "summary") return resolveVerifiedSkillPath("skills/cto-summary/SKILL.md");
+    return resolveVerifiedSkillPath("skills/bar-raiser-review/SKILL.md");
   };
 
   const ledger = loadJson(ledgerPath, null);
@@ -808,10 +817,12 @@ if (cmd === "handoff") {
 
 const hitlStatePath = path.join(repoRoot, ".cto-memory/reports/hitl-state.json");
 const HITL_MIN_GAP_MS = 5000;
-const VALID_HITL_KINDS = new Set(["init", "intake", "gate"]);
+const VALID_HITL_KINDS = new Set(["init", "intake", "gate", "verification-waiver"]);
 
 function isValidHitlPair(gateId, kind) {
-  if (!HITL_GATES.includes(gateId) || !VALID_HITL_KINDS.has(kind)) return false;
+  if (!VALID_HITL_KINDS.has(kind)) return false;
+  if (kind === "verification-waiver") return gateId === "G-4";
+  if (!HITL_GATES.includes(gateId)) return false;
   if (kind === "init" && gateId !== "G-1") return false;
   if (kind === "intake" && gateId !== "G-2") return false;
   return true;
@@ -820,6 +831,7 @@ function isValidHitlPair(gateId, kind) {
 function hitlFieldPrefix(kind) {
   if (kind === "init") return "init";
   if (kind === "intake") return "intake";
+  if (kind === "verification-waiver") return "waiver";
   return "hitl";
 }
 
@@ -830,7 +842,7 @@ if (cmd === "request-hitl") {
   let contextBrief = typeof flags["context-brief"] === "string" ? flags["context-brief"].trim() : "";
   const contextBriefRu = typeof flags["context-brief-ru"] === "string" ? flags["context-brief-ru"].trim() : "";
   if (!isValidHitlPair(gateId, kind) || summary.length < 10) {
-    console.error("Usage: cto-flow.mjs request-hitl <G-1|G-2|G-5> [--kind init|intake|gate] --summary \"<>=10 chars>\" [--context-brief \"<>=80 chars>\"] [--brief-file <path>] [--repo <path>]");
+    console.error("Usage: cto-flow.mjs request-hitl <G-1|G-2|G-4|G-5> [--kind init|intake|gate|verification-waiver] --summary \"<>=10 chars>\" [--context-brief \"<>=80 chars>\"] [--brief-file <path>] [--repo <path>]");
     process.exit(1);
   }
 
@@ -863,7 +875,7 @@ if (cmd === "request-hitl") {
     };
   }
 
-  const needsContextBrief = (gateId === "G-1" && kind === "init") || (gateId === "G-2" && kind === "intake");
+  const needsContextBrief = (gateId === "G-1" && kind === "init") || (gateId === "G-2" && kind === "intake") || (gateId === "G-4" && kind === "verification-waiver");
   if (needsContextBrief && contextBrief.length < 80) {
     console.error(`Error: request-hitl ${gateId} --kind ${kind} requires --context-brief (>= 80 chars explaining repo audit/stack, gray areas, and trade-offs) so context-free questions cannot be sent to the user.`);
     process.exit(1);
