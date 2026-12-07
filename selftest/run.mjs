@@ -2286,3 +2286,125 @@ test("Multi-cycle adaptability: cycle start (hotfix/tech-debt), intakeMode=techn
     fs.rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test("Principal Architecture Presentation Package: Anti-Bare-Questions, 3 Mermaid views in Glass-Box, --outcome revise Round 2 & export-adrs", () => {
+  const CHECK_ARTIFACTS = path.join(KIT_DIR, "scripts/check-artifacts.mjs");
+  const repo = createTempGitRepo("feat/principal-arch-dialogue");
+  try {
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+    writeLedger(repo, {
+      project: "demo-principal-arch",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, hitlSignoff: "chat", atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T11:55:00Z" },
+        { id: "G-2", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({ id: "T-001", gateId: "G-1", expectedArtifacts: [".cto-memory/shared/project-context.md"], artifacts: [".cto-memory/shared/project-context.md"] }),
+        makeTicket({ id: "B-030", status: "BACKLOG", priority: "P1", title: "Target directory topology reform", expectedArtifacts: [], artifacts: [] }),
+      ],
+    });
+    fs.rmSync(path.join(repo, ".cto-memory/reports/journal.json"), { force: true });
+
+    const tdPath = path.join(repo, ".cto-memory/reports/tech-decision-brief.json");
+    const pkg = {
+      authoredBy: "systems-architect",
+      archTicketId: "T-007",
+      round: 1,
+      contextNarrative: {
+        repoBaseline: "Repository uses Node 24 built-in test/sqlite capabilities with strict zero-new-runtime-dependency policy and flat legacy lib/ directory.",
+        problemAndConstraints: "We need atomic policy/alert persistence and low-latency enforcement without introducing heavy external infrastructure in Sprint 1.",
+        fitWithTargetArchitecture: "By isolating persistence behind StorePort, Sprint 1 runs locally on node:sqlite and swaps cleanly to Docker/K8s + Postgres or Edge D1 later.",
+      },
+      diagrams: {
+        asIs: { code: "flowchart LR\n  Client[\"Browser Client\"] --> External[\"Third-Party API\"]", caption: "As-Is baseline: browser talks directly to external API with no persistence or guardrail layer." },
+        proposedSprint: { code: "flowchart LR\n  Client[\"Browser Client\"] --> Sidecar[\"Local Sidecar (Node 24)\"] --> Store[\"SQLite Store\"]", caption: "Proposed Sprint: hexagonal local sidecar on Node 24 built-ins preserving zero new runtime dependencies." },
+        targetScaleUp: { code: "flowchart LR\n  Client[\"Browser Client\"] --> Edge[\"Container / K8s API\"] --> Db[\"Managed Postgres + Redis\"]", caption: "Target Scale-Up: swap StorePort adapter to managed Postgres/Redis in containers with zero domain rewrites." },
+      },
+      architectureOptions: [
+        { id: "Option-A", name: "Browser-Only IndexedDB", pros: ["Zero local process"], cons: ["No server-side key isolation or atomic cross-tab reset"] },
+        { id: "Option-B", name: "Local Node 24 Sidecar + Port Seam", pros: ["Zero new runtime deps", "Atomic transactions + clean scale-up seam"], cons: ["Single-process loopback SPOF in local mode"] },
+      ],
+      recommendedOptionId: "Option-B",
+      recommendationRationale: "Option-B satisfies zero-dep policy while exposing a clean StorePort seam for future Docker/K8s scaling.",
+      techDebtTriage: { nowTicketIds: ["B-001"], deferredHighRiskNotes: ["B-006 CORS origin hardening deferred to Next — confirm with Human CTO"] },
+      topologyAndContracts: {
+        newModules: ["src/domain/*", "src/adapters/*", "server/*"],
+        targetTopologyChanged: true,
+        targetTopologyTicketId: "B-030",
+        keyTradeoffs: ["Node 24 chosen over Node 20 for built-in node:sqlite (0 deps)", "Loopback 127.0.0.1:4174"],
+      },
+      verificationSummary: { planPath: ".cto-memory/reports/verification-plan.json", nonLiveUseCases: [] },
+      entryPointsAndTrustBoundaries: [
+        { entryPoint: "Local HTTP API (/api/*)", trustBoundary: "Browser -> Loopback Sidecar", weakSpot: "Cross-origin / DNS rebinding", mitigationNow: "Strict loopback CORS allowlist + 32KB cap" },
+      ],
+      spofsAndScaleSeams: [
+        { componentNow: "Local SQLite Sidecar", knownSpofOrBottleneck: "Single-process writer lock & in-memory sessions", blastRadius: "Local device only", portOrSeam: "StorePort", targetScaleUp: "Docker/K8s stateless API + Managed Postgres/Redis", migrationTrigger: "Multi-device sync or >50 concurrent users" },
+      ],
+      adrDrafts: [
+        { id: "ADR-001", title: "Adopt Node 24 Built-in SQLite Sidecar Behind StorePort", context: "Need zero-dep persistence with atomic reset.", options: ["Option-A: IndexedDB", "Option-B: Node 24 SQLite Sidecar"], recommendedOption: "Option-B", rationale: "Eliminates runtime npm bloat while enabling atomic transactions and key isolation.", consequences: "Single-process local SPOF accepted for Sprint 1.", reversibility: "Swap StorePort adapter to Managed Postgres/D1 with zero domain changes." },
+      ],
+      ctoQuestions: [
+        { id: "Q1", topic: "Node runtime version", repoContext: "Short bare context", options: ["Node 20", "Node 24"], recommendation: "Node 24", recommendationWhy: "Built-in node:sqlite avoids native addon build failures." },
+      ],
+    };
+
+    // 1. Bare question (repoContext < 40 chars) MUST FAIL Anti-Bare-Questions Rule!
+    fs.writeFileSync(tdPath, JSON.stringify(pkg, null, 2));
+    const bareQ = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "Architecture presentation R1", "--repo", repo], repo);
+    assert.equal(bareQ.code, 1, bareQ.out);
+    assert.match(bareQ.out, /Anti-Bare-Questions Rule/);
+
+    // 2. Fix repoContext >= 40 chars -> request-hitl G-2 --kind tech-design compiles full Glass-Box Architecture Presentation Card (3 Mermaid views + tables + ADR drafts)!
+    pkg.ctoQuestions[0].repoContext = "Repository currently runs on Node 24/26 with a strict zero-new-runtime-dependency policy; Node 20 would require external sqlite bindings.";
+    fs.writeFileSync(tdPath, JSON.stringify(pkg, null, 2));
+    const reqR1 = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "Principal Architecture Presentation R1 (3 Mermaid views + SPOF/Seams + ADR-001)", "--repo", repo], repo);
+    assert.equal(reqR1.code, 0, reqR1.out);
+    const chal1 = reqR1.out.match(/HITL-G-2-TECH-DESIGN-[0-9A-F]{4}/)?.[0];
+    assert.ok(chal1, reqR1.out);
+
+    const journal1 = JSON.parse(fs.readFileSync(path.join(repo, ".cto-memory/reports/journal.json"), "utf8"));
+    const card1 = journal1.entries[journal1.entries.length - 1];
+    assert.equal(card1.actor, "architect");
+    assert.equal(card1.skillPath, "skills/systems-architect/SKILL.md");
+    assert.equal(card1.blocks.filter((b) => b.type === "mermaid").length, 3);
+    assert.equal(run("node", [CHECK_ARTIFACTS, "--repo", repo], repo).code, 0);
+
+    // 3. Human CTO requests revision (--outcome revise) -> Round 2 with revisionDelta[] -> Approved -> export-adrs creates docs/adr/ADR-001-*.md!
+    const hsPath = path.join(repo, ".cto-memory/reports/hitl-state.json");
+    const hs1 = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+    hs1.checkpoints["G-2:tech-design"].requestedAt = new Date(Date.now() - 6000).toISOString();
+    fs.writeFileSync(hsPath, JSON.stringify(hs1, null, 2));
+
+    const revRes = run("node", [CTO_FLOW, "approve-hitl", "G-2", "--kind", "tech-design", "--challenge", chal1, "--outcome", "revise", "--user-response", "Add explicit ZooKeeper/distributed-lock note for multi-node coordination.", "--repo", repo], repo);
+    assert.equal(revRes.code, 0, revRes.out);
+    assert.equal(JSON.parse(fs.readFileSync(hsPath, "utf8")).checkpoints["G-2:tech-design"].status, "NEEDS_REVISION");
+
+    pkg.round = 2;
+    pkg.revisionDelta = [{ ctoFeedback: "Add distributed lock note", architecturalChange: "Updated SPOF #1 Target Scale-Up to include distributed coordination / Redis lock.", affectedAdrIds: ["ADR-001"] }];
+    fs.writeFileSync(tdPath, JSON.stringify(pkg, null, 2));
+    const reqR2 = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "Principal Architecture Presentation R2 (incorporated CTO feedback)", "--repo", repo], repo);
+    assert.equal(reqR2.code, 0, reqR2.out);
+    const chal2 = reqR2.out.match(/HITL-G-2-TECH-DESIGN-[0-9A-F]{4}/)?.[0];
+    assert.ok(chal2 && chal2 !== chal1);
+
+    const hs2 = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+    hs2.checkpoints["G-2:tech-design"].requestedAt = new Date(Date.now() - 6000).toISOString();
+    fs.writeFileSync(hsPath, JSON.stringify(hs2, null, 2));
+
+    const appR2 = run("node", [CTO_FLOW, "approve-hitl", "G-2", "--kind", "tech-design", "--challenge", chal2, "--user-response", "Approved Option-B and ADR-001.", "--repo", repo], repo);
+    assert.equal(appR2.code, 0, appR2.out);
+
+    const expAdr = run("node", [CTO_FLOW, "export-adrs", "--repo", repo], repo);
+    assert.equal(expAdr.code, 0, expAdr.out);
+    assert.match(expAdr.out, /Exported 1 Accepted ADR/);
+    const adrFiles = fs.readdirSync(path.join(repo, "docs/adr"));
+    assert.equal(adrFiles.length, 1);
+    const adrContent = fs.readFileSync(path.join(repo, "docs/adr", adrFiles[0]), "utf8");
+    assert.match(adrContent, /Status:\*\* `Accepted`/);
+    assert.match(adrContent, new RegExp(chal2));
+    assert.equal(run("node", [CHECK_ARTIFACTS, "--repo", repo], repo).code, 0);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});

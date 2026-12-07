@@ -734,7 +734,7 @@ function checkTwoPhaseHitl(gateObj, targetGateId, kind, label) {
     return { ok: false, reqAt: null, appAt: null };
   }
 
-  const pfx = kind === "init" ? "init" : kind === "intake" ? "intake" : "hitl";
+  const pfx = kind === "init" ? "init" : kind === "intake" ? "intake" : kind === "tech-design" ? "techDesign" : "hitl";
   const ledReqAt = gateObj?.[`${pfx}RequestedAt`];
   const ledAppAt = gateObj?.[`${pfx}ApprovedAt`];
   const ledResp = typeof gateObj?.[`${pfx}UserResponse`] === "string" ? gateObj[`${pfx}UserResponse`].trim() : "";

@@ -907,6 +907,7 @@ if (cmd === "request-hitl") {
       assumptionIds: briefCheck.assumptionIds,
     };
   }
+  let techBriefObj = null;
   if (gateId === "G-2" && kind === "tech-design") {
     const briefRel = typeof flags["brief-file"] === "string" ? flags["brief-file"].trim() : ".cto-memory/reports/tech-decision-brief.json";
     const briefAbs = path.isAbsolute(briefRel) ? briefRel : path.join(repoRoot, briefRel);
@@ -917,11 +918,14 @@ if (cmd === "request-hitl") {
       process.exit(1);
     }
     if (!contextBrief) contextBrief = briefCheck.contextBrief;
+    techBriefObj = briefCheck.brief;
     intakeMeta = {
+      isTechDesign: true,
       briefPath: path.relative(repoRoot, briefAbs).replace(/\\/g, "/"),
       briefHash: briefCheck.hash,
       round: briefCheck.round,
       authoredBy: briefCheck.authoredBy,
+      intakeTicketId: briefCheck.archTicketId || null,
       recommendedOptionId: briefCheck.recommendedOptionId,
       targetTopologyTicketId: briefCheck.targetTopologyTicketId,
       questionIds: ["D1", "D2", "D3", "D4"],
@@ -1002,37 +1006,142 @@ if (cmd === "request-hitl") {
   const summaryRu = typeof flags["summary-ru"] === "string" ? flags["summary-ru"].trim() : "";
   const journal = loadJson(journalPath, { project: ledger?.project || path.basename(repoRoot), updatedAt: now, entries: [] });
   if (!Array.isArray(journal.entries)) journal.entries = [];
+  const isTech = Boolean(intakeMeta?.isTechDesign && techBriefObj);
   const intakeArtifacts = intakeMeta ? [intakeMeta.briefPath] : [];
-  const intakeNote = intakeMeta ? ` (Round ${intakeMeta.round}, authored by ${intakeMeta.authoredBy}, questions: ${intakeMeta.questionIds.join(", ")})` : "";
-  const intakeNoteRu = intakeMeta ? ` (Раунд ${intakeMeta.round}, автор: ${intakeMeta.authoredBy}, вопросы: ${intakeMeta.questionIds.join(", ")})` : "";
+  const intakeNote = intakeMeta ? ` (Round ${intakeMeta.round}, authored by ${intakeMeta.authoredBy}, ${isTech ? `recommended: ${intakeMeta.recommendedOptionId}` : `questions: ${intakeMeta.questionIds.join(", ")}`})` : "";
+  const intakeNoteRu = intakeMeta ? ` (Раунд ${intakeMeta.round}, автор: ${intakeMeta.authoredBy}, ${isTech ? `рекомендация: ${intakeMeta.recommendedOptionId}` : `вопросы: ${intakeMeta.questionIds.join(", ")}`})` : "";
+
+  const buildTechBlocks = (lang) => {
+    const isRu = lang === "ru";
+    const blocks = [];
+    if (contextBrief) {
+      blocks.push({
+        type: "callout",
+        tone: "info",
+        badge: isRu ? "КОНТЕКСТ АРХИТЕКТУРЫ" : "ARCHITECTURE CONTEXT",
+        title: isRu ? "Контекст и обоснование перед выбором CTO" : "Grounded Architecture Context (Before CTO Decision)",
+        body: isRu ? (contextBriefRu || `Архитектурный контекст (Раунд ${intakeMeta.round}): ${contextBrief}`) : contextBrief,
+      });
+    }
+    if (Array.isArray(techBriefObj.revisionDelta) && techBriefObj.revisionDelta.length > 0) {
+      blocks.push({
+        type: "callout",
+        tone: "pass",
+        badge: isRu ? `РЕВИЗИЯ Р${intakeMeta.round}` : `REVISED R${intakeMeta.round}`,
+        title: isRu ? "Учтённые замечания Human CTO" : "Incorporated Human CTO Feedback",
+        items: techBriefObj.revisionDelta.map((d) => `${d.ctoFeedback} → ${d.architecturalChange}`),
+      });
+    }
+    if (techBriefObj.diagrams && typeof techBriefObj.diagrams === "object") {
+      const labels = [
+        ["asIs", "As-Is Architecture (Current Baseline)", "Архитектура As-Is (текущее состояние)"],
+        ["proposedSprint", "Proposed Sprint Architecture (Now)", "Предлагаемая архитектура спринта (Now)"],
+        ["targetScaleUp", "Target Scale-Up Architecture (Long-Term)", "Целевая архитектура масштабирования (Target)"],
+      ];
+      for (const [dk, enTitle, ruTitle] of labels) {
+        const dg = techBriefObj.diagrams[dk];
+        if (dg?.code && dg?.caption) {
+          blocks.push({
+            type: "mermaid",
+            title: isRu ? ruTitle : enTitle,
+            code: dg.code,
+            caption: isRu ? `Пояснение (${ruTitle}): ${dg.caption}` : dg.caption,
+          });
+        }
+      }
+    }
+    if (Array.isArray(techBriefObj.architectureOptions) && techBriefObj.architectureOptions.length > 0) {
+      blocks.push({
+        type: "table",
+        title: isRu ? "D1 · Варианты архитектуры и компромиссы" : "D1 · Architectural Options & Trade-offs",
+        columns: isRu ? ["Вариант", "Плюсы", "Минусы", "Рекомендация"] : ["Option", "Pros", "Cons", "Recommended"],
+        rows: techBriefObj.architectureOptions.map((o) => [
+          `${o.id}: ${o.name}`,
+          (o.pros || []).join("; "),
+          (o.cons || []).join("; "),
+          o.id === techBriefObj.recommendedOptionId ? (isRu ? "РЕКОМЕНДУЕТСЯ" : "RECOMMENDED") : "-",
+        ]),
+      });
+    }
+    if (Array.isArray(techBriefObj.entryPointsAndTrustBoundaries) && techBriefObj.entryPointsAndTrustBoundaries.length > 0) {
+      blocks.push({
+        type: "table",
+        title: isRu ? "Точки входа, границы доверия и слабые места" : "Client Entry Points, Trust Boundaries & Weak Spots",
+        columns: isRu ? ["Точка входа", "Граница доверия", "Слабое место", "Защита сейчас"] : ["Entry Point", "Trust Boundary", "Weak Spot", "Mitigation Now"],
+        rows: techBriefObj.entryPointsAndTrustBoundaries.map((ep) => [ep.entryPoint, ep.trustBoundary, ep.weakSpot, ep.mitigationNow]),
+      });
+    }
+    if (Array.isArray(techBriefObj.spofsAndScaleSeams) && techBriefObj.spofsAndScaleSeams.length > 0) {
+      blocks.push({
+        type: "table",
+        title: isRu ? "SPOF, узкие места и швы масштабирования (Scale-Up Seams)" : "SPOFs, Bottlenecks & Scale-Up Seams",
+        columns: isRu ? ["Компонент (Now)", "SPOF / Лимит", "Порт / Шов", "Целевое масштабирование", "Триггер"] : ["Component (Now)", "Known SPOF / Limit", "Port / Seam", "Target Scale-Up", "Migration Trigger"],
+        rows: techBriefObj.spofsAndScaleSeams.map((s) => [s.componentNow, s.knownSpofOrBottleneck, s.portOrSeam, s.targetScaleUp, s.migrationTrigger]),
+      });
+    }
+    if (Array.isArray(techBriefObj.adrDrafts) && techBriefObj.adrDrafts.length > 0) {
+      blocks.push({
+        type: "decisions",
+        title: isRu ? "Черновики ADR на утверждение Human CTO" : "Proposed ADR Drafts (Pending Human CTO Decision)",
+        items: techBriefObj.adrDrafts.map((a) => ({
+          decision: `${a.id}: ${a.title} (${a.recommendedOption || "Proposed"})`,
+          rationale: isRu ? `Обоснование: ${a.rationale} | Обратимость: ${a.reversibility}` : `${a.rationale} | Reversibility: ${a.reversibility}`,
+        })),
+      });
+    }
+    blocks.push({
+      type: "decisions",
+      title: isRu ? "Решение и обоснование" : "Decision & Rationale",
+      items: [{
+        decision: isRu ? `Пауза на этапе ${gateId} (${kind})` : `Pause at ${gateId} (${kind})`,
+        rationale: isRu
+          ? `Ожидание коллегиального решения Human CTO (${challengeId})${intakeNoteRu}.`
+          : `Awaiting explicit Human CTO decision (${challengeId})${intakeNote}.`,
+      }],
+    });
+    return blocks;
+  };
+
+  const enBlocks = isTech ? buildTechBlocks("en") : [
+    ...(contextBrief ? [{ type: "callout", tone: "info", badge: "CONTEXT", title: "Pre-HITL Context Brief", body: contextBrief }] : []),
+    { type: "decisions", title: "Decision & Rationale", items: [{ decision: `Pause at ${gateId} (${kind})`, rationale: `Awaiting explicit ${hitlOwnerFor(gateId, kind)} sign-off (${challengeId})${intakeNote}.` }] },
+  ];
+  const ruBlocks = isTech ? buildTechBlocks("ru") : [
+    ...(contextBrief ? [{ type: "callout", tone: "info", badge: "КОНТЕКСТ", title: "Контекст перед вопросами / решением", body: contextBriefRu || `Контекст этапа ${gateId} (${kind}): ${contextBrief}` }] : []),
+    { type: "decisions", title: "Решение и обоснование", items: [{ decision: `Пауза на этапе ${gateId} (${kind})`, rationale: `Ожидание явного подтверждения от ${hitlOwnerFor(gateId, kind)} (${challengeId})${intakeNoteRu}.` }] },
+  ];
+
+  const linkedTickets = [
+    ...(intakeMeta?.intakeTicketId ? [intakeMeta.intakeTicketId] : []),
+    ...(intakeMeta?.targetTopologyTicketId ? [intakeMeta.targetTopologyTicketId] : []),
+  ];
+
   journal.entries.push({
     id: nextJournalId(journal.entries),
     kind: "hitl-request",
     gateId,
-    actor: intakeMeta ? "product-manager" : "orchestrator",
+    actor: isTech ? "architect" : (intakeMeta ? "product-manager" : "orchestrator"),
     timestamp: now,
-    title: `HITL Pause Requested (${gateId} · ${kind}${intakeMeta ? ` · R${intakeMeta.round}` : ""} · ${challengeId})`,
-    skillPath: intakeMeta ? "skills/spec-intake/SKILL.md" : "contracts/governance-matrix.md",
+    title: isTech
+      ? `Architecture Presentation & CTO Decision Card (${gateId} · R${intakeMeta.round} · ${challengeId})`
+      : `HITL Pause Requested (${gateId} · ${kind}${intakeMeta ? ` · R${intakeMeta.round}` : ""} · ${challengeId})`,
+    skillPath: isTech ? "skills/systems-architect/SKILL.md" : (intakeMeta ? "skills/spec-intake/SKILL.md" : "contracts/governance-matrix.md"),
     command: `node .cto-kit/scripts/cto-flow.mjs request-hitl ${gateId} --kind ${kind}${intakeMeta ? ` --brief-file ${intakeMeta.briefPath}` : ""}`,
     summary: `[${challengeId}] ${summary}${intakeNote}`,
     contextBrief,
-    blocks: [
-      ...(contextBrief ? [{ type: "callout", tone: "info", badge: "CONTEXT", title: "Pre-HITL Context Brief", body: contextBrief }] : []),
-      { type: "decisions", title: "Decision & Rationale", items: [{ decision: `Pause at ${gateId} (${kind})`, rationale: `Awaiting explicit Product Owner / User sign-off (${challengeId})${intakeNote}.` }] },
-    ],
+    blocks: enBlocks,
     findings: [],
-    decisions: [{ decision: `Pause at ${gateId} (${kind})`, rationale: `Awaiting explicit Product Owner / User sign-off (${challengeId})${intakeNote}.` }],
-    ticketIds: intakeMeta ? [intakeMeta.intakeTicketId] : [],
+    decisions: [{ decision: `Pause at ${gateId} (${kind})`, rationale: `Awaiting explicit ${hitlOwnerFor(gateId, kind)} sign-off (${challengeId})${intakeNote}.` }],
+    ticketIds: linkedTickets,
     artifacts: [".cto-memory/reports/hitl-state.json", ...intakeArtifacts, ".cto-memory/reports/cto-journal.html"],
     mermaid: "",
     ru: {
-      title: `Запрошена остановка HITL (${gateId} · ${kind}${intakeMeta ? ` · Р${intakeMeta.round}` : ""} · ${challengeId})`,
-      summary: summaryRu ? `[${challengeId}] ${summaryRu}${intakeNoteRu}` : `[${challengeId}] Запрошено подтверждение владельца продукта на этапе ${gateId} (${kind}): ${summary}${intakeNoteRu}`,
-      blocks: [
-        ...(contextBrief ? [{ type: "callout", tone: "info", badge: "КОНТЕКСТ", title: "Контекст перед вопросами / решением", body: contextBriefRu || `Контекст этапа ${gateId} (${kind}): ${contextBrief}` }] : []),
-        { type: "decisions", title: "Решение и обоснование", items: [{ decision: `Пауза на этапе ${gateId} (${kind})`, rationale: `Ожидание явного подтверждения от владельца продукта / пользователя (${challengeId})${intakeNoteRu}.` }] },
-      ],
-      decisions: [{ decision: `Пауза на этапе ${gateId} (${kind})`, rationale: `Ожидание явного подтверждения от владельца продукта / пользователя (${challengeId})${intakeNoteRu}.` }],
+      title: isTech
+        ? `Презентация архитектуры и карточка решений CTO (${gateId} · Р${intakeMeta.round} · ${challengeId})`
+        : `Запрошена остановка HITL (${gateId} · ${kind}${intakeMeta ? ` · Р${intakeMeta.round}` : ""} · ${challengeId})`,
+      summary: summaryRu ? `[${challengeId}] ${summaryRu}${intakeNoteRu}` : `[${challengeId}] Запрошено решение ${hitlOwnerFor(gateId, kind)} на этапе ${gateId} (${kind}): ${summary}${intakeNoteRu}`,
+      blocks: ruBlocks,
+      decisions: [{ decision: `Пауза на этапе ${gateId} (${kind})`, rationale: `Ожидание явного подтверждения от ${hitlOwnerFor(gateId, kind)} (${challengeId})${intakeNoteRu}.` }],
     },
   });
   syncJournal(repoRoot, journal);
@@ -1051,8 +1160,12 @@ if (cmd === "approve-hitl") {
     console.error("Usage: cto-flow.mjs approve-hitl <G-1|G-2|G-5> [--kind init|intake|gate] --challenge <ID> --user-response \"<verbatim user reply>\" [--outcome approved|needs-clarification] [--human-only] [--repo <path>]");
     process.exit(1);
   }
-  if (!["approved", "needs-clarification"].includes(outcome) || (outcome === "needs-clarification" && !(gateId === "G-2" && kind === "intake"))) {
-    console.error("Error: --outcome must be 'approved' (or 'needs-clarification' for G-2 --kind intake).");
+  const isAllowedOutcome =
+    outcome === "approved" ||
+    (outcome === "needs-clarification" && gateId === "G-2" && kind === "intake") ||
+    (outcome === "revise" && gateId === "G-2" && kind === "tech-design");
+  if (!isAllowedOutcome) {
+    console.error("Error: --outcome must be 'approved' (or 'needs-clarification' for G-2 --kind intake, or 'revise' for G-2 --kind tech-design).");
     process.exit(1);
   }
   if (userResponse.length < 2 || /^(?:tbd|n\/a|none|pending)$/i.test(userResponse)) {
@@ -1102,16 +1215,18 @@ if (cmd === "approve-hitl") {
   const isChatProfile = String(ledger?.projectProfile?.hitlSignoff || "").toLowerCase() === "chat" && !requireHumanCli;
   const signedBy = isChatProfile ? "chat-mediated" : (isTty ? "human-tty" : "chat-mediated");
 
+  const isRoundLoop = outcome === "needs-clarification" || outcome === "revise";
+  const loopStatus = outcome === "revise" ? "NEEDS_REVISION" : "NEEDS_CLARIFICATION";
   const updatedRounds = Array.isArray(cp.rounds) ? cp.rounds.map((r) =>
     r.challengeId === cp.challengeId
-      ? { ...r, respondedAt: now, userResponse, signedBy, outcome: outcome === "needs-clarification" ? "NEEDS_CLARIFICATION" : "APPROVED" }
+      ? { ...r, respondedAt: now, userResponse, signedBy, outcome: isRoundLoop ? loopStatus : "APPROVED" }
       : r,
   ) : [];
 
   state.checkpoints[key] = {
     ...cp,
-    status: outcome === "needs-clarification" ? "NEEDS_CLARIFICATION" : "APPROVED",
-    approvedAt: outcome === "needs-clarification" ? null : now,
+    status: isRoundLoop ? loopStatus : "APPROVED",
+    approvedAt: isRoundLoop ? null : now,
     userResponse,
     signedBy,
     rounds: updatedRounds,
@@ -1132,7 +1247,7 @@ if (cmd === "approve-hitl") {
 
   const journal = loadJson(journalPath, { project: ledger?.project || path.basename(repoRoot), updatedAt: now, entries: [] });
   if (!Array.isArray(journal.entries)) journal.entries = [];
-  const isClarify = outcome === "needs-clarification";
+  const isClarify = outcome === "needs-clarification" || outcome === "revise";
   journal.entries.push({
     id: nextJournalId(journal.entries),
     kind: "hitl-approval",
@@ -1447,6 +1562,65 @@ if (cmd === "waive-gate") {
   writeJsonAtomic(ledgerPath, ledger);
   runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
   console.log(`Waived gate ${gateId} (${challenge}) at ${now} with Human CTO audit trail.`);
+  process.exit(0);
+}
+
+if (cmd === "export-adrs") {
+  const briefRel = typeof flags["brief-file"] === "string" ? flags["brief-file"].trim() : ".cto-memory/reports/tech-decision-brief.json";
+  const briefAbs = path.isAbsolute(briefRel) ? briefRel : path.join(repoRoot, briefRel);
+  const ledger = loadJson(ledgerPath, null);
+  const briefCheck = loadAndValidateTechDecisionBrief(briefAbs, { ledger });
+  if (!briefCheck.ok) {
+    console.error(`Error: cannot export ADRs — invalid ${briefRel}: ${briefCheck.errors.join("; ")}`);
+    process.exit(1);
+  }
+  const adrs = Array.isArray(briefCheck.brief?.adrDrafts) ? briefCheck.brief.adrDrafts : [];
+  if (adrs.length === 0) {
+    console.error("Error: tech-decision-brief.json contains no adrDrafts[] to export.");
+    process.exit(1);
+  }
+  const hs = loadJson(hitlStatePath, { checkpoints: {} });
+  const tdCp = hs?.checkpoints?.["G-2:tech-design"] || null;
+  if (!tdCp || !tdCp.approvedAt) {
+    console.error("Error: G-2:tech-design must be approved by Human CTO before exporting Accepted ADRs.");
+    process.exit(1);
+  }
+  const outDir = path.join(repoRoot, "docs/adr");
+  fs.mkdirSync(outDir, { recursive: true });
+  const dateStr = tdCp.approvedAt.slice(0, 10);
+  const created = [];
+  for (const a of adrs) {
+    const slug = String(a.title || "decision").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "decision";
+    const fileName = `${String(a.id).toUpperCase()}-${slug}.md`;
+    const fileAbs = path.join(outDir, fileName);
+    const md = [
+      `# ${String(a.id).toUpperCase()}: ${a.title}`,
+      "",
+      `- **Status:** \`Accepted\``,
+      `- **Date:** \`${dateStr}\``,
+      `- **Deciders:** Human CTO + Systems Architect`,
+      `- **Approval Reference:** \`${tdCp.challengeId}\` (${tdCp.signedBy || "chat-mediated"})`,
+      `- **Human CTO Response:** "${tdCp.userResponse || "Approved"}"`,
+      "",
+      "## 1. Context & Repo Grounding",
+      a.context || briefCheck.contextBrief,
+      "",
+      "## 2. Options Considered",
+      ...(Array.isArray(a.options) ? a.options.map((o) => `- ${typeof o === "string" ? o : JSON.stringify(o)}`) : ["- Evaluated in `.cto-memory/reports/tech-decision-brief.json`"]),
+      "",
+      "## 3. Decision & Rationale",
+      `- **Chosen Option:** ${a.recommendedOption || briefCheck.recommendedOptionId}`,
+      `- **Why:** ${a.rationale}`,
+      "",
+      "## 4. Consequences, SPOFs & Reversibility",
+      `- **Consequences:** ${a.consequences || "Documented in docs/ARCHITECTURE.md"}`,
+      `- **Reversibility & Scale-Up Seam:** ${a.reversibility}`,
+      "",
+    ].join("\n");
+    fs.writeFileSync(fileAbs, md, "utf8");
+    created.push(`docs/adr/${fileName}`);
+  }
+  console.log(`Exported ${created.length} Accepted ADR(s): ${created.join(", ")}`);
   process.exit(0);
 }
 

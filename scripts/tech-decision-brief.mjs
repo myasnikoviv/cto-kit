@@ -1,11 +1,18 @@
 #!/usr/bin/env node
 /**
- * Canonical validator for `.cto-memory/reports/tech-decision-brief.json` (G-2:tech-design / Human-as-CTO Decision Card).
- * Ensures the Human CTO explicitly reviews & approves BEFORE docs/ARCHITECTURE.md & contracts.md are frozen:
- *   D1: 2+ Architecture Options & trade-offs
- *   D2: Tech-Debt Triage proposal (Now vs Deferred High-Risk items)
- *   D3: Module Topology, Contracts & Mandatory Backlog Ticket for Target Directory Reform
- *   D4: Verification & External-Dependency Strategy summary
+ * Canonical validator for `.cto-memory/reports/tech-decision-brief.json`
+ * (G-2:tech-design — Principal Architecture Presentation Package for Human CTO).
+ *
+ * Enforces BEFORE docs/ARCHITECTURE.md & contracts.md are frozen:
+ *   - Grounded Context Narrative (no bare questions)
+ *   - D1: 2+ Architecture Options & trade-offs + recommendation rationale
+ *   - D2: Tech-Debt Triage proposal (Now vs Deferred High-Risk items)
+ *   - D3: Module Topology, Contracts & Mandatory Backlog Ticket for Target Directory Reform
+ *   - D4: Verification & External-Dependency Strategy summary
+ *   - Principal Systems Lenses: As-Is / Proposed / Target Mermaid diagrams,
+ *     Entry Points & Trust Boundaries, SPOFs / Bottlenecks & Scale-Up Seams,
+ *     Standardized ADR Drafts (ADR-001..N), and Grounded CTO Questions (if any).
+ *   - Round 2+ collegial revisionDelta[] traceability.
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -31,9 +38,20 @@ export function validateTechDecisionBrief(brief, { ledger = null } = {}) {
     errors.push(`round must be an integer >= 1 (got ${JSON.stringify(brief.round)})`);
   }
 
-  const contextBrief = String(brief.contextBrief || "").trim();
+  // Grounded Context Narrative (accepts structured contextNarrative OR legacy contextBrief >= 80)
+  const narr = brief.contextNarrative && typeof brief.contextNarrative === "object" ? brief.contextNarrative : null;
+  let contextBrief = String(brief.contextBrief || "").trim();
+  if (narr) {
+    const rb = String(narr.repoBaseline || "").trim();
+    const pc = String(narr.problemAndConstraints || "").trim();
+    const ft = String(narr.fitWithTargetArchitecture || "").trim();
+    if (rb.length < 40) errors.push("contextNarrative.repoBaseline must be >= 40 chars (facts from G-1 repo audit)");
+    if (pc.length < 40) errors.push("contextNarrative.problemAndConstraints must be >= 40 chars");
+    if (ft.length < 40) errors.push("contextNarrative.fitWithTargetArchitecture must be >= 40 chars (how current sprint fits Target Architecture)");
+    if (!contextBrief) contextBrief = `${rb} ${pc} ${ft}`.trim();
+  }
   if (contextBrief.length < 80 || PLACEHOLDER_RE.test(contextBrief)) {
-    errors.push(`contextBrief must be >= 80 chars summarizing architectural constraints & decisions (got ${contextBrief.length} chars)`);
+    errors.push(`contextBrief / contextNarrative must total >= 80 chars summarizing repo facts, constraints & target fit (got ${contextBrief.length} chars)`);
   }
 
   // D1: Architecture Options (at least 2 concrete options + recommendation)
@@ -67,7 +85,7 @@ export function validateTechDecisionBrief(brief, { ledger = null } = {}) {
     errors.push("D2 techDebtTriage object is required ({ nowTicketIds[], deferredHighRiskNotes[] })");
   } else {
     if (!Array.isArray(triage.nowTicketIds)) errors.push("D2 techDebtTriage.nowTicketIds must be an array");
-    if (!Array.isArray(triage.deferredHighRiskNotes)) errors.push("D2 techDebtTriage.deferredHighRiskNotes must be an array (explicitly surfacing any deferred security/privacy/P0 items for CTO sign-off)");
+    if (!Array.isArray(triage.deferredHighRiskNotes)) errors.push("D2 techDebtTriage.deferredHighRiskNotes must be an array");
   }
 
   // D3: Topology & Contracts + Mandatory Target Directory Reform Ticket Accountability
@@ -104,14 +122,101 @@ export function validateTechDecisionBrief(brief, { ledger = null } = {}) {
     errors.push("D4 verificationSummary.nonLiveUseCases must be an array (use [] if all UC-* run live)");
   }
 
+  // Principal Systems Engineering Lenses (validated strictly when provided, or required for full Presentation Package)
+  const diagrams = brief.diagrams && typeof brief.diagrams === "object" ? brief.diagrams : null;
+  if (diagrams) {
+    for (const key of ["asIs", "proposedSprint", "targetScaleUp"]) {
+      const dg = diagrams[key];
+      if (!dg || typeof dg !== "object" || !String(dg.code || "").trim()) {
+        errors.push(`diagrams.${key}.code is required (Mermaid v11 diagram)`);
+      }
+      if (!dg || String(dg.caption || "").trim().length < 40) {
+        errors.push(`diagrams.${key}.caption must be >= 40 chars explaining this architectural view`);
+      }
+    }
+  }
+
+  if (brief.entryPointsAndTrustBoundaries !== undefined) {
+    const eps = Array.isArray(brief.entryPointsAndTrustBoundaries) ? brief.entryPointsAndTrustBoundaries : [];
+    if (eps.length === 0) {
+      errors.push("entryPointsAndTrustBoundaries[] must contain at least 1 entry point when provided");
+    } else {
+      eps.forEach((ep, idx) => {
+        if (!String(ep?.entryPoint || "").trim() || !String(ep?.trustBoundary || "").trim() || !String(ep?.weakSpot || "").trim() || !String(ep?.mitigationNow || "").trim()) {
+          errors.push(`entryPointsAndTrustBoundaries[${idx}] must include entryPoint, trustBoundary, weakSpot, and mitigationNow`);
+        }
+      });
+    }
+  }
+
+  if (brief.spofsAndScaleSeams !== undefined) {
+    const spofs = Array.isArray(brief.spofsAndScaleSeams) ? brief.spofsAndScaleSeams : [];
+    if (spofs.length === 0) {
+      errors.push("spofsAndScaleSeams[] must contain at least 1 SPOF/scale-up seam when provided");
+    } else {
+      spofs.forEach((s, idx) => {
+        if (!String(s?.componentNow || "").trim() || !String(s?.knownSpofOrBottleneck || "").trim() || !String(s?.portOrSeam || "").trim() || !String(s?.targetScaleUp || "").trim() || !String(s?.migrationTrigger || "").trim()) {
+          errors.push(`spofsAndScaleSeams[${idx}] must include componentNow, knownSpofOrBottleneck, portOrSeam, targetScaleUp, and migrationTrigger`);
+        }
+      });
+    }
+  }
+
+  if (brief.adrDrafts !== undefined) {
+    const adrs = Array.isArray(brief.adrDrafts) ? brief.adrDrafts : [];
+    if (adrs.length === 0) {
+      errors.push("adrDrafts[] must contain at least 1 ADR draft when provided");
+    } else {
+      adrs.forEach((a, idx) => {
+        if (!/^ADR-\d{3}$/i.test(String(a?.id || "").trim())) {
+          errors.push(`adrDrafts[${idx}].id must match ADR-NNN (e.g. ADR-001)`);
+        }
+        if (String(a?.title || "").trim().length < 5) {
+          errors.push(`adrDrafts[${idx}].title must be >= 5 chars`);
+        }
+        if (String(a?.rationale || "").trim().length < 30) {
+          errors.push(`adrDrafts[${idx}].rationale must be >= 30 chars`);
+        }
+        if (!String(a?.reversibility || "").trim()) {
+          errors.push(`adrDrafts[${idx}].reversibility must describe how this decision can be reversed/swapped later`);
+        }
+      });
+    }
+  }
+
+  // Anti-Bare-Questions validation for optional ctoQuestions[]
+  if (Array.isArray(brief.ctoQuestions)) {
+    brief.ctoQuestions.forEach((q, idx) => {
+      if (String(q?.repoContext || "").trim().length < 40) {
+        errors.push(`ctoQuestions[${idx}] violates Anti-Bare-Questions Rule: repoContext must be >= 40 chars explaining repo facts & constraints`);
+      }
+      if (!Array.isArray(q?.options) || q.options.length < 2) {
+        errors.push(`ctoQuestions[${idx}] must provide >= 2 options with trade-offs`);
+      }
+      if (String(q?.recommendationWhy || "").trim().length < 25) {
+        errors.push(`ctoQuestions[${idx}] must include recommendationWhy (>= 25 chars)`);
+      }
+    });
+  }
+
+  // Round 2+ collegial revisionDelta[]
+  if (round >= 2) {
+    const deltas = Array.isArray(brief.revisionDelta) ? brief.revisionDelta : [];
+    if (deltas.length === 0 || deltas.some((d) => !String(d?.ctoFeedback || "").trim() || !String(d?.architecturalChange || "").trim())) {
+      errors.push(`round ${round} (>= 2) requires non-empty revisionDelta[] ({ ctoFeedback, architecturalChange }) showing how Human CTO feedback was incorporated`);
+    }
+  }
+
   return {
     ok: errors.length === 0,
     errors,
     round,
     authoredBy: brief.authoredBy,
+    archTicketId: String(brief.archTicketId || "").trim() || null,
     contextBrief,
     recommendedOptionId: recId,
     targetTopologyTicketId: topo?.targetTopologyTicketId || null,
+    adrCount: Array.isArray(brief.adrDrafts) ? brief.adrDrafts.length : 0,
   };
 }
 

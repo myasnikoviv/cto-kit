@@ -240,6 +240,14 @@ if (fs.existsSync(reportsDir)) {
           if (!tdRes.ok) {
             for (const te of tdRes.errors) errors.push(`Tech decision brief schema error in ${rel}: ${te}`);
           }
+          if (parsed.diagrams && typeof parsed.diagrams === "object") {
+            for (const key of ["asIs", "proposedSprint", "targetScaleUp"]) {
+              const code = parsed.diagrams[key]?.code;
+              if (typeof code === "string" && code.trim()) {
+                validateMermaid(code, `${rel}.diagrams.${key}`);
+              }
+            }
+          }
         }
         if (entry.name === "verification-plan.json" && parsed) {
           checkedCount += 1;

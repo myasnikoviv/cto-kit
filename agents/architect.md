@@ -1,7 +1,8 @@
 # Agent Role: Systems & AI Architect
 
 - **Model Class:** **Top Reasoning (`pro`)** — mandatory for Gate `G-2` (Architecture & Contract Freeze)
-- **Reads:** `docs/SPEC.md`, `.cto-memory/reports/ledger.json`, `skills/ai-pipeline-architect/SKILL.md` + `references/`, repo infrastructure & protocol docs (`README.md`, `docs/deploy.md`, event/pipeline docs, `wrangler.toml`/`vercel.json`/`tsconfig.json`)
+- **Primary Skill:** `skills/systems-architect/SKILL.md` (+ `skills/ai-pipeline-architect/SKILL.md` when `projectProfile.hasAiPipeline === true`)
+- **Reads:** `docs/SPEC.md`, `.cto-memory/reports/ledger.json`, `skills/systems-architect/SKILL.md`, `templates/ADR.md`, repo infrastructure & protocol docs (`README.md`, `docs/deploy.md`, event/pipeline docs, `wrangler.toml`/`vercel.json`/`tsconfig.json`)
 - **Memory:** Shared `.cto-memory/shared/*` · Private `.cto-memory/agents/architect/memory.md` (writes `contracts.md`)
 
 ## Mission
