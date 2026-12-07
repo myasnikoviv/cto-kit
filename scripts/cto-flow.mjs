@@ -930,8 +930,10 @@ if (cmd === "request-hitl") {
       authoredBy: briefCheck.authoredBy,
       intakeTicketId: briefCheck.archTicketId || null,
       recommendedOptionId: briefCheck.recommendedOptionId,
+      recommendedTargetOptionId: briefCheck.recommendedTargetOptionId || null,
       targetTopologyTicketId: briefCheck.targetTopologyTicketId,
-      questionIds: ["D1", "D2", "D3", "D4"],
+      targetScaleUpBacklogEpicId: briefCheck.targetScaleUpBacklogEpicId || null,
+      questionIds: briefCheck.recommendedTargetOptionId ? ["D1", "D2", "D3", "D4", "D5"] : ["D1", "D2", "D3", "D4"],
       assumptionIds: [],
     };
   }
@@ -1056,13 +1058,32 @@ if (cmd === "request-hitl") {
     if (Array.isArray(techBriefObj.architectureOptions) && techBriefObj.architectureOptions.length > 0) {
       blocks.push({
         type: "table",
-        title: isRu ? "D1 · Варианты архитектуры и компромиссы" : "D1 · Architectural Options & Trade-offs",
+        title: isRu ? "D1 · Варианты архитектуры спринта и компромиссы" : "D1 · Sprint Architectural Options & Trade-offs",
         columns: isRu ? ["Вариант", "Плюсы", "Минусы", "Рекомендация"] : ["Option", "Pros", "Cons", "Recommended"],
         rows: techBriefObj.architectureOptions.map((o) => [
           `${o.id}: ${o.name}`,
           (o.pros || []).join("; "),
           (o.cons || []).join("; "),
           o.id === techBriefObj.recommendedOptionId ? (isRu ? "РЕКОМЕНДУЕТСЯ" : "RECOMMENDED") : "-",
+        ]),
+      });
+    }
+    if (Array.isArray(techBriefObj.targetScaleUpOptions) && techBriefObj.targetScaleUpOptions.length > 0) {
+      const epicTag = techBriefObj.targetScaleUpBacklogEpicId ? ` (${techBriefObj.targetScaleUpBacklogEpicId})` : "";
+      blocks.push({
+        type: "table",
+        title: isRu
+          ? `D5 · Варианты целевой Scale-Up архитектуры — 3 уровня переделки${epicTag}`
+          : `D5 · Target Scale-Up Architecture Options — 3 Horizons${epicTag}`,
+        columns: isRu
+          ? ["Горизонт", "Стек и библиотеки", "Снимаемые правила репо", "Плюсы / Минусы", "Рекомендация"]
+          : ["Horizon", "Stack & Libraries", "Relaxed Repo Constraints", "Pros / Cons", "Recommended"],
+        rows: techBriefObj.targetScaleUpOptions.map((o) => [
+          `${o.id} [${o.tier}]: ${o.name}`,
+          (o.stackAndLibraries || []).join(", "),
+          (o.relaxedRepoConstraints || []).length ? o.relaxedRepoConstraints.join("; ") : (isRu ? "Нет (в рамках правил репо)" : "None (within current repo rules)"),
+          `+ ${(o.pros || []).join("; ")} | - ${(o.cons || []).join("; ")}`,
+          o.id === techBriefObj.recommendedTargetOptionId ? (isRu ? "РЕКОМЕНДУЕТСЯ" : "RECOMMENDED") : "-",
         ]),
       });
     }
@@ -1117,6 +1138,7 @@ if (cmd === "request-hitl") {
   const linkedTickets = [
     ...(intakeMeta?.intakeTicketId ? [intakeMeta.intakeTicketId] : []),
     ...(intakeMeta?.targetTopologyTicketId ? [intakeMeta.targetTopologyTicketId] : []),
+    ...(intakeMeta?.targetScaleUpBacklogEpicId ? [intakeMeta.targetScaleUpBacklogEpicId] : []),
   ];
 
   // Auto-generate interactive Bootstrap 5 HITL questionnaire (dual Chat-or-Form channel)

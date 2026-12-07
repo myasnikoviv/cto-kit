@@ -2344,6 +2344,13 @@ test("Principal Architecture Presentation Package: Anti-Bare-Questions, 3 Mermai
       adrDrafts: [
         { id: "ADR-001", title: "Adopt Node 24 Built-in SQLite Sidecar Behind StorePort", context: "Need zero-dep persistence with atomic reset.", options: ["Option-A: IndexedDB", "Option-B: Node 24 SQLite Sidecar"], recommendedOption: "Option-B", rationale: "Eliminates runtime npm bloat while enabling atomic transactions and key isolation.", consequences: "Single-process local SPOF accepted for Sprint 1.", reversibility: "Swap StorePort adapter to Managed Postgres/D1 with zero domain changes." },
       ],
+      targetScaleUpOptions: [
+        { id: "T1", tier: "conservative", name: "Edge Worker + Managed SQLite", stackAndLibraries: ["Node 24", "Cloudflare D1"], relaxedRepoConstraints: [], pros: ["Lowest migration cost"], cons: ["Retains custom orchestration glue"], migrationTrigger: "Multi-device sync requested by >100 families" },
+        { id: "T2", tier: "moderate", name: "Dedicated BFF + Managed Postgres + Auth Library", stackAndLibraries: ["Fastify", "Postgres", "BetterAuth"], relaxedRepoConstraints: ["Relax zero-new-runtime-dependency rule for auth and DB driver"], pros: ["Removes custom auth/storage boilerplate"], cons: ["Adds managed DB ops"], migrationTrigger: "Concurrent writes exceed single-writer SQLite ceiling" },
+        { id: "T3", tier: "transformative", name: "Dedicated Workflow Engine & Unified Orchestrator", stackAndLibraries: ["Temporal", "Managed Postgres", "OpenTelemetry"], relaxedRepoConstraints: ["Relax zero-new-runtime-dependency rule", "Replace single-runtime SPA+Worker constraint with dedicated workflow backend"], pros: ["Eliminates provider zoo with durable retries and unified observability"], cons: ["Highest upfront migration effort"], migrationTrigger: "Multi-tenant enterprise SLA or complex multi-step pipelines" },
+      ],
+      recommendedTargetOptionId: "T2",
+      targetScaleUpBacklogEpicId: "B-030",
       ctoQuestions: [
         { id: "Q1", topic: "Node runtime version", repoContext: "Short bare context", options: ["Node 20", "Node 24"], recommendation: "Node 24", recommendationWhy: "Built-in node:sqlite avoids native addon build failures." },
       ],
@@ -2530,6 +2537,83 @@ test("21. Interactive Bootstrap HITL Questionnaire auto-generates on request-hit
     assert.match(htmlRu, /Какие языки поддерживаем в MVP\?/);
     assert.match(htmlRu, /Прямой аудио-стриминг опережает финализацию текста/);
     assert.match(htmlRu, /Все проверки запускаются офлайн в CI/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("22. D5 Target Scale-Up 3-Horizon Choice (Conservative/Moderate/Transformative), Challenge Repo Constraints & Backlog Epic Accountability", () => {
+  const repo = createTempGitRepo("feat/d5-target-scaleup");
+  try {
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+    writeLedger(repo, {
+      project: "d5-scaleup-app",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, hitlSignoff: "chat", atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T11:55:00Z" },
+        { id: "G-2", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({ id: "B-022", gateId: "G-1", status: "BACKLOG", title: "Directory topology reform" }),
+        makeTicket({ id: "E-010", gateId: "G-1", type: "epic", status: "BACKLOG", title: "Target Scale-Up Architecture Evolution" }),
+        makeTicket({ id: "T-007", gateId: "G-2", status: "IN_PROGRESS", title: "Architecture presentation" }),
+      ],
+    });
+
+    const tdPath = path.join(repo, ".cto-memory/reports/tech-decision-brief.json");
+    const basePkg = {
+      authoredBy: "systems-architect",
+      archTicketId: "T-007",
+      round: 1,
+      contextNarrative: {
+        repoBaseline: "Small React + Node repo with an inherited zero-new-runtime-dependencies rule and multiple ad-hoc provider adapters.",
+        problemAndConstraints: "Need lean Sprint 1 delivery while letting the Human CTO decide whether to keep or relax repo constraints for long-term scale-up.",
+        fitWithTargetArchitecture: "All Sprint 1 adapters sit behind vendor-free ports so Target Scale-Up swaps cleanly.",
+      },
+      diagrams: {
+        asIs: { code: "flowchart LR\n  UI[\"SPA\"] --> API[\"Worker\"]", caption: "As-Is baseline showing current static SPA calling single edge Worker." },
+        proposedSprint: { code: "flowchart LR\n  UI[\"SPA\"] --> Port[\"DomainPort\"] --> API[\"Worker\"]", caption: "Proposed Sprint 1 adds pure domain ports without breaking existing callers." },
+        targetScaleUp: { code: "flowchart LR\n  UI[\"SPA\"] --> Engine[\"Dedicated Workflow Engine\"]", caption: "Target Scale-Up swaps adapter behind DomainPort to dedicated workflow engine." },
+      },
+      architectureOptions: [
+        { id: "Option-A", name: "Inline helpers", pros: ["Fast initial setup"], cons: ["Tightly coupled"] },
+        { id: "Option-B", name: "Hexagonal domain + ports", pros: ["Clean seams"], cons: ["Extra files"] },
+      ],
+      recommendedOptionId: "Option-B",
+      recommendationRationale: "Option-B isolates Sprint 1 logic behind swappable ports.",
+      techDebtTriage: { nowTicketIds: [], deferredHighRiskNotes: [] },
+      topologyAndContracts: { newModules: ["src/domain/"], targetTopologyChanged: true, targetTopologyTicketId: "B-022", keyTradeoffs: ["Pure domain ports"] },
+      verificationSummary: { planPath: ".cto-memory/reports/verification-plan.json", nonLiveUseCases: [] },
+      targetScaleUpOptions: [
+        { id: "T1", tier: "conservative", name: "Evolution on current stack", stackAndLibraries: ["Worker", "D1"], relaxedRepoConstraints: [], pros: ["Low migration cost"], cons: ["Keeps provider zoo"], migrationTrigger: "Multi-device sync needed" },
+        { id: "T2", tier: "moderate", name: "Selective libraries + BFF", stackAndLibraries: ["Fastify", "Postgres"], relaxedRepoConstraints: ["Relax zero-deps rule for auth/DB"], pros: ["Less custom glue"], cons: ["Adds DB ops"], migrationTrigger: "Concurrent writes exceed edge limits" },
+        { id: "T3", tier: "transformative", name: "Dedicated Workflow Engine", stackAndLibraries: ["Temporal", "LangGraph"], relaxedRepoConstraints: [], pros: ["Unified orchestration"], cons: ["Higher migration effort"], migrationTrigger: "Complex multi-agent workflows" },
+      ],
+      recommendedTargetOptionId: "T2",
+      targetScaleUpBacklogEpicId: "E-999",
+    };
+
+    // 1. Transformative option with empty relaxedRepoConstraints[] AND non-existent E-999 MUST FAIL!
+    fs.writeFileSync(tdPath, JSON.stringify(basePkg, null, 2));
+    const failRes = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "D5 invalid test", "--repo", repo], repo);
+    assert.equal(failRes.code, 1, failRes.out);
+    assert.match(failRes.out, /relaxedRepoConstraints/);
+    assert.match(failRes.out, /E-999.*does not exist/);
+
+    // 2. Fix relaxedRepoConstraints on T3 and link real Backlog Epic E-010 -> PASS & renders D5 in journal + Bootstrap HTML!
+    basePkg.targetScaleUpOptions[2].relaxedRepoConstraints = ["Relax zero-new-runtime-dependencies rule", "Replace static-only Worker constraint with dedicated workflow engine"];
+    basePkg.targetScaleUpBacklogEpicId = "E-010";
+    fs.writeFileSync(tdPath, JSON.stringify(basePkg, null, 2));
+    const okRes = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "tech-design", "--summary", "D5 valid 3-horizon presentation with E-010 backlog epic", "--repo", repo], repo);
+    assert.equal(okRes.code, 0, okRes.out);
+    const chal = okRes.out.match(/HITL-G-2-TECH-DESIGN-[0-9A-F]{4}/)?.[0];
+    assert.ok(chal, okRes.out);
+
+    const html = fs.readFileSync(path.join(repo, ".cto-memory/reports", `hitl-${chal}.html`), "utf8");
+    assert.match(html, /D5/);
+    assert.match(html, /Relaxed repo rules:/);
+    assert.match(html, /E-010/);
+    assert.match(html, /Dedicated Workflow Engine/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

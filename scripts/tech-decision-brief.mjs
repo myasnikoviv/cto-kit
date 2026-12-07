@@ -184,6 +184,73 @@ export function validateTechDecisionBrief(brief, { ledger = null } = {}) {
     }
   }
 
+  // D5: Target Scale-Up Architecture Options (3 contrasting horizons: conservative / moderate / transformative)
+  // + Backlog Epic Accountability so approved Target Scale-Up never hangs in mid-air.
+  const REQUIRED_TARGET_TIERS = ["conservative", "moderate", "transformative"];
+  let recommendedTargetOptionId = null;
+  let targetScaleUpBacklogEpicId = null;
+  if (diagrams?.targetScaleUp || brief.targetScaleUpOptions !== undefined || brief.targetScaleUpBacklogEpicId !== undefined) {
+    const tOpts = Array.isArray(brief.targetScaleUpOptions) ? brief.targetScaleUpOptions : [];
+    const tIds = new Set();
+    const seenTiers = new Set();
+    if (tOpts.length < 3) {
+      errors.push(`D5 targetScaleUpOptions[] must present 3 contrasting Target Scale-Up options (tiers: conservative, moderate, transformative) so the Human CTO actively chooses the long-term platform instead of inheriting a conservative default (got ${tOpts.length})`);
+    } else {
+      tOpts.forEach((opt, idx) => {
+        const oid = String(opt?.id || "").trim();
+        const tier = String(opt?.tier || "").trim().toLowerCase();
+        const name = String(opt?.name || "").trim();
+        const stack = Array.isArray(opt?.stackAndLibraries) ? opt.stackAndLibraries.filter((x) => String(x || "").trim().length >= 2) : [];
+        const relaxed = Array.isArray(opt?.relaxedRepoConstraints) ? opt.relaxedRepoConstraints : null;
+        const pros = Array.isArray(opt?.pros) ? opt.pros.filter((x) => String(x || "").trim().length >= 5) : [];
+        const cons = Array.isArray(opt?.cons) ? opt.cons.filter((x) => String(x || "").trim().length >= 5) : [];
+        const trigger = String(opt?.migrationTrigger || "").trim();
+
+        if (!oid || name.length < 5) errors.push(`D5 targetScaleUpOptions[${idx}] must have non-empty id and name (>= 5 chars)`);
+        else tIds.add(oid);
+        if (!REQUIRED_TARGET_TIERS.includes(tier)) {
+          errors.push(`D5 targetScaleUpOptions[${idx}] ("${oid}") tier must be one of [${REQUIRED_TARGET_TIERS.join(", ")}] (got ${JSON.stringify(opt?.tier)})`);
+        } else {
+          seenTiers.add(tier);
+        }
+        if (stack.length === 0) {
+          errors.push(`D5 targetScaleUpOptions[${idx}] ("${oid}") must declare stackAndLibraries[] (concrete services/engines/libraries)`);
+        }
+        if (!relaxed) {
+          errors.push(`D5 targetScaleUpOptions[${idx}] ("${oid}") must declare relaxedRepoConstraints[] (use [] for conservative if zero repo rules are relaxed, or list challenged/relaxed repo rules for moderate/transformative)`);
+        } else if (tier === "transformative" && relaxed.filter((x) => String(x || "").trim().length >= 5).length === 0) {
+          errors.push(`D5 targetScaleUpOptions[${idx}] ("${oid}", tier="transformative") must explicitly state at least 1 challenged/relaxed repo constraint in relaxedRepoConstraints[]`);
+        }
+        if (pros.length === 0 || cons.length === 0) {
+          errors.push(`D5 targetScaleUpOptions[${idx}] ("${oid}") must include at least 1 pro and 1 con`);
+        }
+        if (trigger.length < 15) {
+          errors.push(`D5 targetScaleUpOptions[${idx}] ("${oid}") must include a concrete migrationTrigger (>= 15 chars)`);
+        }
+      });
+      for (const reqTier of REQUIRED_TARGET_TIERS) {
+        if (!seenTiers.has(reqTier)) {
+          errors.push(`D5 targetScaleUpOptions[] is missing required tier "${reqTier}" (must cover conservative, moderate, and transformative)`);
+        }
+      }
+    }
+
+    recommendedTargetOptionId = String(brief.recommendedTargetOptionId || "").trim() || null;
+    if (!recommendedTargetOptionId || (tIds.size > 0 && !tIds.has(recommendedTargetOptionId))) {
+      errors.push(`D5 recommendedTargetOptionId "${recommendedTargetOptionId || ""}" must match one of targetScaleUpOptions[].id`);
+    }
+
+    targetScaleUpBacklogEpicId = String(brief.targetScaleUpBacklogEpicId || "").trim() || null;
+    if (!targetScaleUpBacklogEpicId || PLACEHOLDER_RE.test(targetScaleUpBacklogEpicId)) {
+      errors.push("D5 Target Scale-Up Backlog Accountability: targetScaleUpBacklogEpicId is required and must reference a tracked BACKLOG Epic or Ticket in ledger.json so the approved Target Scale-Up architecture never hangs in mid-air");
+    } else if (ledger && Array.isArray(ledger.tickets)) {
+      const epicTicket = ledger.tickets.find((t) => t && t.id === targetScaleUpBacklogEpicId);
+      if (!epicTicket) {
+        errors.push(`D5 Target Scale-Up Backlog Accountability: targetScaleUpBacklogEpicId "${targetScaleUpBacklogEpicId}" does not exist in ledger.json`);
+      }
+    }
+  }
+
   // Anti-Bare-Questions validation for optional ctoQuestions[]
   if (Array.isArray(brief.ctoQuestions)) {
     brief.ctoQuestions.forEach((q, idx) => {
@@ -235,7 +302,9 @@ export function validateTechDecisionBrief(brief, { ledger = null } = {}) {
     archTicketId: String(brief.archTicketId || "").trim() || null,
     contextBrief,
     recommendedOptionId: recId,
+    recommendedTargetOptionId,
     targetTopologyTicketId: topo?.targetTopologyTicketId || null,
+    targetScaleUpBacklogEpicId,
     adrCount: Array.isArray(brief.adrDrafts) ? brief.adrDrafts.length : 0,
   };
 }

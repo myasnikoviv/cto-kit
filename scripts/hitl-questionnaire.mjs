@@ -175,6 +175,34 @@ function buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, ledger
       recommendedIndex: 0,
     });
 
+    // D5: Target Scale-Up Architecture Options (3 tiers: conservative / moderate / transformative) + Backlog Epic
+    const targetOpts = Array.isArray(techBrief.targetScaleUpOptions) ? techBrief.targetScaleUpOptions : [];
+    if (targetOpts.length > 0) {
+      const recTIdx = Math.max(0, targetOpts.findIndex((o) => o.id === techBrief.recommendedTargetOptionId));
+      const epicId = techBrief.targetScaleUpBacklogEpicId || "unlinked";
+      questions.push({
+        id: "D5",
+        axis: "targetScaleUp",
+        why: `Choose the long-term Target Scale-Up platform & libraries (Conservative vs Moderate vs Transformative — explicitly showing which repo constraints can be relaxed). Tracked in backlog by ${epicId} so the approved target never hangs in mid-air.`,
+        prompt: `Which Target Scale-Up architecture horizon should govern our port seams and backlog epic ${epicId}?`,
+        options: targetOpts.map((o) => {
+          const stack = Array.isArray(o.stackAndLibraries) && o.stackAndLibraries.length ? `Stack: ${o.stackAndLibraries.join(", ")}` : "";
+          const relaxed = Array.isArray(o.relaxedRepoConstraints) && o.relaxedRepoConstraints.length
+            ? `Relaxed repo rules: ${o.relaxedRepoConstraints.join("; ")}`
+            : "Relaxed repo rules: none (stays within current repo rules)";
+          const trigger = o.migrationTrigger ? `Trigger: ${o.migrationTrigger}` : "";
+          return {
+            id: o.id,
+            label: `[${String(o.tier || "").toUpperCase()}] ${o.name}${o.id === techBrief.recommendedTargetOptionId ? " (Recommended)" : ""} — ${[stack, relaxed].filter(Boolean).join(" | ")}`,
+            pros: [...(Array.isArray(o.pros) ? o.pros : []), ...(trigger ? [trigger] : [])].join("; "),
+            cons: Array.isArray(o.cons) ? o.cons.join("; ") : "",
+            recommended: o.id === techBrief.recommendedTargetOptionId,
+          };
+        }),
+        recommendedIndex: recTIdx,
+      });
+    }
+
     // Grounded CTO questions
     for (const cq of Array.isArray(techBrief.ctoQuestions) ? techBrief.ctoQuestions : []) {
       const opts = Array.isArray(cq.options) ? cq.options : [];
@@ -274,6 +302,7 @@ function localizePack({ enBuilt, locPack, locCode, summary, summaryRu, contextBr
   const locQMap = new Map((Array.isArray(lp.questions) ? lp.questions : []).map((q) => [String(q?.id || "").toUpperCase(), q]));
   const locCtoQMap = new Map((Array.isArray(lp.ctoQuestions) ? lp.ctoQuestions : []).map((q) => [String(q?.id || "").toUpperCase(), q]));
   const locArchOptMap = new Map((Array.isArray(lp.architectureOptions) ? lp.architectureOptions : []).map((o) => [String(o?.id || ""), o]));
+  const locTargetOptMap = new Map((Array.isArray(lp.targetScaleUpOptions) ? lp.targetScaleUpOptions : []).map((o) => [String(o?.id || ""), o]));
 
   const questions = enBuilt.questions.map((q) => {
     const qid = String(q.id || "").toUpperCase();
@@ -306,6 +335,29 @@ function localizePack({ enBuilt, locPack, locCode, summary, summaryRu, contextBr
           return {
             ...opt,
             label: `${lo.name || opt.label}${opt.recommended ? (isRu ? " (Рекомендуется)" : " (Recommended)") : ""}`,
+            pros: Array.isArray(lo.pros) ? lo.pros.join("; ") : opt.pros,
+            cons: Array.isArray(lo.cons) ? lo.cons.join("; ") : opt.cons,
+          };
+        }),
+      };
+    }
+    if (gateId === "G-2" && kind === "tech-design" && qid === "D5" && (isRu || locTargetOptMap.size > 0)) {
+      return {
+        ...q,
+        why: lp.targetScaleUpRationale || (isRu
+          ? "Выберите долгосрочную целевую архитектуру (Консервативная vs Умеренная vs Сильная переделка — с явным перечнем правил репо, которые снимаются). Зафиксировано в бэклоге, чтобы целевой план не повис в воздухе."
+          : q.why),
+        prompt: isRu ? "Какой горизонт целевой Scale-Up архитектуры утверждаем для портов и эпика в бэклоге?" : q.prompt,
+        options: q.options.map((opt) => {
+          const lo = typeof opt === "object" ? locTargetOptMap.get(String(opt.id || "")) : null;
+          if (!lo) return opt;
+          const stack = Array.isArray(lo.stackAndLibraries) && lo.stackAndLibraries.length ? `Стек: ${lo.stackAndLibraries.join(", ")}` : "";
+          const relaxed = Array.isArray(lo.relaxedRepoConstraints) && lo.relaxedRepoConstraints.length
+            ? `Снимаемые правила репо: ${lo.relaxedRepoConstraints.join("; ")}`
+            : "Снимаемые правила репо: нет (в рамках текущих правил)";
+          return {
+            ...opt,
+            label: `${lo.name || opt.label}${opt.recommended ? (isRu ? " (Рекомендуется)" : " (Recommended)") : ""}${stack || relaxed ? ` — ${[stack, relaxed].filter(Boolean).join(" | ")}` : ""}`,
             pros: Array.isArray(lo.pros) ? lo.pros.join("; ") : opt.pros,
             cons: Array.isArray(lo.cons) ? lo.cons.join("; ") : opt.cons,
           };
@@ -648,7 +700,7 @@ function runCli() {
       owner: cp.kind === "tech-design" ? "human-cto" : "product-owner",
       images,
       artifacts: [".cto-memory/reports/hitl-state.json", ...(cp.briefPath ? [cp.briefPath] : [])],
-      ticketIds: [cp.intakeTicketId, techBrief?.topologyAndContracts?.targetTopologyTicketId].filter(Boolean),
+      ticketIds: [cp.intakeTicketId, techBrief?.topologyAndContracts?.targetTopologyTicketId, techBrief?.targetScaleUpBacklogEpicId].filter(Boolean),
     });
     console.log(`Generated HITL questionnaire: ${out.htmlAbs}`);
     console.log(`Active alias: ${out.activeAbs}`);
