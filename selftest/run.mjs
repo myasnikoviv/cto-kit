@@ -2408,3 +2408,74 @@ test("Principal Architecture Presentation Package: Anti-Bare-Questions, 3 Mermai
     fs.rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test("21. Interactive Bootstrap HITL Questionnaire auto-generates on request-hitl and approves via --from-form", () => {
+  const repo = createTempGitRepo("feat/hitl-form");
+  try {
+    writeLedger(repo, {
+      project: "hitl-form-app",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: false, hitlSignoff: "chat", atlPaths: ["src/architecture.test.ts"] },
+      gates: [{ id: "G-1", status: "PENDING" }],
+      tickets: [],
+    });
+    const req = run("node", [
+      CTO_FLOW, "request-hitl", "G-1", "--kind", "init",
+      "--summary", "Initialize ledger for hitl-form-app with Track B strict governance",
+      "--context-brief", "Detected Node 22 + TypeScript repository with existing unit tests and clean git working tree; ready to initialize Track B ledger.",
+      "--repo", repo,
+    ], repo);
+    assert.equal(req.code, 0, req.out);
+    const chal = req.out.match(/HITL-G-1-INIT-[0-9A-F]{4}/)?.[0];
+    assert.ok(chal, req.out);
+
+    const htmlPath = path.join(repo, ".cto-memory/reports", `hitl-${chal}.html`);
+    const activePath = path.join(repo, ".cto-memory/reports", "hitl-active.html");
+    assert.ok(fs.existsSync(htmlPath), "Expected per-challenge Bootstrap HTML questionnaire");
+    assert.ok(fs.existsSync(activePath), "Expected hitl-active.html alias");
+    const html = fs.readFileSync(htmlPath, "utf8");
+    assert.match(html, /bootstrap@5\.3\.3/);
+    assert.match(html, /SpeechRecognition/);
+    assert.match(html, /whisperUrl/);
+    assert.match(html, new RegExp(chal));
+
+    // Backdate requestedAt past cooldown
+    const hsPath = path.join(repo, ".cto-memory/reports/hitl-state.json");
+    const hs = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+    hs.checkpoints["G-1:init"].requestedAt = new Date(Date.now() - 6000).toISOString();
+    fs.writeFileSync(hsPath, JSON.stringify(hs, null, 2));
+
+    // 1. Missing response file must fail loudly
+    const miss = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--challenge", chal, "--from-form", "--repo", repo], repo);
+    assert.equal(miss.code, 1, miss.out);
+    assert.match(miss.out, /not found/i);
+
+    // 2. Mismatched challengeId in response file must fail loudly
+    const respPath = path.join(repo, ".cto-memory/reports", `hitl-response-${chal}.json`);
+    fs.writeFileSync(respPath, JSON.stringify({ schemaVersion: 1, challengeId: "HITL-WRONG-0000", outcome: "approved", answers: [] }, null, 2));
+    const mismatch = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--challenge", chal, "--from-form", "--repo", repo], repo);
+    assert.equal(mismatch.code, 1, mismatch.out);
+    assert.match(mismatch.out, /mismatch/i);
+
+    // 3. Valid form response JSON approves cleanly with signedBy="hitl-form"
+    fs.writeFileSync(respPath, JSON.stringify({
+      schemaVersion: 1,
+      challengeId: chal,
+      gateId: "G-1",
+      kind: "init",
+      round: 1,
+      outcome: "approved",
+      answers: [{ id: "D1", selectedOption: "A", selectedLabel: "Approve G-1 (init)", customText: "", comment: "Looks great" }],
+      assumptions: [],
+      overallNotes: "Proceed with Track B",
+    }, null, 2));
+    const ok = run("node", [CTO_FLOW, "approve-hitl", "G-1", "--kind", "init", "--challenge", chal, "--from-form", "--repo", repo], repo);
+    assert.equal(ok.code, 0, ok.out);
+    const hsAfter = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+    assert.equal(hsAfter.checkpoints["G-1:init"].status, "APPROVED");
+    assert.equal(hsAfter.checkpoints["G-1:init"].signedBy, "hitl-form");
+    assert.match(hsAfter.checkpoints["G-1:init"].userResponse, /D1=A/);
+    assert.match(hsAfter.checkpoints["G-1:init"].userResponse, /Proceed with Track B/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});

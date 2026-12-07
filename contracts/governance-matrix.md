@@ -28,3 +28,10 @@ Every `G-2` architecture ticket documents the relevant dimensions for the target
 ## 3. Single-Writer Ledger & Hard Gate Rule
 - Only the **Orchestrator / Project Manager** writes `.cto-memory/reports/ledger.json` and runs `node .cto-kit/scripts/sync-ledger.mjs` (parallel builders never write `ledger.json` concurrently).
 - An agent MUST NEVER declare `G-1`..`G-5` passed until `node .cto-kit/scripts/check-gate.mjs <GATE_ID>` exits `0`.
+
+## 4. Dual-Channel HITL Approval (Chat or Interactive Bootstrap Questionnaire)
+- Every `node .cto-kit/scripts/cto-flow.mjs request-hitl ...` call automatically generates an interactive Bootstrap 5 questionnaire at `.cto-memory/reports/hitl-<CHALLENGE_ID>.html` (and updates `.cto-memory/reports/hitl-active.html`) with pre-selected recommended defaults, clickable ticket/file links, Mermaid diagrams, image Lightbox, and built-in voice dictation (Web Speech API + optional local Whisper endpoint). See `skills/hitl-questionnaire/SKILL.md`.
+- On every HITL stop, the Orchestrator MUST present the full grounded context and questions in chat **and** provide a clickable link to `.cto-memory/reports/hitl-<CHALLENGE_ID>.html`.
+- The stakeholder / Human CTO may respond via **either** channel:
+  1. **Chat:** reply directly in chat → Orchestrator runs `approve-hitl ... --user-response "<verbatim>"`.
+  2. **Interactive Form:** fill/submit the Bootstrap questionnaire (`hitl-response-<CHALLENGE_ID>.json`) and notify the agent in chat → Orchestrator runs `approve-hitl ... --from-form` (or `--response-file <path>`).

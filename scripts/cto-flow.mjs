@@ -21,11 +21,12 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { loadAndValidateIntakeBrief } from "./intake-brief.mjs";
 import { loadAndValidateTechDecisionBrief } from "./tech-decision-brief.mjs";
+import { generateHitlQuestionnaire, resolveAndParseFormResponse } from "./hitl-questionnaire.mjs";
 
 const SCRIPT_DIR = import.meta.dirname;
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
 const HITL_GATES = ["G-1", "G-2", "G-5"];
-const BOOLEAN_FLAGS = new Set(["allow-detached", "human-only", "json"]);
+const BOOLEAN_FLAGS = new Set(["allow-detached", "human-only", "json", "from-form"]);
 const COMPLETED_HANDOFF_STATUSES = new Set(["DONE", "ANSWERED", "APPROVED", "VERIFIED", "PASSED", "OK", "CONFIRMED"]);
 const ALLOWED_HANDOFF_STATUSES = new Set(COMPLETED_HANDOFF_STATUSES);
 
@@ -886,6 +887,7 @@ if (cmd === "request-hitl") {
   const prevCp = state.checkpoints[key] || null;
 
   let intakeMeta = null;
+  let intakeBriefObj = null;
   if (gateId === "G-2" && kind === "intake") {
     const briefRel = typeof flags["brief-file"] === "string" ? flags["brief-file"].trim() : ".cto-memory/reports/intake-brief.json";
     const briefAbs = path.isAbsolute(briefRel) ? briefRel : path.join(repoRoot, briefRel);
@@ -897,6 +899,7 @@ if (cmd === "request-hitl") {
       process.exit(1);
     }
     if (!contextBrief) contextBrief = briefCheck.contextBrief;
+    intakeBriefObj = briefCheck.brief || loadJson(briefAbs, null);
     intakeMeta = {
       briefPath: path.relative(repoRoot, briefAbs).replace(/\\/g, "/"),
       briefHash: briefCheck.hash,
@@ -1116,6 +1119,36 @@ if (cmd === "request-hitl") {
     ...(intakeMeta?.targetTopologyTicketId ? [intakeMeta.targetTopologyTicketId] : []),
   ];
 
+  // Auto-generate interactive Bootstrap 5 HITL questionnaire (dual Chat-or-Form channel)
+  let questionnaireOut = null;
+  try {
+    const imagesList = typeof flags.images === "string"
+      ? flags.images.split(",").map((s) => s.trim()).filter(Boolean)
+      : [];
+    questionnaireOut = generateHitlQuestionnaire({
+      repoRoot,
+      kitRoot: path.resolve(SCRIPT_DIR, ".."),
+      checkpoint: state.checkpoints[key],
+      intakeBrief: intakeBriefObj,
+      techBrief: techBriefObj,
+      ledger,
+      summary,
+      summaryRu,
+      contextBrief,
+      contextBriefRu,
+      owner: hitlOwnerFor(gateId, kind),
+      images: imagesList,
+      artifacts: [".cto-memory/reports/hitl-state.json", ...intakeArtifacts, ".cto-memory/reports/cto-journal.html"],
+      ticketIds: linkedTickets,
+    });
+    state.checkpoints[key].questionnairePath = questionnaireOut.htmlRel;
+    writeJsonAtomic(hitlStatePath, state);
+  } catch (err) {
+    console.error(`Warning: failed to generate interactive HITL questionnaire: ${err.message}`);
+  }
+
+  const questionnaireArtifacts = questionnaireOut ? [questionnaireOut.htmlRel] : [];
+
   journal.entries.push({
     id: nextJournalId(journal.entries),
     kind: "hitl-request",
@@ -1133,7 +1166,7 @@ if (cmd === "request-hitl") {
     findings: [],
     decisions: [{ decision: `Pause at ${gateId} (${kind})`, rationale: `Awaiting explicit ${hitlOwnerFor(gateId, kind)} sign-off (${challengeId})${intakeNote}.` }],
     ticketIds: linkedTickets,
-    artifacts: [".cto-memory/reports/hitl-state.json", ...intakeArtifacts, ".cto-memory/reports/cto-journal.html"],
+    artifacts: [".cto-memory/reports/hitl-state.json", ...intakeArtifacts, ...questionnaireArtifacts, ".cto-memory/reports/cto-journal.html"],
     mermaid: "",
     ru: {
       title: isTech
@@ -1146,7 +1179,11 @@ if (cmd === "request-hitl") {
   });
   syncJournal(repoRoot, journal);
   console.log(`STOP — HITL requested (${gateId} · ${kind}${intakeMeta ? ` · R${intakeMeta.round}` : ""} · ${challengeId}) at ${now}.`);
-  console.log(`After the user responds, run:\n  node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gateId} --kind ${kind} --challenge ${challengeId} --user-response "<verbatim user reply>"`);
+  if (questionnaireOut) {
+    console.log(`Interactive Bootstrap HITL Questionnaire: ${questionnaireOut.htmlAbs}`);
+    console.log(`Active Questionnaire Link: ${questionnaireOut.activeAbs}`);
+  }
+  console.log(`After the user responds (via chat OR interactive form), run:\n  Chat: node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gateId} --kind ${kind} --challenge ${challengeId} --user-response "<verbatim user reply>"\n  Form: node .cto-kit/scripts/cto-flow.mjs approve-hitl ${gateId} --kind ${kind} --challenge ${challengeId} --from-form`);
   process.exit(0);
 }
 
@@ -1154,22 +1191,12 @@ if (cmd === "approve-hitl") {
   const gateId = String(positional[1] || "").toUpperCase();
   const kind = typeof flags.kind === "string" ? flags.kind.toLowerCase() : "gate";
   const challenge = typeof flags.challenge === "string" ? flags.challenge.trim() : "";
-  const userResponse = typeof flags["user-response"] === "string" ? flags["user-response"].trim() : "";
-  const outcome = typeof flags.outcome === "string" ? flags.outcome.toLowerCase().trim() : "approved";
+  const fromFormFlag = flags["from-form"] === true;
+  const responseFileFlag = typeof flags["response-file"] === "string" ? flags["response-file"].trim() : "";
+  let userResponse = typeof flags["user-response"] === "string" ? flags["user-response"].trim() : "";
+  let outcome = typeof flags.outcome === "string" ? flags.outcome.toLowerCase().trim() : "";
   if (!isValidHitlPair(gateId, kind)) {
-    console.error("Usage: cto-flow.mjs approve-hitl <G-1|G-2|G-5> [--kind init|intake|gate] --challenge <ID> --user-response \"<verbatim user reply>\" [--outcome approved|needs-clarification] [--human-only] [--repo <path>]");
-    process.exit(1);
-  }
-  const isAllowedOutcome =
-    outcome === "approved" ||
-    (outcome === "needs-clarification" && gateId === "G-2" && kind === "intake") ||
-    (outcome === "revise" && gateId === "G-2" && kind === "tech-design");
-  if (!isAllowedOutcome) {
-    console.error("Error: --outcome must be 'approved' (or 'needs-clarification' for G-2 --kind intake, or 'revise' for G-2 --kind tech-design).");
-    process.exit(1);
-  }
-  if (userResponse.length < 2 || /^(?:tbd|n\/a|none|pending)$/i.test(userResponse)) {
-    console.error("Error: --user-response is required (>= 2 chars, verbatim user reply, no placeholders).");
+    console.error("Usage: cto-flow.mjs approve-hitl <G-1|G-2|G-5> [--kind init|intake|tech-design|gate|...] --challenge <ID> (--user-response \"<verbatim user reply>\" | --from-form | --response-file <path>) [--outcome approved|needs-clarification|revise] [--human-only] [--repo <path>]");
     process.exit(1);
   }
   const ledger = loadJson(ledgerPath, null);
@@ -1194,6 +1221,36 @@ if (cmd === "approve-hitl") {
     process.exit(1);
   }
 
+  let formResult = null;
+  if (fromFormFlag || responseFileFlag) {
+    formResult = resolveAndParseFormResponse({
+      repoRoot,
+      challengeId: cp.challengeId,
+      responseFileFlag,
+      fromFormFlag,
+    });
+    if (!formResult.ok) {
+      console.error(`Error: ${formResult.error}`);
+      process.exit(1);
+    }
+    if (!userResponse) userResponse = formResult.userResponse;
+    if (!outcome) outcome = formResult.outcome || "approved";
+  }
+  if (!outcome) outcome = "approved";
+
+  const isAllowedOutcome =
+    outcome === "approved" ||
+    (outcome === "needs-clarification" && gateId === "G-2" && kind === "intake") ||
+    (outcome === "revise" && gateId === "G-2" && kind === "tech-design");
+  if (!isAllowedOutcome) {
+    console.error("Error: --outcome must be 'approved' (or 'needs-clarification' for G-2 --kind intake, or 'revise' for G-2 --kind tech-design).");
+    process.exit(1);
+  }
+  if (userResponse.length < 2 || /^(?:tbd|n\/a|none|pending)$/i.test(userResponse)) {
+    console.error("Error: --user-response (or --from-form / --response-file) is required (>= 2 chars, verbatim user reply, no placeholders).");
+    process.exit(1);
+  }
+
   const requireHumanCli =
     flags["human-only"] === true ||
     process.env.CTO_HITL_HUMAN_ONLY === "1" ||
@@ -1213,13 +1270,15 @@ if (cmd === "approve-hitl") {
 
   const now = new Date(nowMs).toISOString();
   const isChatProfile = String(ledger?.projectProfile?.hitlSignoff || "").toLowerCase() === "chat" && !requireHumanCli;
-  const signedBy = isChatProfile ? "chat-mediated" : (isTty ? "human-tty" : "chat-mediated");
+  const signedBy = formResult && !requireHumanCli
+    ? "hitl-form"
+    : (isChatProfile ? "chat-mediated" : (isTty ? "human-tty" : "chat-mediated"));
 
   const isRoundLoop = outcome === "needs-clarification" || outcome === "revise";
   const loopStatus = outcome === "revise" ? "NEEDS_REVISION" : "NEEDS_CLARIFICATION";
   const updatedRounds = Array.isArray(cp.rounds) ? cp.rounds.map((r) =>
     r.challengeId === cp.challengeId
-      ? { ...r, respondedAt: now, userResponse, signedBy, outcome: isRoundLoop ? loopStatus : "APPROVED" }
+      ? { ...r, respondedAt: now, userResponse, signedBy, ...(formResult ? { formResponsePath: formResult.responseRel } : {}), outcome: isRoundLoop ? loopStatus : "APPROVED" }
       : r,
   ) : [];
 
@@ -1229,6 +1288,7 @@ if (cmd === "approve-hitl") {
     approvedAt: isRoundLoop ? null : now,
     userResponse,
     signedBy,
+    ...(formResult ? { formResponsePath: formResult.responseRel, formAnswers: formResult.payload } : {}),
     rounds: updatedRounds,
   };
   writeJsonAtomic(hitlStatePath, state);
@@ -1266,7 +1326,12 @@ if (cmd === "approve-hitl") {
     findings: [],
     decisions: [{ decision: isClarify ? `Continue ${gateId} (${kind}) to Round ${(cp.activeRound || 1) + 1}` : `Approve ${gateId} (${kind})`, rationale: `User response (${signedBy}, ${cp.challengeId}): "${userResponse}"` }],
     ticketIds: cp.intakeTicketId ? [cp.intakeTicketId] : [],
-    artifacts: [".cto-memory/reports/hitl-state.json", ".cto-memory/reports/ledger-viewer.html", ".cto-memory/reports/ledger.json"],
+    artifacts: [
+      ".cto-memory/reports/hitl-state.json",
+      ...(formResult ? [formResult.responseRel] : []),
+      ".cto-memory/reports/ledger-viewer.html",
+      ".cto-memory/reports/ledger.json",
+    ],
     mermaid: "",
     ru: {
       title: isClarify
