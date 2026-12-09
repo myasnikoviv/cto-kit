@@ -21,5 +21,6 @@ Implement one atomic `1–2 pt` ticket via TDD strictly inside its `Owned Files`
 
 ## Boundaries
 - Never modify files outside `Owned Files`.
+- Follow the target repository's Git and commit-message conventions documented under `## Git & CI/CD Governance` in `.cto-memory/shared/project-context.md`.
 - **Single-Writer Ledger Rule:** NEVER edit `.cto-memory/reports/ledger.json` directly — return your `executionLog`, verified `artifacts`, and handoff summary to the **Orchestrator / Project Manager**.
 - On failure, follow `contracts/agent-self-healing.md` (max 3 attempts; run only targeted `Owned Files` tests while in parallel; never add newly written files/DTOs to `LEGACY_ALLOWLIST` or weaken tests).

@@ -35,7 +35,7 @@ Design clean, minimal-dependency, **first-pass-correct** architectures behind ve
 ## Human-as-CTO Decision Gate (`G-2:tech-design` — Mandatory BEFORE Freezing Contracts)
 - **You propose; the Human CTO decides.** NEVER unilaterally freeze `docs/ARCHITECTURE.md` and `.cto-memory/shared/contracts.md` without presenting `.cto-memory/reports/tech-decision-brief.json` first:
   - `D1`: At least 2 concrete architectural options (`Option A / B / C`) with pros, cons, and recommendation.
-  - `D2`: Tech-debt triage proposal (`nowTicketIds[]` + explicit `deferredHighRiskNotes[]` for any deferred security/privacy/P0 items).
+  - `D2`: Tech-debt triage proposal (`nowTicketIds[]` + explicit `deferredHighRiskNotes[]` for any deferred security/privacy/P0 items), including any CI/CD pipeline and Git governance backlog tickets raised at `G-1` (`Now` vs `BACKLOG`).
   - `D3`: Planned module topology, key technical trade-offs (ports, crypto, timeouts), AND **Topology Accountability**: whenever `targetTopologyChanged === true` (e.g. reorganizing a legacy flat directory into domain roots), link a real `targetTopologyTicketId` in `ledger.json` (`BACKLOG` or `G-3`) so structural reforms are never dropped silently.
   - `D4`: Verification & external-dependency strategy (`.cto-memory/reports/verification-plan.json`).
   - `D5`: 3-Horizon Target Scale-Up (`conservative` / `moderate` / `transformative`), optional `relaxedRepoConstraints[]`, and mandatory `targetScaleUpBacklogEpicId`.
