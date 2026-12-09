@@ -2750,7 +2750,7 @@ test("23. Product Brainstorm (P1..Pn + Backlog Epic), Reused Repo Capabilities &
   }
 });
 
-test("24. Test Architect (G-2:test-plan): existingTestGaps, syntheticHarnessProposals (browser-synthetic-media-e2e) & Bootstrap HITL form", () => {
+test("24. Test Architect (G-2:test-plan): next routing, HITL form & idempotent materialize-test-plan into G-3 / BACKLOG", () => {
   const repo = createTempGitRepo("feat/test-architect");
   try {
     const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
@@ -2761,8 +2761,40 @@ test("24. Test Architect (G-2:test-plan): existingTestGaps, syntheticHarnessProp
         { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T11:55:00Z" },
         { id: "G-2", status: "PENDING" },
       ],
-      tickets: [],
+      tickets: [
+        makeTicket({ id: "T-005", gateId: "G-2", type: "intake", status: "DONE", title: "PM Intake" }),
+        makeTicket({ id: "T-006", gateId: "G-2", type: "task", status: "DONE", title: "Spec & Architecture" }),
+      ],
     });
+    // Minimal journal + G-2:intake / G-2:tech-design checkpoints so cto-flow next reaches G-2 HITL routing
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/journal.json"), JSON.stringify({
+      project: "test-arch-app",
+      entries: [{ id: "J-001", kind: "step", gateId: "G-2", actor: "architect", timestamp: "2026-12-05T12:00:00Z", title: "G-2 step", skillPath: "skills/test-architect/SKILL.md", contextBrief: "Grounded G-2 context brief for test strategy.", summary: "Completed spec & arch." }],
+    }, null, 2));
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/intake-brief.json"), JSON.stringify({
+      intakeMode: "product",
+      authoredBy: "product-manager",
+      intakeTicketId: "T-005",
+      round: 1,
+      techDebtTriageOwner: "product-manager",
+      contextBrief: "Grounded G-2 context brief covering repository stack, runtime boundaries, and audit baseline for deterministic verification.",
+      featuresDraft: [{ id: "F-1", name: "Voice Core", surface: "both" }],
+      grayAreas: ["Streaming audio boundary and zero-key E2E verification."],
+      questions: [
+        { id: "Q1", axis: "scopeAndUseCases", why: "Scope determines voice language rules.", prompt: "Supported languages?", options: ["EN + RU (Recommended)", "EN only"] },
+        { id: "Q2", axis: "uiUxAndAccess", why: "UI access control boundary.", prompt: "Access protection?", options: ["PIN gate (Recommended)", "None"] },
+        { id: "Q3", axis: "dataPrivacyRetention", why: "Data retention compliance.", prompt: "Retention cap?", options: ["7 days (Recommended)", "Indefinite"] },
+        { id: "Q4", axis: "nfrSlaAndFailMode", why: "Fail-mode resilience.", prompt: "Fail mode?", options: ["Fail-closed (Recommended)", "Fail-open"] },
+        { id: "Q5", axis: "constraintsAndTimebox", why: "Sprint scope box.", prompt: "Delivery timebox?", options: ["1 sprint MVP (Recommended)", "Multi-sprint"] },
+      ],
+      coverageAxes: { scopeAndUseCases: ["Q1"], uiUxAndAccess: ["Q2"], dataPrivacyRetention: ["Q3"], nfrSlaAndFailMode: ["Q4"], constraintsAndTimebox: ["Q5"] },
+      explicitAssumptions: [{ id: "A1", statement: "Offline CI tests required for all flows." }],
+    }, null, 2));
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/hitl-state.json"), JSON.stringify({
+      checkpoints: {
+        "G-2:intake": { gateId: "G-2", kind: "intake", status: "APPROVED", requestedAt: "2026-12-05T11:56:00Z", approvedAt: "2026-12-05T11:57:00Z", challengeId: "HITL-G-2-INTAKE-0001" },
+      },
+    }, null, 2));
 
     const vpPath = path.join(repo, ".cto-memory/reports/verification-plan.json");
     const vp = {
@@ -2785,6 +2817,14 @@ test("24. Test Architect (G-2:test-plan): existingTestGaps, syntheticHarnessProp
           severity: "high",
           recommendedLayer: "browser-synthetic-media-e2e",
         },
+        {
+          id: "TG-2",
+          area: "Retry Jitter",
+          existingCoverage: "Happy path only",
+          missingEdgeCase: "Backoff jitter distribution under burst quota errors",
+          severity: "medium",
+          recommendedLayer: "unit",
+        },
       ],
       syntheticHarnessProposals: [
         {
@@ -2798,12 +2838,30 @@ test("24. Test Architect (G-2:test-plan): existingTestGaps, syntheticHarnessProp
           effortDelta: "+1 pt Now",
           recommendedDecision: "now",
         },
+        {
+          id: "H2",
+          title: "Long-Duration Fuzz Audio Stress Harness",
+          targetBoundary: "Audio playback ring buffer",
+          mechanism: "Stream 10-minute synthetic WebM audio through ring buffer and assert zero memory growth.",
+          zeroKeyCompatible: true,
+          commandOrEntrypoint: "npm run test:fuzz",
+          artifactsProduced: [".cto-memory/reports/e2e-evidence.json"],
+          effortDelta: "Next sprint",
+          recommendedDecision: "next",
+        },
       ],
       edgeCaseMatrix: [
         { scenario: "UC-1 live media capture + disconnect", layers: ["unit", "integration", "browser-synthetic-media-e2e"], notes: "Verifies real WebAudio graph + UI recovery" },
       ],
     };
     fs.writeFileSync(vpPath, JSON.stringify(vp, null, 2));
+
+    // 1. next --json must prompt HITL request for G-2:test-plan before G-2:gate
+    const next1 = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(next1.action, "REQUEST_HITL");
+    assert.match(next1.command, /--kind test-plan/);
+
+    // 2. request-hitl G-2 --kind test-plan generates Bootstrap HTML with gaps, harnesses & matrix
     const req = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "test-plan", "--brief-file", ".cto-memory/reports/verification-plan.json", "--summary", "Test Strategy & Synthetic E2E Harness Plan", "--repo", repo], repo);
     assert.equal(req.code, 0, req.out);
     const chal = req.out.match(/HITL-G-2-TEST-PLAN-[0-9A-F]{4}/)?.[0];
@@ -2813,6 +2871,41 @@ test("24. Test Architect (G-2:test-plan): existingTestGaps, syntheticHarnessProp
     assert.match(html, /Existing Test Suite Gaps/);
     assert.match(html, /Playwright Fake-Mic Synthetic Audio E2E Harness/);
     assert.match(html, /Multi-Layer Edge-Case Matrix/);
+
+    // 3. Approve G-2:test-plan -> next --json emits MATERIALIZE_TEST_PLAN
+    const hsPath = path.join(repo, ".cto-memory/reports/hitl-state.json");
+    const hs = JSON.parse(fs.readFileSync(hsPath, "utf8"));
+    hs.checkpoints["G-2:test-plan"].requestedAt = new Date(Date.now() - 6000).toISOString();
+    fs.writeFileSync(hsPath, JSON.stringify(hs, null, 2));
+
+    const app = run("node", [CTO_FLOW, "approve-hitl", "G-2", "--kind", "test-plan", "--challenge", chal, "--user-response", "Approved H1 Now, H2 Next.", "--repo", repo], repo);
+    assert.equal(app.code, 0, app.out);
+
+    const next2 = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(next2.action, "MATERIALIZE_TEST_PLAN");
+
+    // 4. materialize-test-plan converts H1 & TG-1 -> G-3 TODO tickets, H2 & TG-2 -> BACKLOG tickets
+    const mat1 = run("node", [CTO_FLOW, "materialize-test-plan", "--brief-file", ".cto-memory/reports/verification-plan.json", "--repo", repo], repo);
+    assert.equal(mat1.code, 0, mat1.out);
+    assert.match(mat1.out, /2 G-3 ticket\(s\).*2 BACKLOG ticket\(s\)/);
+
+    const ledgerAfter = JSON.parse(fs.readFileSync(path.join(repo, ".cto-memory/reports/ledger.json"), "utf8"));
+    const refs = new Map(ledgerAfter.tickets.filter((t) => t.sourceRef).map((t) => [t.sourceRef, t]));
+    assert.equal(refs.get("test-plan:H1")?.gateId, "G-3");
+    assert.equal(refs.get("test-plan:H1")?.status, "TODO");
+    assert.equal(refs.get("test-plan:TG-1")?.gateId, "G-3");
+    assert.equal(refs.get("test-plan:TG-1")?.status, "TODO");
+    assert.equal(refs.get("test-plan:H2")?.status, "BACKLOG");
+    assert.equal(refs.get("test-plan:TG-2")?.status, "BACKLOG");
+
+    // 5. Idempotency + next --json advances past test-plan to G-2:gate HITL
+    const mat2 = run("node", [CTO_FLOW, "materialize-test-plan", "--brief-file", ".cto-memory/reports/verification-plan.json", "--repo", repo], repo);
+    assert.equal(mat2.code, 0, mat2.out);
+    assert.match(mat2.out, /0 G-3 ticket\(s\).*0 BACKLOG ticket\(s\)/);
+
+    const next3 = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(next3.action, "REQUEST_HITL");
+    assert.match(next3.command, /request-hitl G-2 --kind gate/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

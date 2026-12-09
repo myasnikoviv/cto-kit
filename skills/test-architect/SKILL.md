@@ -45,5 +45,9 @@ Map every `UC-*` and critical system invariant across the testing pyramid (`unit
   ```bash
   node .cto-kit/scripts/cto-flow.mjs request-hitl G-2 --kind test-plan --brief-file .cto-memory/reports/verification-plan.json --summary "..." --context-brief "..."
   ```
-- Every approved `Now` harness or gap test MUST become a tracked `G-3` ticket (or acceptance criterion on an existing `G-3` ticket), and every deferred `Next` proposal MUST be logged in `.cto-memory/reports/ledger.json` (`BACKLOG`).
-- At `G-4`, every `UC-*` result and real screenshot MUST be recorded in `.cto-memory/reports/e2e-evidence.json` and `.cto-memory/reports/e2e-report.md` (zero silent downgrade).
+- Immediately materialize approved `Now` harnesses & `high`-severity test gaps into `G-3` (`TODO`) tickets and deferred `Next` / `medium`/`low` items into `BACKLOG` tickets via:
+  ```bash
+  node .cto-kit/scripts/cto-flow.mjs materialize-test-plan --brief-file .cto-memory/reports/verification-plan.json
+  ```
+  *(Pass `--standalone` when running a standalone audit outside an active `G-2` flow.)*
+- Every `G-3` builder ticket implements its assigned harness/gap tests, and at `G-4`, every `UC-*` result and real screenshot MUST be recorded in `.cto-memory/reports/e2e-evidence.json` and `.cto-memory/reports/e2e-report.md` (zero silent downgrade).

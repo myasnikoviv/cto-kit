@@ -27,7 +27,7 @@ import { generateHitlQuestionnaire, resolveAndParseFormResponse } from "./hitl-q
 const SCRIPT_DIR = import.meta.dirname;
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
 const HITL_GATES = ["G-1", "G-2", "G-5"];
-const BOOLEAN_FLAGS = new Set(["allow-detached", "human-only", "json", "from-form"]);
+const BOOLEAN_FLAGS = new Set(["allow-detached", "human-only", "json", "from-form", "standalone"]);
 const COMPLETED_HANDOFF_STATUSES = new Set(["DONE", "ANSWERED", "APPROVED", "VERIFIED", "PASSED", "OK", "CONFIRMED"]);
 const ALLOWED_HANDOFF_STATUSES = new Set(COMPLETED_HANDOFF_STATUSES);
 
@@ -494,7 +494,7 @@ if (cmd === "next") {
         mustStop: false,
         role: "project-manager",
         skillPath: "skills/spec-intake/SKILL.md",
-        reason: "G-2 intake ticket is DONE. Now create atomic G-2 story/task tickets for docs/SPEC.md, interactive HTML mockups (if Web UI), docs/ARCHITECTURE.md, and .cto-memory/shared/contracts.md.",
+        reason: "G-2 intake ticket is DONE. Now create atomic G-2 story/task tickets for docs/SPEC.md, interactive HTML mockups (if Web UI), docs/ARCHITECTURE.md + .cto-memory/shared/contracts.md, and Test Strategy & Edge-Case Audit (skills/test-architect/SKILL.md -> .cto-memory/reports/verification-plan.json).",
         command: "node .cto-kit/scripts/cto-flow.mjs sync",
       });
     }
@@ -582,7 +582,32 @@ if (cmd === "next") {
   }
 
   if (activeGate === "G-1") checkHitlStep("G-1", "gate", "G-1 Audit & Backlog (HITL #1)");
-  if (activeGate === "G-2") checkHitlStep("G-2", "gate", "G-2 Spec & Mockups (HITL #2b)");
+  if (activeGate === "G-2") {
+    const vpRel = ".cto-memory/reports/verification-plan.json";
+    const vpAbs = path.join(repoRoot, vpRel);
+    const vpObj = loadJson(vpAbs, null);
+    const hasTestArchAudit = Boolean(
+      vpObj &&
+      ((Array.isArray(vpObj.syntheticHarnessProposals) && vpObj.syntheticHarnessProposals.length > 0) ||
+        (Array.isArray(vpObj.existingTestGaps) && vpObj.existingTestGaps.length > 0)),
+    );
+    if (hasTestArchAudit) {
+      checkHitlStep("G-2", "test-plan", "G-2 Test Strategy & Edge-Case Audit (HITL #2c)", ` --brief-file ${vpRel}`);
+      const tpCp = hitlState?.checkpoints?.["G-2:test-plan"];
+      if (tpCp?.approvedAt && !tpCp.materializedAt) {
+        emitNext({
+          action: "MATERIALIZE_TEST_PLAN",
+          gateId: "G-2",
+          mustStop: false,
+          role: "project-manager",
+          skillPath: "skills/test-architect/SKILL.md",
+          reason: "G-2:test-plan is approved. Run materialize-test-plan to convert approved Now harnesses & high test gaps into G-3 tickets and deferred Next items into BACKLOG tickets so zero findings are lost.",
+          command: `node .cto-kit/scripts/cto-flow.mjs materialize-test-plan --brief-file ${vpRel}`,
+        });
+      }
+    }
+    checkHitlStep("G-2", "gate", "G-2 Spec & Mockups (HITL #2b)");
+  }
   if (activeGate === "G-5") checkHitlStep("G-5", "gate", "G-5 Release Sign-off (HITL #3)");
 
   emitNext({
@@ -1738,6 +1763,185 @@ if (cmd === "export-adrs") {
     created.push(`docs/adr/${fileName}`);
   }
   console.log(`Exported ${created.length} Accepted ADR(s): ${created.join(", ")}`);
+  process.exit(0);
+}
+
+if (cmd === "materialize-test-plan") {
+  const briefRel = typeof flags["brief-file"] === "string" ? flags["brief-file"].trim() : ".cto-memory/reports/verification-plan.json";
+  const briefAbs = path.isAbsolute(briefRel) ? briefRel : path.join(repoRoot, briefRel);
+  const standalone = flags.standalone === true;
+  const parsed = loadJson(briefAbs, null);
+  const check = validateVerificationPlan(parsed);
+  if (!check.ok) {
+    console.error(`Error: materialize-test-plan requires a valid ${briefRel}:`);
+    for (const e of check.errors) console.error(`  - ${e}`);
+    process.exit(1);
+  }
+  const hs = loadJson(hitlStatePath, { checkpoints: {} });
+  if (!hs.checkpoints || typeof hs.checkpoints !== "object") hs.checkpoints = {};
+  const tpCp = hs.checkpoints["G-2:test-plan"] || null;
+  if (!standalone && (!tpCp || !tpCp.approvedAt)) {
+    console.error("Error: materialize-test-plan requires prior G-2:test-plan HITL approval (or pass --standalone for standalone audits).");
+    process.exit(1);
+  }
+  const ledger = loadJson(ledgerPath, null);
+  if (!ledger || !Array.isArray(ledger.tickets)) {
+    console.error(`Error: missing ${ledgerPath}`);
+    process.exit(1);
+  }
+
+  let maxT = 0;
+  let maxB = 0;
+  const existingRefs = new Set();
+  for (const tk of ledger.tickets) {
+    if (tk?.sourceRef) existingRefs.add(String(tk.sourceRef));
+    const mT = String(tk?.id || "").match(/^T-(\d+)$/);
+    if (mT) maxT = Math.max(maxT, Number(mT[1]));
+    const mB = String(tk?.id || "").match(/^B-(\d+)$/);
+    if (mB) maxB = Math.max(maxB, Number(mB[1]));
+  }
+  const nextTId = () => `T-${String(++maxT).padStart(3, "0")}`;
+  const nextBId = () => `B-${String(++maxB).padStart(3, "0")}`;
+
+  const formDecisionById = new Map();
+  const formAnswers = Array.isArray(tpCp?.formAnswers?.answers) ? tpCp.formAnswers.answers : [];
+  for (const a of formAnswers) {
+    const id = String(a?.id || "").trim().toUpperCase();
+    const sel = String(a?.selectedOption || "").trim().toUpperCase();
+    if (id && sel === "A") formDecisionById.set(id, "now");
+    else if (id && sel === "B") formDecisionById.set(id, "next");
+    else if (id && sel === "C") formDecisionById.set(id, "drop");
+  }
+
+  const now = new Date().toISOString();
+  const createdG3 = [];
+  const createdBacklog = [];
+
+  for (const h of Array.isArray(parsed.syntheticHarnessProposals) ? parsed.syntheticHarnessProposals : []) {
+    const hid = String(h.id || "").trim().toUpperCase();
+    const ref = `test-plan:${hid}`;
+    if (existingRefs.has(ref)) continue;
+    const dec = formDecisionById.get(hid) || String(h.recommendedDecision || "now").toLowerCase();
+    if (dec === "drop") continue;
+
+    if (dec === "now") {
+      const id = nextTId();
+      ledger.tickets.push({
+        id,
+        gateId: "G-3",
+        type: "task",
+        title: `Test Harness ${hid}: ${h.title}`,
+        description: `Implement synthetic verification harness ${hid} targeting ${h.targetBoundary}: ${h.mechanism}`,
+        points: 1,
+        priority: "P0",
+        status: "TODO",
+        owner: "builder",
+        sourceRef: ref,
+        requiredChain: ["project-manager", "builder", "reviewer", "verifier", "project-manager"],
+        ownedFiles: [`tests/harness-${hid.toLowerCase()}.test.ts`],
+        scope: [h.mechanism],
+        outOfScope: ["Unrelated production refactors"],
+        acceptanceCriteria: [`Harness ${hid} passes cleanly offline/zero-key and writes verification evidence`],
+        verificationCommands: [h.commandOrEntrypoint || "npm test"],
+        expectedArtifacts: Array.isArray(h.artifactsProduced) && h.artifactsProduced.length ? h.artifactsProduced : [".cto-memory/reports/e2e-evidence.json"],
+        artifacts: [],
+        handoffs: [],
+        createdAt: now,
+        updatedAt: now,
+      });
+      createdG3.push(id);
+    } else {
+      const id = nextBId();
+      ledger.tickets.push({
+        id,
+        gateId: "G-1",
+        type: "task",
+        title: `Test Harness ${hid} (Deferred): ${h.title}`,
+        description: `Deferred synthetic verification harness ${hid} targeting ${h.targetBoundary}: ${h.mechanism}`,
+        points: 1,
+        priority: "P1",
+        status: "BACKLOG",
+        sourceRef: ref,
+        scope: [h.mechanism],
+        acceptanceCriteria: [`Harness ${hid} passes and captures real evidence`],
+        verificationCommands: [h.commandOrEntrypoint || "npm test"],
+        artifacts: [],
+        handoffs: [],
+        createdAt: now,
+        updatedAt: now,
+      });
+      createdBacklog.push(id);
+    }
+    existingRefs.add(ref);
+  }
+
+  for (const g of Array.isArray(parsed.existingTestGaps) ? parsed.existingTestGaps : []) {
+    const gid = String(g.id || "").trim().toUpperCase();
+    const ref = `test-plan:${gid}`;
+    if (existingRefs.has(ref)) continue;
+    const sev = String(g.severity || "medium").toLowerCase();
+
+    if (sev === "high") {
+      const id = nextTId();
+      ledger.tickets.push({
+        id,
+        gateId: "G-3",
+        type: "task",
+        title: `Close Test Gap ${gid}: ${g.area}`,
+        description: `Close high-severity test gap ${gid} (${g.area}): ${g.missingEdgeCase}`,
+        points: 1,
+        priority: "P0",
+        status: "TODO",
+        owner: "builder",
+        sourceRef: ref,
+        requiredChain: ["project-manager", "builder", "reviewer", "verifier", "project-manager"],
+        ownedFiles: [`tests/gap-${gid.toLowerCase()}.test.ts`],
+        scope: [`Add ${g.recommendedLayer || "regression"} tests for ${g.missingEdgeCase}`],
+        outOfScope: ["Unrelated feature changes"],
+        acceptanceCriteria: [`Edge case ${gid} covered and verified in CI`],
+        verificationCommands: ["npm test"],
+        expectedArtifacts: [".cto-memory/reports/e2e-evidence.json"],
+        artifacts: [],
+        handoffs: [],
+        createdAt: now,
+        updatedAt: now,
+      });
+      createdG3.push(id);
+    } else {
+      const id = nextBId();
+      ledger.tickets.push({
+        id,
+        gateId: "G-1",
+        type: "task",
+        title: `Close Test Gap ${gid}: ${g.area}`,
+        description: `Close ${sev}-severity test gap ${gid} (${g.area}): ${g.missingEdgeCase}`,
+        points: 1,
+        priority: sev === "medium" ? "P1" : "P2",
+        status: "BACKLOG",
+        sourceRef: ref,
+        scope: [`Add ${g.recommendedLayer || "regression"} tests for ${g.missingEdgeCase}`],
+        acceptanceCriteria: [`Edge case ${gid} covered and verified`],
+        verificationCommands: ["npm test"],
+        artifacts: [],
+        handoffs: [],
+        createdAt: now,
+        updatedAt: now,
+      });
+      createdBacklog.push(id);
+    }
+    existingRefs.add(ref);
+  }
+
+  ledger.updatedAt = now;
+  writeJsonAtomic(ledgerPath, ledger);
+  const code = runSubscript("sync-ledger.mjs", ["--repo", repoRoot]);
+  if (code !== 0) process.exit(code);
+
+  if (tpCp) {
+    tpCp.materializedAt = now;
+    writeJsonAtomic(hitlStatePath, hs);
+  }
+  console.log(`Materialized test plan (${briefRel}): ${createdG3.length} G-3 ticket(s) [${createdG3.join(", ")}], ${createdBacklog.length} BACKLOG ticket(s) [${createdBacklog.join(", ")}].`);
   process.exit(0);
 }
 
