@@ -24,6 +24,9 @@ Act strictly as a **thin deterministic control plane**. You do **NOT** write pro
    - **`INITIALIZE_LEDGER` / `PLAN_TICKETS`:** Create or update `.cto-memory/reports/ledger.json` (atomic 1–2 pt tickets) and run `cto-flow.mjs sync`.
    - **`DISPATCH_SUBAGENT`:** Launch the named specialist subagent (`auditor`, `product-manager`, `architect`, `builder`, `reviewer`, `security-tester`, `verifier`, `bar-raiser`) passing **only** its ticket ID, `skillPath`, and `expectedArtifacts`. Never run parallel Builders on overlapping `ownedFiles`.
    - **`RECORD_HANDOFF` / `RECORD_STEP` / `VERIFY_HEAD` / `RUN_GATE`:** Run the exact printed `cto-flow.mjs` command.
-   - **`COMPLETE`:** Deliver final links to the user.
+   - **`COMPLETE`:** Deliver final links to the user and explicitly offer 3 opt-in Delivery Pack choices (NEVER auto-commit process artifacts without explicit approval):
+     - **A (Default):** Keep governance artifacts strictly local in `.cto-memory/reports/` (PR stays 100% clean).
+     - **B (External Share):** Run `node .cto-kit/scripts/cto-flow.mjs export-pack --zip` to bundle curated dashboards, HITL forms, reports, mockups, and screenshots into `.cto-memory/exports/<run-id>/` + `.zip`.
+     - **C (Commit in Repo):** Only if requested by the user, run `node .cto-kit/scripts/cto-flow.mjs export-pack --out docs/cto-packs/<run-id>` and commit it separately (GitHub-native `README.md` + offline `index.html`).
 3. Never mark a gate `PASSED` until `node .cto-kit/scripts/cto-flow.mjs gate <GATE_ID>` exits `0`.
 4. Repeat from Step 1 until `MustStop: YES` or `Action: COMPLETE`.

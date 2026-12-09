@@ -2910,3 +2910,97 @@ test("24. Test Architect (G-2:test-plan): next routing, HITL form & idempotent m
     fs.rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test("25. Delivery Pack export-pack produces GitHub-native README.md + offline index.html and excludes internal agent memory", () => {
+  const repo = createTempGitRepo("feat/export-pack");
+  try {
+    const reports = path.join(repo, ".cto-memory/reports");
+    fs.mkdirSync(path.join(reports, "screenshots"), { recursive: true });
+    fs.mkdirSync(path.join(reports, "mockups"), { recursive: true });
+    fs.mkdirSync(path.join(repo, ".cto-memory/agents/orchestrator"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "docs/adr"), { recursive: true });
+
+    fs.writeFileSync(path.join(reports, "ledger.json"), JSON.stringify({
+      project: "pack-demo",
+      activeCycleId: "C-001",
+      projectProfile: { track: "B" },
+      gates: [
+        { id: "G-1", status: "PASSED", hitlApprovedAt: "2026-12-09T10:00:00Z" },
+        { id: "G-5", status: "PASSED", hitlApprovedAt: "2026-12-09T12:00:00Z" },
+      ],
+      tickets: [
+        { id: "T-001", status: "DONE" },
+        { id: "T-002", status: "DONE" },
+      ],
+    }, null, 2));
+    fs.writeFileSync(path.join(reports, "ledger-data.js"), "window.__CTO_LEDGER__ = {};\n");
+    fs.writeFileSync(path.join(reports, "ledger-viewer.html"), "<html><body>Ledger</body></html>");
+    fs.writeFileSync(path.join(reports, "journal.json"), JSON.stringify({ entries: [{ id: "J-001" }] }, null, 2));
+    fs.writeFileSync(path.join(reports, "cto-journal.html"), "<html><body>Journal</body></html>");
+    fs.writeFileSync(path.join(reports, "cto-journal-data.js"), "window.__CTO_JOURNAL__ = {};\n");
+    fs.writeFileSync(path.join(reports, "cto-summary.html"), "<html><body>Summary</body></html>");
+    fs.writeFileSync(path.join(reports, "cto-summary-data.js"), "window.__CTO_SUMMARY__ = {};\n");
+    fs.writeFileSync(path.join(reports, "hitl-state.json"), JSON.stringify({
+      checkpoints: {
+        "G-2:intake": {
+          challengeId: "HITL-G-2-INTAKE-1234",
+          status: "APPROVED",
+          approvedAt: "2026-12-09T10:30:00Z",
+          userResponse: "Q1=A; Q2=B; Approved.",
+        },
+      },
+    }, null, 2));
+    fs.writeFileSync(path.join(reports, "hitl-HITL-G-2-INTAKE-1234.html"), "<html><body>HITL Form</body></html>");
+    fs.writeFileSync(path.join(reports, "hitl-active.html"), "<html><body>Active Copy</body></html>");
+    fs.writeFileSync(path.join(reports, "verification-receipts.json"), JSON.stringify({ receipts: [] }));
+    fs.writeFileSync(path.join(reports, "review-report.md"), "# Review\nVerdict: PASS\n");
+    fs.writeFileSync(path.join(reports, "bar-raiser-round-1.md"), "# Bar-Raiser\nVerdict: GO\n");
+    // Valid 8-byte PNG signature + dummy bytes
+    fs.writeFileSync(path.join(reports, "screenshots/uc-1.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    fs.writeFileSync(path.join(reports, "mockups/screen.html"), "<html><body>Mockup</body></html>");
+    fs.writeFileSync(path.join(repo, ".cto-memory/agents/orchestrator/memory.md"), "PRIVATE MEMORY DO NOT EXPORT\n");
+    fs.writeFileSync(path.join(repo, "docs/SPEC.md"), "# Spec\n");
+    fs.writeFileSync(path.join(repo, "docs/ARCHITECTURE.md"), "# Architecture\n");
+    fs.writeFileSync(path.join(repo, "docs/adr/ADR-001-sample.md"), "# ADR-001\n");
+
+    const exp = run("node", [CTO_FLOW, "export-pack", "--run-id", "demo-run", "--out", "docs/cto-packs/demo-run", "--repo", repo], repo);
+    assert.equal(exp.code, 0, exp.out);
+
+    const outDir = path.join(repo, "docs/cto-packs/demo-run");
+    for (const rel of [
+      "index.html",
+      "README.md",
+      "manifest.json",
+      "cto-summary.html",
+      "cto-journal.html",
+      "ledger-viewer.html",
+      "hitl-HITL-G-2-INTAKE-1234.html",
+      "review-report.md",
+      "bar-raiser-round-1.md",
+      "screenshots/uc-1.png",
+      "mockups/screen.html",
+    ]) {
+      assert.equal(fs.existsSync(path.join(outDir, rel)), true, `Missing exported file ${rel}`);
+    }
+
+    for (const excluded of ["hitl-state.json", "hitl-active.html", "verification-receipts.json", "memory.md"]) {
+      assert.equal(fs.existsSync(path.join(outDir, excluded)), false, `Internal file ${excluded} must not be exported`);
+    }
+
+    const readme = fs.readFileSync(path.join(outDir, "README.md"), "utf8");
+    assert.match(readme, /!\[uc-1\.png\]\(screenshots\/uc-1\.png\)/);
+    assert.match(readme, /docs\/SPEC\.md/);
+    assert.match(readme, /\.\.\/\.\.\/SPEC\.md/);
+    assert.match(readme, /bar-raiser-round-1\.md/);
+    assert.match(readme, /HITL-G-2-INTAKE-1234/);
+
+    const indexHtml = fs.readFileSync(path.join(outDir, "index.html"), "utf8");
+    assert.match(indexHtml, /\.\/cto-summary\.html/);
+    assert.match(indexHtml, /\.\/cto-journal\.html/);
+    assert.match(indexHtml, /\.\/ledger-viewer\.html/);
+    assert.match(indexHtml, /\.\/hitl-HITL-G-2-INTAKE-1234\.html/);
+    assert.match(indexHtml, /\.\/screenshots\/uc-1\.png/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});

@@ -27,7 +27,7 @@ import { generateHitlQuestionnaire, resolveAndParseFormResponse } from "./hitl-q
 const SCRIPT_DIR = import.meta.dirname;
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
 const HITL_GATES = ["G-1", "G-2", "G-5"];
-const BOOLEAN_FLAGS = new Set(["allow-detached", "human-only", "json", "from-form", "standalone"]);
+const BOOLEAN_FLAGS = new Set(["allow-detached", "human-only", "json", "from-form", "standalone", "zip"]);
 const COMPLETED_HANDOFF_STATUSES = new Set(["DONE", "ANSWERED", "APPROVED", "VERIFIED", "PASSED", "OK", "CONFIRMED"]);
 const ALLOWED_HANDOFF_STATUSES = new Set(COMPLETED_HANDOFF_STATUSES);
 
@@ -384,7 +384,7 @@ if (cmd === "next") {
   }) || "COMPLETE";
 
   if (activeGate === "COMPLETE") {
-    emitNext({ action: "COMPLETE", gateId: null, mustStop: false, reason: "All required gates PASSED (or validly waived). Start a new cycle via 'cto-flow.mjs cycle start --type feature|tech-debt|hotfix --title \"...\"'." });
+    emitNext({ action: "COMPLETE", gateId: null, mustStop: false, reason: "All required gates PASSED (or validly waived). Offer the user opt-in Delivery Pack export ('cto-flow.mjs export-pack [--zip | --out docs/cto-packs/<run-id>]') or start a new cycle via 'cto-flow.mjs cycle start --type feature|tech-debt|hotfix --title \"...\"'." });
   }
 
   const hitlOwnerForNext = (gid, kind) => (gid === "G-2" && kind === "intake" ? "product-owner" : "human-cto");
@@ -1943,6 +1943,15 @@ if (cmd === "materialize-test-plan") {
   }
   console.log(`Materialized test plan (${briefRel}): ${createdG3.length} G-3 ticket(s) [${createdG3.join(", ")}], ${createdBacklog.length} BACKLOG ticket(s) [${createdBacklog.join(", ")}].`);
   process.exit(0);
+}
+
+if (cmd === "export-pack") {
+  const args = ["--repo", repoRoot];
+  if (flags.out) args.push("--out", String(flags.out));
+  if (flags["run-id"]) args.push("--run-id", String(flags["run-id"]));
+  if (flags.zip === true) args.push("--zip");
+  const code = runSubscript("export-pack.mjs", args);
+  process.exit(code);
 }
 
 console.error(`Unknown cto-flow command: ${cmd}`);
