@@ -21,6 +21,7 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { loadAndValidateIntakeBrief } from "./intake-brief.mjs";
 import { loadAndValidateTechDecisionBrief } from "./tech-decision-brief.mjs";
+import { validateVerificationPlan } from "./verification-plan.mjs";
 import { generateHitlQuestionnaire, resolveAndParseFormResponse } from "./hitl-questionnaire.mjs";
 
 const SCRIPT_DIR = import.meta.dirname;
@@ -838,7 +839,7 @@ if (cmd === "handoff") {
 const hitlStatePath = path.join(repoRoot, ".cto-memory/reports/hitl-state.json");
 const HITL_MIN_GAP_MS = 5000;
 const VALID_HITL_KINDS = new Set([
-  "init", "intake", "tech-design", "gate",
+  "init", "intake", "tech-design", "test-plan", "gate",
   "escalation", "amendment", "risk-signoff", "verification-waiver", "waive-gate",
 ]);
 
@@ -849,7 +850,7 @@ function hitlOwnerFor(gateId, kind) {
 function isValidHitlPair(gateId, kind) {
   if (!VALID_HITL_KINDS.has(kind)) return false;
   if (kind === "init") return gateId === "G-1";
-  if (kind === "intake" || kind === "tech-design") return gateId === "G-2";
+  if (kind === "intake" || kind === "tech-design" || kind === "test-plan") return gateId === "G-2";
   if (kind === "escalation") return gateId === "G-3";
   if (kind === "amendment") return gateId === "G-3" || gateId === "G-4";
   if (kind === "risk-signoff" || kind === "verification-waiver") return gateId === "G-4";
@@ -861,6 +862,7 @@ function hitlFieldPrefix(kind) {
   if (kind === "init") return "init";
   if (kind === "intake") return "intake";
   if (kind === "tech-design") return "techDesign";
+  if (kind === "test-plan") return "testPlan";
   if (kind === "verification-waiver") return "waiver";
   if (kind === "risk-signoff") return "riskSignoff";
   if (kind === "waive-gate") return "gateWaiver";
@@ -938,9 +940,28 @@ if (cmd === "request-hitl") {
     };
   }
 
+  let testPlanObj = null;
+  if (gateId === "G-2" && kind === "test-plan") {
+    const briefRel = typeof flags["brief-file"] === "string" ? flags["brief-file"].trim() : ".cto-memory/reports/verification-plan.json";
+    const briefAbs = path.isAbsolute(briefRel) ? briefRel : path.join(repoRoot, briefRel);
+    const parsed = loadJson(briefAbs, null);
+    const check = validateVerificationPlan(parsed);
+    if (!check.ok) {
+      console.error(`Error: request-hitl G-2 --kind test-plan requires a valid ${briefRel}:`);
+      for (const e of check.errors) console.error(`  - ${e}`);
+      process.exit(1);
+    }
+    testPlanObj = parsed;
+    if (!contextBrief) {
+      const gapCount = Array.isArray(parsed.existingTestGaps) ? parsed.existingTestGaps.length : 0;
+      const harnessCount = Array.isArray(parsed.syntheticHarnessProposals) ? parsed.syntheticHarnessProposals.length : 0;
+      contextBrief = `Test Strategy & Edge-Case Audit authored by ${parsed.authoredBy}: covers ${parsed.useCases.length} UC-* journey(s), ${gapCount} existing test gap(s), and ${harnessCount} synthetic E2E harness proposal(s) in ${briefRel}.`;
+    }
+  }
+
   const needsContextBrief =
     (gateId === "G-1" && kind === "init") ||
-    (gateId === "G-2" && (kind === "intake" || kind === "tech-design")) ||
+    (gateId === "G-2" && (kind === "intake" || kind === "tech-design" || kind === "test-plan")) ||
     (gateId === "G-3" && (kind === "escalation" || kind === "amendment")) ||
     (gateId === "G-4" && (kind === "verification-waiver" || kind === "risk-signoff" || kind === "amendment")) ||
     kind === "waive-gate";
@@ -1161,6 +1182,7 @@ if (cmd === "request-hitl") {
       checkpoint: state.checkpoints[key],
       intakeBrief: intakeBriefObj,
       techBrief: techBriefObj,
+      testPlan: testPlanObj,
       ledger,
       summary,
       summaryRu,

@@ -46,7 +46,7 @@ function findRecommendedIndex(options) {
   return idx >= 0 ? idx : 0;
 }
 
-function buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, ledger }) {
+function buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, testPlan, ledger }) {
   const questions = [];
   const assumptions = [];
   const diagrams = [];
@@ -272,6 +272,51 @@ function buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, ledger
         statement: `${adr.title} — Proposed: ${adr.recommendedOption || "Accept"} (${adr.rationale || ""})`,
       });
     }
+  } else if (gateId === "G-2" && kind === "test-plan" && testPlan && typeof testPlan === "object") {
+    if (Array.isArray(testPlan.existingTestGaps) && testPlan.existingTestGaps.length > 0) {
+      referenceTables.push({
+        title: "Existing Test Suite Gaps & Blind Spots",
+        columns: ["ID", "Area", "Severity", "Layer", "Missing Edge Case"],
+        rows: testPlan.existingTestGaps.map((g) => [
+          g.id || "", g.area || "", g.severity || "", g.recommendedLayer || "", g.missingEdgeCase || "",
+        ]),
+      });
+    }
+    if (Array.isArray(testPlan.edgeCaseMatrix) && testPlan.edgeCaseMatrix.length > 0) {
+      referenceTables.push({
+        title: "Multi-Layer Edge-Case Matrix",
+        columns: ["Scenario", "Layers", "Notes"],
+        rows: testPlan.edgeCaseMatrix.map((r) => [
+          r.scenario || "", Array.isArray(r.layers) ? r.layers.join(", ") : "", r.notes || "",
+        ]),
+      });
+    }
+    for (const h of Array.isArray(testPlan.syntheticHarnessProposals) ? testPlan.syntheticHarnessProposals : []) {
+      const rec = String(h.recommendedDecision || "now").toLowerCase();
+      const recIdx = rec === "now" ? 0 : (rec === "drop" ? 2 : 1);
+      questions.push({
+        id: h.id,
+        axis: "syntheticHarness",
+        why: `Target boundary: ${h.targetBoundary} | Zero-key offline: ${h.zeroKeyCompatible ? "YES" : "NO"} | Mechanism: ${h.mechanism}${h.commandOrEntrypoint ? ` | Command: ${h.commandOrEntrypoint}` : ""}`,
+        prompt: `[Test Harness] ${h.title} — build in this sprint or park in Backlog?`,
+        options: [
+          `Build in Now (Sprint ticket)${rec === "now" ? " (Recommended)" : ""}`,
+          `Park in Backlog (Next sprint)${rec === "next" ? " (Recommended)" : ""}`,
+          `Drop${rec === "drop" ? " (Recommended)" : ""}`,
+        ],
+        recommendedIndex: recIdx,
+      });
+    }
+    if (questions.length === 0) {
+      questions.push({
+        id: "TP-1",
+        axis: "testPlan",
+        why: "Confirm the verification-plan.json test strategy and E2E tiers before G-3 implementation.",
+        prompt: "Approve the Test Strategy & Verification Plan?",
+        options: ["Approve test strategy as proposed (Recommended)", "Request changes (describe below)"],
+        recommendedIndex: 0,
+      });
+    }
   } else {
     // Generic gate / init / risk-signoff / verification-waiver / waive-gate
     questions.push({
@@ -458,6 +503,7 @@ export function generateHitlQuestionnaire({
   checkpoint,
   intakeBrief = null,
   techBrief = null,
+  testPlan = null,
   ledger = null,
   summary = "",
   summaryRu = "",
@@ -477,7 +523,7 @@ export function generateHitlQuestionnaire({
   const gateId = checkpoint.gateId;
   const kind = checkpoint.kind;
   const challengeId = checkpoint.challengeId;
-  const built = buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, ledger });
+  const built = buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, testPlan, ledger });
 
   const allDiagrams = [...built.diagrams, ...(Array.isArray(extraDiagrams) ? extraDiagrams : [])];
   const enBuilt = { ...built, diagrams: allDiagrams };

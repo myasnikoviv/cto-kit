@@ -2749,3 +2749,71 @@ test("23. Product Brainstorm (P1..Pn + Backlog Epic), Reused Repo Capabilities &
     fs.rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test("24. Test Architect (G-2:test-plan): existingTestGaps, syntheticHarnessProposals (browser-synthetic-media-e2e) & Bootstrap HITL form", () => {
+  const repo = createTempGitRepo("feat/test-architect");
+  try {
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+    writeLedger(repo, {
+      project: "test-arch-app",
+      projectProfile: { track: "B", hasWebUi: true, hasAiPipeline: true, hitlSignoff: "chat", atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-05T11:50:00Z", hitlApprovedAt: "2026-12-05T11:55:00Z" },
+        { id: "G-2", status: "PENDING" },
+      ],
+      tickets: [],
+    });
+
+    const vpPath = path.join(repo, ".cto-memory/reports/verification-plan.json");
+    const vp = {
+      authoredBy: "test-architect",
+      useCases: [
+        {
+          id: "UC-1",
+          plannedVerificationMode: "browser-synthetic-media-e2e",
+          externalDeps: ["Media Capture"],
+          requiresUiVisual: true,
+          testabilityEnabler: "Playwright with --use-fake-device-for-media-stream and generated WAV audio fixture.",
+        },
+      ],
+      existingTestGaps: [
+        {
+          id: "TG-1",
+          area: "Audio Pipeline",
+          existingCoverage: "Unit mocks only",
+          missingEdgeCase: "Corrupt or empty audio frame handling during live reconnect",
+          severity: "high",
+          recommendedLayer: "browser-synthetic-media-e2e",
+        },
+      ],
+      syntheticHarnessProposals: [
+        {
+          id: "H1",
+          title: "Playwright Fake-Mic Synthetic Audio E2E Harness",
+          targetBoundary: "Browser getUserMedia audio capture",
+          mechanism: "Generate 16kHz mono WAV fixture and feed via Chromium --use-file-for-fake-audio-capture in Playwright.",
+          zeroKeyCompatible: true,
+          commandOrEntrypoint: "npx playwright test e2e/synthetic-audio.spec.ts",
+          artifactsProduced: [".cto-memory/reports/screenshots/uc1-audio.png"],
+          effortDelta: "+1 pt Now",
+          recommendedDecision: "now",
+        },
+      ],
+      edgeCaseMatrix: [
+        { scenario: "UC-1 live media capture + disconnect", layers: ["unit", "integration", "browser-synthetic-media-e2e"], notes: "Verifies real WebAudio graph + UI recovery" },
+      ],
+    };
+    fs.writeFileSync(vpPath, JSON.stringify(vp, null, 2));
+    const req = run("node", [CTO_FLOW, "request-hitl", "G-2", "--kind", "test-plan", "--brief-file", ".cto-memory/reports/verification-plan.json", "--summary", "Test Strategy & Synthetic E2E Harness Plan", "--repo", repo], repo);
+    assert.equal(req.code, 0, req.out);
+    const chal = req.out.match(/HITL-G-2-TEST-PLAN-[0-9A-F]{4}/)?.[0];
+    assert.ok(chal, req.out);
+
+    const html = fs.readFileSync(path.join(repo, ".cto-memory/reports", `hitl-${chal}.html`), "utf8");
+    assert.match(html, /Existing Test Suite Gaps/);
+    assert.match(html, /Playwright Fake-Mic Synthetic Audio E2E Harness/);
+    assert.match(html, /Multi-Layer Edge-Case Matrix/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});

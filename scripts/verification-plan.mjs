@@ -11,6 +11,7 @@ import path from "node:path";
 
 export const VERIFICATION_MODE_RANK = {
   "live-sandbox": 4,
+  "browser-synthetic-media-e2e": 4,
   "browser-fixture-replay": 3,
   "local-contract-stub": 3,
   "headless-system-e2e": 2,
@@ -28,8 +29,8 @@ export function validateVerificationPlan(plan, { specUcs = [] } = {}) {
   if (!plan || typeof plan !== "object" || Array.isArray(plan)) {
     return { ok: false, errors: ["verification-plan.json must be a JSON object"], ucMap: new Map() };
   }
-  if (!["product-manager", "architect", "cto"].includes(String(plan.authoredBy || ""))) {
-    errors.push(`authoredBy must be "product-manager", "architect", or "cto" (got ${JSON.stringify(plan.authoredBy)})`);
+  if (!["product-manager", "architect", "test-architect", "cto"].includes(String(plan.authoredBy || ""))) {
+    errors.push(`authoredBy must be "product-manager", "architect", "test-architect", or "cto" (got ${JSON.stringify(plan.authoredBy)})`);
   }
   const useCases = Array.isArray(plan.useCases) ? plan.useCases : [];
   if (useCases.length === 0) {
@@ -76,6 +77,51 @@ export function validateVerificationPlan(plan, { specUcs = [] } = {}) {
     if (norm && !ucMap.has(norm)) {
       errors.push(`SPEC journey ${norm} is missing from verification-plan.json useCases[]`);
     }
+  }
+
+  // Optional Test Architect extensions: existingTestGaps[], syntheticHarnessProposals[], edgeCaseMatrix[]
+  if (plan.existingTestGaps !== undefined) {
+    const gaps = Array.isArray(plan.existingTestGaps) ? plan.existingTestGaps : [];
+    const VALID_SEV = new Set(["high", "medium", "low"]);
+    gaps.forEach((g, idx) => {
+      if (!String(g?.id || "").trim() || !String(g?.area || "").trim() || String(g?.missingEdgeCase || "").trim().length < 15) {
+        errors.push(`existingTestGaps[${idx}] must include id, area, and missingEdgeCase (>= 15 chars)`);
+      }
+      if (!VALID_SEV.has(String(g?.severity || "").trim().toLowerCase())) {
+        errors.push(`existingTestGaps[${idx}].severity must be one of [high, medium, low]`);
+      }
+    });
+  }
+
+  if (plan.syntheticHarnessProposals !== undefined) {
+    const harnesses = Array.isArray(plan.syntheticHarnessProposals) ? plan.syntheticHarnessProposals : [];
+    const seenH = new Set();
+    harnesses.forEach((h, idx) => {
+      const hid = String(h?.id || "").trim().toUpperCase();
+      if (!/^H\d+$/.test(hid) || seenH.has(hid)) {
+        errors.push(`syntheticHarnessProposals[${idx}].id must be a unique H<number> (got ${JSON.stringify(h?.id)})`);
+      } else {
+        seenH.add(hid);
+      }
+      if (String(h?.title || "").trim().length < 5 || String(h?.targetBoundary || "").trim().length < 5 || String(h?.mechanism || "").trim().length < 20) {
+        errors.push(`syntheticHarnessProposals[${idx}] ("${hid}") must include title, targetBoundary, and mechanism (>= 20 chars)`);
+      }
+      if (typeof h?.zeroKeyCompatible !== "boolean") {
+        errors.push(`syntheticHarnessProposals[${idx}] ("${hid}").zeroKeyCompatible must be a boolean`);
+      }
+      if (!["now", "next", "drop"].includes(String(h?.recommendedDecision || "").trim().toLowerCase())) {
+        errors.push(`syntheticHarnessProposals[${idx}] ("${hid}").recommendedDecision must be "now", "next", or "drop"`);
+      }
+    });
+  }
+
+  if (plan.edgeCaseMatrix !== undefined) {
+    const rows = Array.isArray(plan.edgeCaseMatrix) ? plan.edgeCaseMatrix : [];
+    rows.forEach((r, idx) => {
+      if (!String(r?.scenario || "").trim() || !Array.isArray(r?.layers) || r.layers.length === 0) {
+        errors.push(`edgeCaseMatrix[${idx}] must include non-empty scenario and layers[]`);
+      }
+    });
   }
 
   return { ok: errors.length === 0, errors, ucMap };
