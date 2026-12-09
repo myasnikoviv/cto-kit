@@ -1806,6 +1806,42 @@ if (gateId === "G-4") {
   check("Review report substantive, checks SOLID/strictness/anti-patterns & matches clean verdict (.cto-memory/reports/review-report.md)", revReportOk,
     !revReportText ? "Missing .cto-memory/reports/review-report.md" : `len=${revReportText.trim().length}, positive=${revReportPositive}, qualityAudit=${revReportQuality}, conflict=${revReportConflict}`);
 
+  const trackedRules = (Array.isArray(ledger?.rulesMatrix) ? ledger.rulesMatrix : [])
+    .filter((r) => typeof r?.id === "string" && /^R-\d+$/i.test(r.id.trim()));
+  if (trackedRules.length > 0) {
+    const complianceSec = extractMarkdownSection(revReportText, /repo\s+rules?\s+compliance|rules?\s+matrix\s+compliance/i);
+    const complianceLines = complianceSec.split("\n");
+    const missingRuleIds = [];
+    const failedRuleIds = [];
+    const isLineFailedVerdict = (line) => {
+      if (line.includes("|")) {
+        const cells = line.split("|").map((c) => c.replace(/[*_`]/g, "").trim());
+        return cells.some((c) => /^(?:FAIL|FAILED|VIOLATED|NON[- ]?COMPLIANT)(?:\s*[:\-–—]|$)/i.test(c));
+      }
+      return /(?:\bverdict\s*:\s*|\bstatus\s*:\s*|^\s*[-*]\s*R-\d+\s*[:\-–—]\s*|\[)(?:FAIL|FAILED|VIOLATED|NON[- ]?COMPLIANT)\b/i.test(line);
+    };
+    for (const tr of trackedRules) {
+      const id = tr.id.trim();
+      const idRe = new RegExp(`\\b${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+      if (!idRe.test(complianceSec)) {
+        missingRuleIds.push(id);
+      } else if (complianceLines.some((line) => idRe.test(line) && isLineFailedVerdict(line))) {
+        failedRuleIds.push(id);
+      }
+    }
+    check(
+      "G-4 Repo Rules Compliance Matrix covers 100% of ledger.rulesMatrix[] (R-XX) with 0 FAIL",
+      complianceSec.length >= 20 && missingRuleIds.length === 0 && failedRuleIds.length === 0,
+      complianceSec.length < 20
+        ? "Missing ## Repo Rules Compliance section in .cto-memory/reports/review-report.md"
+        : missingRuleIds.length > 0
+          ? `Missing rule ID(s) in review-report.md: ${missingRuleIds.join(", ")}`
+          : failedRuleIds.length > 0
+            ? `Failed/violated repo rule(s): ${failedRuleIds.join(", ")}`
+            : `${trackedRules.length}/${trackedRules.length} repo rules verified PASS/N/A`,
+    );
+  }
+
   const retroTicket = gateTickets.filter((t) => t.type === "retrospective").slice(-1)[0];
   check("Milestone Retrospective ticket DONE", Boolean(retroTicket), retroTicket ? `${retroTicket.id} DONE` : "Missing type=\"retrospective\" ticket");
   const retroText = readText(".cto-memory/reports/retrospective.md");

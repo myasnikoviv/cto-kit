@@ -11,7 +11,7 @@ Catch defects, blind spots, boundary violations, and weak tests before finalizin
 ## Input
 - `git diff` (against the repository's base branch — `main`/`master`/default)
 - `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `.cto-memory/shared/contracts.md`, and `.cto-memory/reports/mockups/*.html` (when Web UI changed)
-- Target repository conventions (`CLAUDE.md` / `docs/conventions.md`)
+- Target repository conventions (`CLAUDE.md` / `docs/conventions.md`), `.cto-memory/reports/ledger.json` (`rulesMatrix[]`), and `git log <base>..HEAD` (to audit commit messages & branch etiquette alongside `git diff`)
 - `templates/REVIEW_GATE.md`
 
 ## Step-by-Step Protocol
@@ -22,6 +22,7 @@ Catch defects, blind spots, boundary violations, and weak tests before finalizin
    - **OOP / SOLID / DRY** and stack guides (`references/stacks/`): encapsulation, SRP, DIP, zero duplicated blocks.
    - **Zero Dead Abstractions & Production Reachability (Mandatory):** verify that every port, callback, or hook declared in `.cto-memory/shared/contracts.md` is actually wired in a **production** (non-test, non-replay) call path. Any optional hook (e.g., an async safety check or telemetry sink) wired *only* in tests/replay mocks while remaining `undefined` in production is an automatic **Major** finding (either wire it to a real adapter or remove the decorative hook).
    - Target repo conventions (module boundaries, runtime dependencies, performance invariants).
+   - **Repo Rules Compliance Matrix (100% of `ledger.rulesMatrix[]` — Mandatory):** audit EVERY `R-01..R-nn` rule extracted at `G-1` against `git diff`, `git log <base>..HEAD`, tests, comments, and build output. Record a dedicated **`## Repo Rules Compliance`** table (`| ID | Rule | Source | Verdict (PASS / FAIL / N/A) | Evidence |`) inside `.cto-memory/reports/review-report.md`. Any `FAIL` on a target-repo rule is an automatic **Blocker or Major** that MUST be resolved before `G-4` can pass.
    - Test quality: behavioral assertions, revert-failure check.
    - Security, privacy & AI safety (`references/security/privacy-compliance.md`): no secret/PII leaks, input validation, prompt injection isolation, timeouts, fail-mode, data deletion.
 4. **Return Structured Report (Single-Writer Ledger Handoff):**

@@ -3004,3 +3004,94 @@ test("25. Delivery Pack export-pack produces GitHub-native README.md + offline i
     fs.rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test("26. G-4 Repo Rules Compliance Matrix enforces 100% coverage of ledger.rulesMatrix[] (R-XX) and blocks FAIL", () => {
+  const repo = createTempGitRepo("feat/rules-compliance");
+  try {
+    fs.appendFileSync(path.join(repo, ".git/info/exclude"), "\n/.cto-memory/\n");
+    fs.mkdirSync(path.join(repo, ".cto-memory/reports"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "src"), { recursive: true });
+    fs.writeFileSync(path.join(repo, "src/architecture.test.ts"), "export const LEGACY_ALLOWLIST = [];\ntest('a', () => expect(1).toBe(1));\n");
+    run("git", ["add", "src/architecture.test.ts"], repo);
+    run("git", ["commit", "-m", "Add ATL baseline"], repo);
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/e2e-report.md"), "# E2E Report\n- UC-1: PASS verified end-to-end across core flow.\n");
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/security-report.md"), "# Security Report\nVerdict: PASS. Checked OWASP boundaries and sanitization with 0 blockers.\n");
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/retrospective.md"), "# Retrospective\nWhat went well: clean adherence. What to improve: automate rule checks.\n");
+    writeLedger(repo, {
+      project: "rules-demo",
+      projectProfile: { track: "B", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      rulesMatrix: [
+        { id: "R-01", rule: "Pure domain never imports transport adapters", source: "docs/conventions.md", enforcedInCi: true, occurrences: 0, status: "PASS", ticketId: "T-01" },
+        { id: "R-02", rule: "Plain imperative commit subjects without type prefixes", source: "CLAUDE.md", enforcedInCi: false, occurrences: 0, status: "PASS", ticketId: "T-01" },
+        { id: "R-03", rule: "Comments state why only (1-2 lines), no code restatement", source: "docs/conventions.md", enforcedInCi: false, occurrences: 0, status: "PASS", ticketId: "T-01" },
+      ],
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-06T10:00:00Z", hitlApprovedAt: "2026-12-06T10:05:00Z" },
+        { id: "G-2", status: "PASSED", hitlApprovedAt: "2026-12-06T10:10:00Z" },
+        { id: "G-3", status: "PASSED" },
+        { id: "G-4", status: "PENDING" },
+        { id: "G-5", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({ id: "T-01", type: "audit", gateId: "G-1", expectedArtifacts: ["src/architecture.test.ts"], artifacts: ["src/architecture.test.ts"] }),
+        makeTicket({ id: "T-20", type: "e2e", gateId: "G-4", expectedArtifacts: [".cto-memory/reports/e2e-report.md"], artifacts: [".cto-memory/reports/e2e-report.md"] }),
+        makeTicket({ id: "T-21", type: "security", gateId: "G-4", verdict: "PASS", blockers: 0, majors: 0, expectedArtifacts: [".cto-memory/reports/security-report.md"], artifacts: [".cto-memory/reports/security-report.md"] }),
+        makeTicket({ id: "T-22", type: "review", gateId: "G-4", blockers: 0, majors: 0, expectedArtifacts: [".cto-memory/reports/review-report.md"], artifacts: [".cto-memory/reports/review-report.md"] }),
+        makeTicket({ id: "T-23", type: "retrospective", gateId: "G-4", expectedArtifacts: [".cto-memory/reports/retrospective.md"], artifacts: [".cto-memory/reports/retrospective.md"] }),
+      ],
+    });
+    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
+
+    // Case 1: Omitting R-03 from ## Repo Rules Compliance MUST FAIL
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/review-report.md"), [
+      "# Independent Review",
+      "Verdict: PASS. SOLID/DRY and strict contract checks clean with 0 blockers.",
+      "",
+      "## Repo Rules Compliance",
+      "| ID | Rule | Verdict | Evidence |",
+      "|---|---|---|---|",
+      "| R-01 | Pure domain isolation | PASS | Clean ATL imports |",
+      "| R-02 | Imperative commits | PASS | Verified git log |",
+    ].join("\n"));
+    const miss = run("node", [CHECK_GATE, "G-4", "--repo", repo], repo);
+    assert.equal(miss.code, 1, miss.out);
+    assert.match(miss.out, /\[FAIL\] G-4 Repo Rules Compliance Matrix covers 100% of ledger\.rulesMatrix\[\] \(R-XX\) with 0 FAIL/);
+    assert.match(miss.out, /Missing rule ID\(s\) in review-report\.md: R-03/);
+
+    // Case 2: Covering R-01..R-03 with FAIL on R-02 MUST FAIL
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/review-report.md"), [
+      "# Independent Review",
+      "Verdict: PASS. SOLID/DRY and strict contract checks clean with 0 blockers.",
+      "",
+      "## Repo Rules Compliance",
+      "| ID | Rule | Verdict | Evidence |",
+      "|---|---|---|---|",
+      "| R-01 | Pure domain isolation | PASS | Clean ATL imports |",
+      "| R-02 | Imperative commits | FAIL | Found feat: prefix in commit |",
+      "| R-03 | Comment hygiene | N/A | No non-obvious blocks touched |",
+    ].join("\n"));
+    const bad = run("node", [CHECK_GATE, "G-4", "--repo", repo], repo);
+    assert.equal(bad.code, 1, bad.out);
+    assert.match(bad.out, /\[FAIL\] G-4 Repo Rules Compliance Matrix covers 100% of ledger\.rulesMatrix\[\] \(R-XX\) with 0 FAIL/);
+    assert.match(bad.out, /Failed\/violated repo rule\(s\): R-02/);
+
+    // Case 3: 100% PASS / N/A MUST PASS the Repo Rules Compliance Matrix check
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/review-report.md"), [
+      "# Independent Review",
+      "Verdict: PASS. SOLID/DRY and strict contract checks clean with 0 blockers.",
+      "",
+      "## Repo Rules Compliance",
+      "| ID | Rule | Verdict | Evidence |",
+      "|---|---|---|---|",
+      "| R-01 | Pure domain isolation | PASS | Clean ATL imports |",
+      "| R-02 | Imperative commits | PASS | Plain imperative subjects across branch |",
+      "| R-03 | Comment hygiene | N/A | All added functions are self-explanatory |",
+    ].join("\n"));
+    const ok = run("node", [CHECK_GATE, "G-4", "--repo", repo], repo);
+    assert.match(ok.out, /\[PASS\] G-4 Repo Rules Compliance Matrix covers 100% of ledger\.rulesMatrix\[\] \(R-XX\) with 0 FAIL/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
