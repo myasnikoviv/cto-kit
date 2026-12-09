@@ -334,7 +334,7 @@ if (cmd === "next") {
         mustStop: true,
         role: "orchestrator",
         skillPath: "skills/repo-audit/SKILL.md",
-        reason: "No ledger.json exists yet. Scout detected stack/roots, request HITL #0 approval, and STOP.",
+        reason: "No ledger.json exists yet. Scout detected stack/roots, propose Track, Timebox, Mode & Sign-off in HITL #0, and STOP.",
         command: 'node .cto-kit/scripts/cto-flow.mjs request-hitl G-1 --kind init --summary "<detected stack & code roots>"',
       });
     }
@@ -356,7 +356,7 @@ if (cmd === "next") {
       mustStop: false,
       role: "orchestrator",
       skillPath: "skills/repo-audit/SKILL.md",
-      reason: `HITL #0 (${initCp.challengeId}) approved. Create .cto-memory/reports/ledger.json with projectProfile (including hitlSignoff) and 3 atomic G-1 audit tickets, then sync.`,
+      reason: `HITL #0 (${initCp.challengeId}) approved. Create .cto-memory/reports/ledger.json with projectProfile (including track, timebox, hitlSignoff) and 3 atomic G-1 audit tickets, then sync.`,
       command: "node .cto-kit/scripts/cto-flow.mjs sync",
     });
   }

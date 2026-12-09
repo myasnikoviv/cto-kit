@@ -3095,3 +3095,65 @@ test("26. G-4 Repo Rules Compliance Matrix enforces 100% coverage of ledger.rule
     fs.rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test("27. HITL #0 (G-1:init) questionnaire explicitly asks Timebox & sync-ledger validates projectProfile.timebox", () => {
+  const repo = createTempGitRepo("feat/init-timebox");
+  try {
+    fs.appendFileSync(path.join(repo, ".git/info/exclude"), "\n/.cto-memory/\n");
+    fs.mkdirSync(path.join(repo, ".cto-memory/reports"), { recursive: true });
+
+    const next0 = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(next0.action, "REQUEST_HITL");
+    assert.match(next0.reason, /Timebox/i);
+
+    const req = run(
+      "node",
+      [
+        CTO_FLOW,
+        "request-hitl",
+        "G-1",
+        "--kind",
+        "init",
+        "--summary",
+        "Init G-1 audit",
+        "--context-brief",
+        "Detected TypeScript repository with src/ root; proposing Track B, 90 min live session timebox, strict interactive mode, and chat sign-off.",
+        "--repo",
+        repo,
+      ],
+      repo,
+    );
+    assert.equal(req.code, 0, req.out);
+    const chal = req.out.match(/HITL-G-1-INIT-[0-9A-F]{4}/)?.[0];
+    assert.ok(chal, req.out);
+
+    const html = fs.readFileSync(path.join(repo, ".cto-memory/reports", `hitl-${chal}.html`), "utf8");
+    assert.match(html, /Q-INIT-1/);
+    assert.match(html, /Q-INIT-2/);
+    assert.match(html, /Timebox & Session Budget/);
+    assert.match(html, /60–90 min/);
+    assert.match(html, /Таймбокс/);
+
+    // sync-ledger.mjs rejects empty timebox and accepts explicit non-empty string
+    writeLedger(repo, {
+      project: "timebox-demo",
+      projectProfile: { track: "B", timebox: "", hitlSignoff: "chat", hasWebUi: false, hasAiPipeline: false },
+      gates: [{ id: "G-1", status: "PENDING" }],
+      tickets: [],
+    });
+    const badSync = run("node", [SYNC_LEDGER, "--repo", repo], repo);
+    assert.equal(badSync.code, 1, badSync.out);
+    assert.match(badSync.out, /projectProfile\.timebox must be a non-empty string/);
+
+    writeLedger(repo, {
+      project: "timebox-demo",
+      projectProfile: { track: "B", timebox: "90 min live session", hitlSignoff: "chat", hasWebUi: false, hasAiPipeline: false },
+      gates: [{ id: "G-1", status: "PENDING" }],
+      tickets: [],
+    });
+    const goodSync = run("node", [SYNC_LEDGER, "--repo", repo], repo);
+    assert.equal(goodSync.code, 0, goodSync.out);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});

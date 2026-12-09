@@ -317,6 +317,57 @@ function buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, testPl
         recommendedIndex: 0,
       });
     }
+  } else if (gateId === "G-1" && kind === "init") {
+    questions.push(
+      {
+        id: "Q-INIT-1",
+        axis: "governanceTrack",
+        why: "Determines which stage gates (G-1..G-5) are mandatory vs skipped.",
+        prompt: "Which Governance Track should govern this session?",
+        options: [
+          "Track B — Full lifecycle G-1..G-5 (Audit, Intake, Spec/Mockups, Arch, Sprint Build, E2E + Bar-Raiser) (Recommended)",
+          "Track A — Scoped engineering bugfix/refactor (G-1 -> G-3 -> G-4)",
+          "Track T — Tech-debt / architecture improvement cycle",
+        ],
+        recommendedIndex: 0,
+      },
+      {
+        id: "Q-INIT-2",
+        axis: "timebox",
+        why: "PM, Architect, and Project Manager use projectProfile.timebox to scope Now vs BACKLOG and decide between lean ports and heavy infra.",
+        prompt: "Timebox & Session Budget for this delivery?",
+        options: [
+          "Live Session / Short Timebox (~60–90 min — lean MVP + clean ports, defer heavy infra to BACKLOG) (Recommended)",
+          "Focused Session (2–4 hours — deeper coverage + extra polish)",
+          "Mini-Sprint (1–2 days — extended edge-case & infra hardening)",
+          "Full Sprint (1–2 weeks — end-to-end production build)",
+          "Open / Unbounded (no hard timebox constraint)",
+        ],
+        recommendedIndex: 0,
+      },
+      {
+        id: "Q-INIT-3",
+        axis: "executionMode",
+        why: "Controls whether the Orchestrator pauses at every HITL checkpoint or runs unattended after G-1+G-2.",
+        prompt: "Preferred HITL Execution Mode?",
+        options: [
+          "Strict Interactive — pause at every HITL decision gate (Recommended)",
+          "Autonomous — consolidated sign-off checkpoint",
+        ],
+        recommendedIndex: 0,
+      },
+      {
+        id: "Q-INIT-4",
+        axis: "hitlSignoff",
+        why: "Selects how approvals are recorded in hitl-state.json.",
+        prompt: "Preferred HITL Sign-off Channel?",
+        options: [
+          "Chat or Interactive HTML Form (Recommended)",
+          "Human CLI (explicit approve-hitl command in terminal)",
+        ],
+        recommendedIndex: 0,
+      },
+    );
   } else {
     // Generic gate / init / risk-signoff / verification-waiver / waive-gate
     questions.push({
@@ -457,6 +508,56 @@ function localizePack({ enBuilt, locPack, locCode, summary, summaryRu, contextBr
           };
         }),
       };
+    }
+    if (isRu && gateId === "G-1" && kind === "init") {
+      if (qid === "Q-INIT-1") {
+        return {
+          ...q,
+          why: "Определяет набор обязательных гейтов (G-1..G-5) для текущей задачи.",
+          prompt: "Какой трек пайплайна выбираем для этой сессии?",
+          options: [
+            "Track B — Полный цикл G-1..G-5 (Аудит, Интейк, Спека/Мокапы, Архитектура, Спринт, E2E + Bar-Raiser) (Рекомендуется)",
+            "Track A — Точечный багфикс или рефакторинг (G-1 -> G-3 -> G-4)",
+            "Track T — Цикл закрытия техдолга или архитектурной реформы",
+          ],
+        };
+      }
+      if (qid === "Q-INIT-2") {
+        return {
+          ...q,
+          why: "Фиксирует projectProfile.timebox в ledger.json, чтобы PM, Архитектор и Project Manager осознанно делили скоуп на Now и BACKLOG.",
+          prompt: "Таймбокс и бюджет времени на текущую задачу?",
+          options: [
+            "Лайв-сессия / короткий таймбокс (~60–90 мин — чистые порты и MVP в Now, тяжёлая инфра в BACKLOG) (Рекомендуется)",
+            "Фокусная сессия (2–4 часа — расширенное покрытие и доработка деталей)",
+            "Мини-спринт (1–2 дня — глубокая проработка edge-кейсов и инфры)",
+            "Полноценный спринт (1–2 недели — полная production-реализация)",
+            "Открытый / без жёсткого таймбокса (open)",
+          ],
+        };
+      }
+      if (qid === "Q-INIT-3") {
+        return {
+          ...q,
+          why: "Определяет, останавливается ли оркестратор на каждом HITL-гейте или проходит этапы с единым аппрувом.",
+          prompt: "Режим прохождения HITL-остановок?",
+          options: [
+            "Strict Interactive — пауза на каждом HITL-решении (Рекомендуется)",
+            "Autonomous — объединённая точка утверждения",
+          ],
+        };
+      }
+      if (qid === "Q-INIT-4") {
+        return {
+          ...q,
+          why: "Выбирает способ фиксации ответов в hitl-state.json.",
+          prompt: "Способ подтверждения HITL-решений?",
+          options: [
+            "Чат или интерактивная HTML-форма (Рекомендуется)",
+            "Human CLI (подтверждение через терминал командой approve-hitl)",
+          ],
+        };
+      }
     }
     if (isRu && gateId !== "G-2" && qid === "D1" && q.options.length === 2) {
       return {
@@ -698,7 +799,58 @@ export function resolveAndParseFormResponse({
     const challenged = assumptions.filter((x) => !x.confirmed || (x.note && String(x.note).trim()));
     if (challenged.length === 0) {
       parts.push(`Assumptions: all ${assumptions.length} confirmed`);
-    } else {
+    } else if (gateId === "G-1" && kind === "init") {
+    questions.push(
+      {
+        id: "Q-INIT-1",
+        axis: "governanceTrack",
+        why: "Determines which stage gates (G-1..G-5) are mandatory vs skipped.",
+        prompt: "Which Governance Track should govern this session?",
+        options: [
+          "Track B — Full lifecycle G-1..G-5 (Audit, Intake, Spec/Mockups, Arch, Sprint Build, E2E + Bar-Raiser) (Recommended)",
+          "Track A — Scoped engineering bugfix/refactor (G-1 -> G-3 -> G-4)",
+          "Track T — Tech-debt / architecture improvement cycle",
+        ],
+        recommendedIndex: 0,
+      },
+      {
+        id: "Q-INIT-2",
+        axis: "timebox",
+        why: "PM, Architect, and Project Manager use projectProfile.timebox to scope Now vs BACKLOG and decide between lean ports and heavy infra.",
+        prompt: "Timebox & Session Budget for this delivery?",
+        options: [
+          "Live Session / Short Timebox (~60–90 min — lean MVP + clean ports, defer heavy infra to BACKLOG) (Recommended)",
+          "Focused Session (2–4 hours — deeper coverage + extra polish)",
+          "Mini-Sprint (1–2 days — extended edge-case & infra hardening)",
+          "Full Sprint (1–2 weeks — end-to-end production build)",
+          "Open / Unbounded (no hard timebox constraint)",
+        ],
+        recommendedIndex: 0,
+      },
+      {
+        id: "Q-INIT-3",
+        axis: "executionMode",
+        why: "Controls whether the Orchestrator pauses at every HITL checkpoint or runs unattended after G-1+G-2.",
+        prompt: "Preferred HITL Execution Mode?",
+        options: [
+          "Strict Interactive — pause at every HITL decision gate (Recommended)",
+          "Autonomous — consolidated sign-off checkpoint",
+        ],
+        recommendedIndex: 0,
+      },
+      {
+        id: "Q-INIT-4",
+        axis: "hitlSignoff",
+        why: "Selects how approvals are recorded in hitl-state.json.",
+        prompt: "Preferred HITL Sign-off Channel?",
+        options: [
+          "Chat or Interactive HTML Form (Recommended)",
+          "Human CLI (explicit approve-hitl command in terminal)",
+        ],
+        recommendedIndex: 0,
+      },
+    );
+  } else {
       parts.push(
         `Assumptions: ${challenged.map((x) => `${x.id}=${x.confirmed ? "confirmed" : "CHALLENGED"}${x.note ? `(${String(x.note).trim()})` : ""}`).join(", ")}`,
       );
@@ -733,7 +885,58 @@ function parseCliArgs(argv) {
       const next = argv[i + 1];
       if (!next || next.startsWith("--")) flags[k] = true;
       else { flags[k] = next; i++; }
-    } else {
+    } else if (gateId === "G-1" && kind === "init") {
+    questions.push(
+      {
+        id: "Q-INIT-1",
+        axis: "governanceTrack",
+        why: "Determines which stage gates (G-1..G-5) are mandatory vs skipped.",
+        prompt: "Which Governance Track should govern this session?",
+        options: [
+          "Track B — Full lifecycle G-1..G-5 (Audit, Intake, Spec/Mockups, Arch, Sprint Build, E2E + Bar-Raiser) (Recommended)",
+          "Track A — Scoped engineering bugfix/refactor (G-1 -> G-3 -> G-4)",
+          "Track T — Tech-debt / architecture improvement cycle",
+        ],
+        recommendedIndex: 0,
+      },
+      {
+        id: "Q-INIT-2",
+        axis: "timebox",
+        why: "PM, Architect, and Project Manager use projectProfile.timebox to scope Now vs BACKLOG and decide between lean ports and heavy infra.",
+        prompt: "Timebox & Session Budget for this delivery?",
+        options: [
+          "Live Session / Short Timebox (~60–90 min — lean MVP + clean ports, defer heavy infra to BACKLOG) (Recommended)",
+          "Focused Session (2–4 hours — deeper coverage + extra polish)",
+          "Mini-Sprint (1–2 days — extended edge-case & infra hardening)",
+          "Full Sprint (1–2 weeks — end-to-end production build)",
+          "Open / Unbounded (no hard timebox constraint)",
+        ],
+        recommendedIndex: 0,
+      },
+      {
+        id: "Q-INIT-3",
+        axis: "executionMode",
+        why: "Controls whether the Orchestrator pauses at every HITL checkpoint or runs unattended after G-1+G-2.",
+        prompt: "Preferred HITL Execution Mode?",
+        options: [
+          "Strict Interactive — pause at every HITL decision gate (Recommended)",
+          "Autonomous — consolidated sign-off checkpoint",
+        ],
+        recommendedIndex: 0,
+      },
+      {
+        id: "Q-INIT-4",
+        axis: "hitlSignoff",
+        why: "Selects how approvals are recorded in hitl-state.json.",
+        prompt: "Preferred HITL Sign-off Channel?",
+        options: [
+          "Chat or Interactive HTML Form (Recommended)",
+          "Human CLI (explicit approve-hitl command in terminal)",
+        ],
+        recommendedIndex: 0,
+      },
+    );
+  } else {
       positional.push(a);
     }
   }
