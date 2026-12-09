@@ -3,7 +3,7 @@
 A **stack-agnostic, portable** engineering governance, architecture, and multi-agent delivery toolkit for **any** repository and **any** timebox (from short technical sessions to multi-week sprints). Attach it in one command without polluting `.gitignore` or PR diffs.
 
 ## Prerequisites
-- **Git** + **Node.js >= 20** (used solely to run the zero-dependency governance scripts `scripts/check-gate.mjs` and `scripts/sync-ledger.mjs`; target repositories may be in any language).
+- **Git** + **Node.js >= 20** (used solely to run the zero-dependency governance scripts `scripts/cto-flow.mjs`, `scripts/check-gate.mjs`, and `scripts/sync-ledger.mjs`; target repositories may be in any language).
 
 ## Quick Attach (1 Command)
 
@@ -22,10 +22,10 @@ What `install.sh` does:
 
 Every stage is decomposed into atomic `1–2 pt` tickets in `.cto-memory/reports/ledger.json` and enforced by `node .cto-kit/scripts/check-gate.mjs <G-1|G-2|G-3|G-4|G-5>`:
 
-- **Entry & Orchestration:** `ONBOARDING.md` (Autonomous Timebox Mode & Strict Interactive Mode; Track A & Track B).
-- **Contracts (`contracts/`):** `governance-matrix.md`, `ledger-contract.md`, `agent-runtime.md`, `agent-self-healing.md`.
-- **Deterministic CLI (`scripts/`):** `check-gate.mjs`, `sync-ledger.mjs`, `check-summary.mjs` (zero-dep Node 20+ ESM; self-tested via `node --test selftest/run.mjs`).
+- **Single Entrypoint & Control Plane:** `agents/orchestrator.md` + `node .cto-kit/scripts/cto-flow.mjs next` (thin deterministic state machine driving Track A / Track B / Track T, Strict Interactive Mode & Autonomous Mode, and multi-cycle / amend / steer / reopen / waive commands).
+- **Contracts (`contracts/`, 6):** `governance-matrix.md`, `ledger-contract.md`, `handoff-policy.md`, `glassbox-contract.md`, `agent-runtime.md`, `agent-self-healing.md`.
+- **Deterministic CLI (`scripts/`, 10):** `cto-flow.mjs`, `check-gate.mjs`, `sync-ledger.mjs`, `check-artifacts.mjs`, `check-summary.mjs`, `chain-policy.mjs`, `intake-brief.mjs`, `tech-decision-brief.mjs`, `verification-plan.mjs`, `hitl-questionnaire.mjs` (zero-dep Node 20+ ESM; self-tested via `node --test selftest/run.mjs`).
 - **9 Agent Profiles (`agents/`):** `orchestrator`, `product-manager`, `project-manager`, `architect`, `builder`, `verifier`, `security-tester`, `reviewer`, `bar-raiser`.
-- **9 Skills (`skills/`):** `repo-audit`, `doc-audit`, `spec-intake`, `ai-pipeline-architect`, `ticket-flow`, `independent-review`, `final-verify`, `bar-raiser-review`, `cto-summary`.
+- **12 Skills (`skills/`):** `repo-audit`, `doc-audit`, `spec-intake`, `systems-architect`, `ai-pipeline-architect`, `test-architect`, `hitl-questionnaire`, `ticket-flow`, `independent-review`, `final-verify`, `bar-raiser-review`, `cto-summary`.
 - **Standards & Principle-Driven ATL (`references/`, `recipes/atl/`):** CTO 6-pillar framework, SOLID/OOP/DRY, AppSec/privacy, stack guides, and `recipes/atl/atl-invariants.md` (synthesizes idiomatic ATL tests natively in the target repo's own language and test runner).
-- **Templates (`templates/`):** `SPEC.md`, `ARCHITECTURE.md`, `TICKET.md`, `REVIEW_GATE.md`, `ledger-viewer.html`, `cto-summary.html`.
+- **Templates (`templates/`):** `SPEC.md`, `ARCHITECTURE.md`, `ADR.md`, `TICKET.md`, `REVIEW_GATE.md`, `ledger-viewer.html`, `cto-journal.html`, `hitl-questionnaire.html`, `cto-summary.html`.

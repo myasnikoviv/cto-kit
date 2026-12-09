@@ -38,7 +38,9 @@ Design clean, minimal-dependency, **first-pass-correct** architectures behind ve
   - `D2`: Tech-debt triage proposal (`nowTicketIds[]` + explicit `deferredHighRiskNotes[]` for any deferred security/privacy/P0 items).
   - `D3`: Planned module topology, key technical trade-offs (ports, crypto, timeouts), AND **Topology Accountability**: whenever `targetTopologyChanged === true` (e.g. reorganizing a legacy flat directory into domain roots), link a real `targetTopologyTicketId` in `ledger.json` (`BACKLOG` or `G-3`) so structural reforms are never dropped silently.
   - `D4`: Verification & external-dependency strategy (`.cto-memory/reports/verification-plan.json`).
+  - `D5`: 3-Horizon Target Scale-Up (`conservative` / `moderate` / `transformative`), optional `relaxedRepoConstraints[]`, and mandatory `targetScaleUpBacklogEpicId`.
+  - `D6` *(when `hasAiPipeline: true`)*: `aiPipelineStrategy` semantic-vs-lexical boundary + `tokenomicsControls[]` + `reusedRepoCapabilities[]`.
 - After the Human CTO approves `G-2:tech-design` (with optional overrides/comments), lock `docs/ARCHITECTURE.md` and `.cto-memory/shared/contracts.md` reflecting their exact decision.
 
 ## Boundaries
-- Respect target repository dependency rules; reuse existing production infrastructure and never introduce unauthorized runtime frameworks.
+- Respect target repository dependency rules for the current sprint; reuse existing production infrastructure and propose any relaxed constraints explicitly in `D5` Target Scale-Up horizons for Human CTO approval.

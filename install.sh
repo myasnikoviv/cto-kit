@@ -181,4 +181,4 @@ echo "  - Local git exclude updated ($EXCLUDE_FILE) — working tree stays clean
 echo "  - Note: if ESLint/Docker scans hidden directories, ignore .cto-kit/ and .cto-memory/ in your tool config / .dockerignore."
 echo ""
 echo "Next prompt for your agent:"
-echo '  "Read .cto-kit/ONBOARDING.md and run G-1 onboarding."'
+echo '  "Read .cto-kit/agents/orchestrator.md and run `node .cto-kit/scripts/cto-flow.mjs next`."'
