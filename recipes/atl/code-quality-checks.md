@@ -32,8 +32,8 @@ git diff -z --name-only "${BASE}...HEAD" | xargs -0 -I{} sh -c '
 
 ## 3. DRY / SOLID / Anti-Pattern & Design-Pattern Diff Review Checklist
 During `independent-review`, explicitly verify:
-1. **DRY:** Are there duplicated blocks (> 5–8 lines) in validation, HTTP handling, SQL queries, or LLM parsing that should be extracted?
-2. **DIP:** Does any domain service import HTTP/UI/DB drivers directly instead of a port?
+1. **DRY:** Are there duplicated blocks (> 5–8 lines), duplicated category/enum lists across modules, or copy-pasted validation/SQL/LLM parsing logic that should live in one shared helper/constant?
+2. **DIP:** Does any domain, HTTP router, or UI layer import concrete HTTP/UI/DB drivers OR hardcode concrete storage/provider names (e.g., `"sqlite"`, vendor names) instead of reading via an injected port?
 3. **SRP:** Does any module mix UI/HTTP parsing, business rules, and SQL in one file?
 4. **Encapsulation:** Is encapsulation preserved (no public mutable fields or leaked internal collections)?
 5. **Strict Contracts & Type Safety:** Zero newly introduced `any` / `as any` / `@ts-ignore` / unvalidated boundary payloads — all external inputs, API payloads, and domain events use explicit strict models/DTOs and runtime boundary validation.

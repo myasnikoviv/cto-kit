@@ -18,6 +18,9 @@ Implement one atomic `1–2 pt` ticket via TDD strictly inside its `Owned Files`
    - Read the approved interactive HTML mockup (`mockupPath` in `.cto-memory/reports/mockups/*.html`) and `## UI & Design-System Contract` in `.cto-memory/shared/contracts.md` before writing UI code.
    - Reuse the repo's audited CSS tokens, stylesheets, and component primitives; implement every required UI state (`default / loading / empty / error / offline / degraded / confirm`) and satisfy all assigned `frIds[]` / `ucIds[]`.
    - **Never** add ad-hoc inline `style={{ ... }}` objects where `contracts.md` specifies stylesheets/tokens/design-system classes.
+6. **Single-Source Constants, Zero Magic Strings & DIP Hygiene:**
+   - Never duplicate enum/category/allowed-value lists across modules — export one frozen single-source constant (`Object.freeze` / `as const` / `enum`) and reuse/interpolate it everywhere (stores, validators, prompts, clients).
+   - Export and use frozen constant maps for statuses, operation names, and error codes rather than bare string literals scattered across handlers/services, and never hardcode concrete DB/provider names inside HTTP/UI layers when working behind an abstract port.
 
 ## Boundaries
 - Never modify files outside `Owned Files`.
