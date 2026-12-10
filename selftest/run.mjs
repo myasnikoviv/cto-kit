@@ -2903,6 +2903,11 @@ test("24. Test Architect (G-2:test-plan): next routing, HITL form & idempotent m
     assert.equal(mat2.code, 0, mat2.out);
     assert.match(mat2.out, /0 G-3 ticket\(s\).*0 BACKLOG ticket\(s\)/);
 
+    const jMat = JSON.parse(fs.readFileSync(path.join(repo, ".cto-memory/reports/journal.json"), "utf8"));
+    const matEntry = (jMat.entries || []).find((e) => /Materialized Test Architect plan/.test(e.title || ""));
+    assert.ok(matEntry, "materialize-test-plan must auto-record in Glass-Box journal.json");
+    assert.ok(matEntry.ru && Array.isArray(matEntry.ru.blocks), "materialize-test-plan journal entry must have RU blocks");
+
     const next3 = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
     assert.equal(next3.action, "REQUEST_HITL");
     assert.match(next3.command, /request-hitl G-2 --kind gate/);
@@ -3391,6 +3396,12 @@ test("29. Pre-Sprint Artifact-to-Ticket Reconciliation (check-traceability) catc
     const goodCheck = run("node", [CTO_FLOW, "check-traceability", "--repo", repo], repo);
     assert.equal(goodCheck.code, 0, goodCheck.out);
     assert.match(goodCheck.out, /ART?IFACT-TO-TICKET RECONCILIATION \(PASS\)/);
+
+    const jTrace = JSON.parse(fs.readFileSync(path.join(repo, ".cto-memory/reports/journal.json"), "utf8"));
+    const traceEntry = (jTrace.entries || []).find((e) => /Pre-Sprint Artifact-to-Ticket Reconciliation \(PASS\)/.test(e.title || ""));
+    assert.ok(traceEntry, "check-traceability must auto-record in Glass-Box journal.json");
+    assert.equal(traceEntry.blocks?.[0]?.type, "table");
+    assert.ok(traceEntry.ru && traceEntry.ru.blocks?.[0]?.type === "table", "check-traceability journal entry must include RU table");
 
     const nextOk = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
     assert.equal(nextOk.action, "DISPATCH_SUBAGENT");

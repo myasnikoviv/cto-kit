@@ -210,6 +210,19 @@ function syncJournal(repoRoot, preloaded = null) {
   return journal;
 }
 
+function appendControlJournalEntry(repoRoot, ledger, payload) {
+  const jPath = path.join(repoRoot, ".cto-memory/reports/journal.json");
+  const now = new Date().toISOString();
+  const journal = loadJson(jPath, { project: ledger?.project || path.basename(repoRoot), updatedAt: now, entries: [] });
+  if (!Array.isArray(journal.entries)) journal.entries = [];
+  journal.entries.push({
+    id: nextJournalId(journal.entries),
+    timestamp: now,
+    ...payload,
+  });
+  return syncJournal(repoRoot, journal);
+}
+
 function runSubscript(scriptName, extraArgs) {
   const scriptPath = path.join(SCRIPT_DIR, scriptName);
   try {
@@ -1746,6 +1759,7 @@ if (cmd === "export-adrs") {
   }
   const outDir = path.join(repoRoot, "docs/adr");
   fs.mkdirSync(outDir, { recursive: true });
+  const ledgerForAdr = loadJson(ledgerPath, null);
   const dateStr = tdCp.approvedAt.slice(0, 10);
   const created = [];
   for (const a of adrs) {
@@ -1778,6 +1792,42 @@ if (cmd === "export-adrs") {
     ].join("\n");
     fs.writeFileSync(fileAbs, md, "utf8");
     created.push(`docs/adr/${fileName}`);
+  }
+  if (created.length > 0) {
+    appendControlJournalEntry(repoRoot, ledgerForAdr, {
+      kind: "reasoning-step",
+      gateId: "G-2",
+      actor: "architect",
+      skillPath: "skills/systems-architect/SKILL.md",
+      command: "node .cto-kit/scripts/cto-flow.mjs export-adrs",
+      title: `Exported ${created.length} Accepted ADR(s)`,
+      summary: `Exported ${created.length} Accepted ADR document(s) to docs/adr/ from approved G-2:tech-design brief (${tdCp.challengeId}).`,
+      artifacts: [...created, ".cto-memory/reports/cto-journal.html"],
+      blocks: [
+        {
+          type: "callout",
+          tone: "pass",
+          badge: "ACCEPTED ADRS",
+          title: "Accepted Architecture Decision Records",
+          body: `Persisted immutable ADR markdown files referencing Human CTO approval ${tdCp.challengeId}.`,
+          items: created,
+        },
+      ],
+      ru: {
+        title: `Экспортировано ADR: ${created.length}`,
+        summary: `Сохранено ${created.length} утверждённых ADR в docs/adr/ на основании решения CTO ${tdCp.challengeId}.`,
+        blocks: [
+          {
+            type: "callout",
+            tone: "pass",
+            badge: "ACCEPTED ADRS",
+            title: "Принятые архитектурные решения (ADR)",
+            body: `Зафиксированы неизменяемые markdown-файлы ADR со ссылкой на утверждение CTO ${tdCp.challengeId}.`,
+            items: created,
+          },
+        ],
+      },
+    });
   }
   console.log(`Exported ${created.length} Accepted ADR(s): ${created.join(", ")}`);
   process.exit(0);
@@ -1958,6 +2008,48 @@ if (cmd === "materialize-test-plan") {
     tpCp.materializedAt = now;
     writeJsonAtomic(hitlStatePath, hs);
   }
+  if (createdG3.length > 0 || createdBacklog.length > 0) {
+    const allIds = [...createdG3, ...createdBacklog];
+    const rowsEn = [
+      ["G-3 Sprint (TODO)", String(createdG3.length), createdG3.join(", ") || "—"],
+      ["BACKLOG (Deferred)", String(createdBacklog.length), createdBacklog.join(", ") || "—"],
+    ];
+    const rowsRu = [
+      ["Спринт G-3 (TODO)", String(createdG3.length), createdG3.join(", ") || "—"],
+      ["Бэклог (BACKLOG)", String(createdBacklog.length), createdBacklog.join(", ") || "—"],
+    ];
+    appendControlJournalEntry(repoRoot, ledger, {
+      kind: "reasoning-step",
+      gateId: "G-2",
+      actor: "project-manager",
+      skillPath: "skills/test-architect/SKILL.md",
+      command: `node .cto-kit/scripts/cto-flow.mjs materialize-test-plan --brief-file ${briefRel}`,
+      title: `Materialized Test Architect plan (${createdG3.length} G-3, ${createdBacklog.length} BACKLOG)`,
+      summary: `Converted approved verification harnesses & test gaps from ${briefRel} into ${createdG3.length} G-3 sprint ticket(s) and ${createdBacklog.length} BACKLOG ticket(s).`,
+      ticketIds: allIds,
+      artifacts: [briefRel, ".cto-memory/reports/ledger-viewer.html"],
+      blocks: [
+        {
+          type: "table",
+          title: "Test Architect Materialization Summary",
+          columns: ["Destination", "Count", "Ticket IDs"],
+          rows: rowsEn,
+        },
+      ],
+      ru: {
+        title: `Материализован план Test Architect (${createdG3.length} G-3, ${createdBacklog.length} BACKLOG)`,
+        summary: `Утверждённые тестовые стенды и пробелы из ${briefRel} переведены в тикеты: ${createdG3.length} в G-3 и ${createdBacklog.length} в BACKLOG.`,
+        blocks: [
+          {
+            type: "table",
+            title: "Итоги материализации тестовых тикетов",
+            columns: ["Назначение", "Кол-во", "Тикеты"],
+            rows: rowsRu,
+          },
+        ],
+      },
+    });
+  }
   console.log(`Materialized test plan (${briefRel}): ${createdG3.length} G-3 ticket(s) [${createdG3.join(", ")}], ${createdBacklog.length} BACKLOG ticket(s) [${createdBacklog.join(", ")}].`);
   process.exit(0);
 }
@@ -1972,10 +2064,55 @@ if (cmd === "export-pack") {
 }
 
 if (cmd === "check-traceability") {
-  const args = ["--repo", repoRoot];
-  if (flags.json === true) args.push("--json");
-  const code = runSubscript("check-traceability.mjs", args);
-  process.exit(code);
+  const res = runTraceabilityCheck(repoRoot);
+  if (flags.json === true) {
+    console.log(JSON.stringify(res, null, 2));
+  } else {
+    console.log(`\n=== CTO-KIT ARTIFACT-TO-TICKET RECONCILIATION (${res.ok ? "PASS" : "BLOCKED"}) ===`);
+    for (const c of res.checks) {
+      console.log(`  [${c.ok ? "PASS" : "FAIL"}] ${c.name} — ${c.detail}`);
+    }
+    if (res.checks.length === 0) {
+      console.log("  [PASS] No optional G-1/G-2 artifacts present yet.");
+    }
+  }
+  if (res.checks.length > 0) {
+    const ledgerForTrace = loadJson(ledgerPath, null);
+    const passCount = res.checks.filter((c) => c.ok).length;
+    const rowsEn = res.checks.map((c) => [c.name, c.ok ? "PASS" : "FAIL", c.detail]);
+    const rowsRu = res.checks.map((c) => [c.name, c.ok ? "PASS" : "FAIL", c.detail]);
+    appendControlJournalEntry(repoRoot, ledgerForTrace, {
+      kind: "reasoning-step",
+      gateId: "G-3",
+      actor: "project-manager",
+      skillPath: "skills/ticket-flow/SKILL.md",
+      command: "node .cto-kit/scripts/cto-flow.mjs check-traceability",
+      title: `Pre-Sprint Artifact-to-Ticket Reconciliation (${res.ok ? "PASS" : "BLOCKED"})`,
+      summary: `Reconciled ${passCount}/${res.checks.length} artifact-to-ticket traceability axes across findings, SPEC, D2/D3/D5, test-plan, and frozen contracts.md ports.`,
+      artifacts: [".cto-memory/reports/ledger.json", ".cto-memory/reports/ledger-viewer.html"],
+      blocks: [
+        {
+          type: "table",
+          title: "Artifact-to-Ticket Reconciliation Scorecard",
+          columns: ["Axis", "Status", "Detail"],
+          rows: rowsEn,
+        },
+      ],
+      ru: {
+        title: `Pre-Sprint сверка артефактов и тикетов (${res.ok ? "PASS" : "BLOCKED"})`,
+        summary: `Проверено ${passCount}/${res.checks.length} осей трассировки (находки, SPEC FR/UC, решения D2/D3/D5, Test Architect и порты contracts.md).`,
+        blocks: [
+          {
+            type: "table",
+            title: "Матрица сверки артефактов и тикетов",
+            columns: ["Ось проверки", "Статус", "Детали"],
+            rows: rowsRu,
+          },
+        ],
+      },
+    });
+  }
+  process.exit(res.ok ? 0 : 1);
 }
 
 console.error(`Unknown cto-flow command: ${cmd}`);
