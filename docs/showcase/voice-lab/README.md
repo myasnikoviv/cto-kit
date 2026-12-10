@@ -1,16 +1,16 @@
-# CTO Delivery Pack — voice-lab (`C-001-404c17e`)
+# CTO Delivery Pack — voice-lab (`C-001-a04d19f`)
 
 > **Offline Interactive Viewing:** GitHub displays `.html` files as source code. After `git clone` or unzipping this archive, open [`index.html`](./index.html) locally in any browser for interactive dashboards (`Executive Summary`, `Glass-Box Journal`, `Ticket Ledger`, `HITL Questionnaires`, and `UI Mockups`).
 
 | Field | Value |
 |---|---|
 | **Project** | voice-lab |
-| **Run ID** | `C-001-404c17e` |
-| **Branch / Commit** | `cto/g1-baseline` @ `404c17e` |
+| **Run ID** | `C-001-a04d19f` |
+| **Branch / Commit** | `cto/g1-baseline` @ `a04d19f` |
 | **Governance Track** | Track B |
-| **Tickets** | 41 / 49 DONE |
-| **Glass-Box Journal Entries** | 43 |
-| **Exported At** | 2026-12-10T19:08:27.286Z |
+| **Tickets** | 42 / 50 DONE |
+| **Glass-Box Journal Entries** | 47 |
+| **Exported At** | 2026-12-10T20:01:35.540Z |
 
 ## Stage-Gate Status
 
@@ -20,7 +20,7 @@
 | `G-2` | PASSED | 2026-12-10T17:36:02.129Z |
 | `G-3` | PASSED | — |
 | `G-4` | PASSED | — |
-| `G-5` | PASSED | 2026-12-10T18:51:42.211Z |
+| `G-5` | PASSED | 2026-12-10T20:01:25.870Z |
 
 ## Human-in-the-Loop (HITL) Decisions
 
@@ -32,7 +32,7 @@
 | `G-2:intake` | `HITL-G-2-INTAKE-9192` | APPROVED | 2026-12-10T16:58:19.481Z | [HITL-G-2-INTAKE-9192 · APPROVED]; Q1=A; Q2=A; Q3=A; Q4=A; Q5=A; P1=A; P2=A; P3=A; Assumptions: all 5 confirmed | [hitl-HITL-G-2-INTAKE-9192.html](./hitl-HITL-G-2-INTAKE-9192.html) |
 | `G-2:tech-design` | `HITL-G-2-TECH-DESIGN-3A34` | APPROVED | 2026-12-10T17:22:57.540Z | Да, все три тикета мы берём в спринт. По остальным я всё утверждаю, всё нормально. | [hitl-HITL-G-2-TECH-DESIGN-3A34.html](./hitl-HITL-G-2-TECH-DESIGN-3A34.html) |
 | `G-2:test-plan` | `HITL-G-2-TEST-PLAN-BB55` | APPROVED | 2026-12-10T17:35:45.513Z | Да, всё принимаю, всё одобряю. | [hitl-HITL-G-2-TEST-PLAN-BB55.html](./hitl-HITL-G-2-TEST-PLAN-BB55.html) |
-| `G-5:gate` | `HITL-G-5-GATE-E945` | APPROVED | 2026-12-10T18:51:42.211Z | 1 (approve G-5) | [hitl-HITL-G-5-GATE-E945.html](./hitl-HITL-G-5-GATE-E945.html) |
+| `G-5:gate` | `HITL-G-5-GATE-7950` | APPROVED | 2026-12-10T20:01:25.870Z | Всё, русское сохранение работает, всё хорошо. Можем тогда закрывать этот гейт. | [hitl-HITL-G-5-GATE-7950.html](./hitl-HITL-G-5-GATE-7950.html) |
 
 ## Interactive Offline Dashboards
 

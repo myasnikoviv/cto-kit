@@ -1,9 +1,9 @@
 {
   "project": "voice-lab",
-  "runId": "C-001-404c17e",
+  "runId": "C-001-a04d19f",
   "branch": "cto/g1-baseline",
-  "headSha": "404c17e",
-  "exportedAt": "2026-12-10T19:08:27.286Z",
+  "headSha": "a04d19f",
+  "exportedAt": "2026-12-10T20:01:35.540Z",
   "outDir": "../../cto-kit/docs/showcase/voice-lab",
   "files": [
     "README.md",
@@ -28,6 +28,7 @@
     "hitl-HITL-G-2-TEST-PLAN-9B9E.html",
     "hitl-HITL-G-2-TEST-PLAN-BB55.html",
     "hitl-HITL-G-5-GATE-2ACB.html",
+    "hitl-HITL-G-5-GATE-7950.html",
     "hitl-HITL-G-5-GATE-E945.html",
     "hitl-HITL-G-5-GATE-F852.html",
     "index.html",

@@ -1,11 +1,11 @@
 # Live E2E & Visual Acceptance Report (`G-4`, Cycle `C-001`)
 
 ## Verification Summary
-- **Head Commit:** `404c17e` (`cto/g1-baseline`)
+- **Head Commit:** `a04d19f` (`cto/g1-baseline`)
 - **Automated Suites:**
-  - `npm test`: **31 / 31** test files (**339 / 339** tests) passed (`vitest run`).
-  - `npm run build`: `tsc -b && vite build` passed (`✓ built in 1.21s`).
-  - `node --test server/*.test.mjs`: **25 / 25** tests across **3 / 3** suites passed directly under Node (`server/persistence.test.mjs` 7, `server/memoryService.test.mjs` 10, `server/server.test.mjs` 8).
+  - `npm test`: **33 / 33** test files (**348 / 348** tests) passed (`vitest run`).
+  - `npm run build`: `tsc -b && vite build` passed (`✓ built in 1.08s`).
+  - `node --test server/*.test.mjs`: **30 / 30** tests across **4 / 4** suites passed directly under Node (`server/persistence.test.mjs` 7, `server/memoryService.test.mjs` 10, `server/promptBuilder.test.mjs` 5, `server/server.test.mjs` 8).
 
 ## Use-Case Coverage (`UC-1..UC-5`)
 - **UC-1 — PASS:** `server/persistence.test.mjs` (`H1`) and `server/server.test.mjs` (`H2` loopback Worker `/llm/v1/chat/completions` stub) verified `node:sqlite` (`WAL`, `PRAGMA secure_delete = ON`, `UNIQUE COLLATE NOCASE`), categorized fact persistence (`pets`, `hobbies`, `family`, `favorites`, `general`), one-time idempotent `facts.json -> facts.json.migrated` import, and oldest-first ordering across server restart.

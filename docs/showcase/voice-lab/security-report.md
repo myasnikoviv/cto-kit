@@ -1,7 +1,7 @@
 # Security & Red-Team Audit Report (`G-4`, Cycle `C-001`)
 
 - **Verdict:** **PASS** (`Blockers: 0`, `Majors: 0`)
-- **Target Branch / Commit:** `cto/g1-baseline` (`104de21`)
+- **Target Branch / Commit:** `cto/g1-baseline` (`a04d19f`)
 
 ## Checks Performed
 1. **Worker & Scene Isolation (`worker/` & `src/scene/` untouched):**
@@ -19,3 +19,5 @@
    - `server/memoryService.mjs` filters RU/EN boundary PII (`улице`/`проспекте`/`школе №`/`фамилия`, street/email/phone/surname/full-name) while preserving benign preferences (`"Likes school"`, `"Likes Sesame Street"`, `"Name is Leo"`), safely handles mixed confirm/cancel negations (`"да, не удаляй"`), and rejects hallucinated `deleteIds`.
 6. **HTTP Input, CORS & Health Fail-Closed Boundaries:**
    - `server/index.mjs` enforces `32_768`-byte request caps (`413`), strict JSON validation (`400`), localhost/Pages origin allowlisting (`403`), live `SELECT 1` `/api/health` (`200` vs `503`), and `503` on storage failure for `/api/facts*`.
+7. **Prompt-Injection Isolation & Untrusted Data Sanitization (`T-039`):**
+   - `server/promptBuilder.mjs` (`PROMPT_VERSION = "memory-extract-v2"`) and `src/lib/persona.ts` (`PROMPT_VERSION = "voice-persona-v2"`) sanitize untrusted facts and child utterances via `normalizeUntrustedText` (`NFKC` -> zero-width `[\u200B-\u200D\uFEFF]` to `""` -> strip `<>` -> replace ASCII controls with spaces -> collapse whitespace) and wrap untrusted data in `<untrusted_input>` / `<child_memory_facts>` delimiters while enforcing strict `json_schema` `response_format` (`server/promptBuilder.test.mjs`, `src/lib/persona.test.ts`).
