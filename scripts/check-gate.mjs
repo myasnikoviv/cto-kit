@@ -1372,12 +1372,13 @@ function runAntiCheatAndHygieneChecks() {
       );
     }
   }
+  const isTestOrInternal = (rel) =>
+    rel.startsWith(".cto-memory/") ||
+    rel.startsWith(".cto-kit/") ||
+    /\.d\.ts$/i.test(rel) ||
+    /(?:\.(?:test|spec)\.[A-Za-z0-9]+|_test\.(?:go|py|rs|ts|js)|(?:^|\/)test_[^/]+\.py)$/i.test(rel);
+
   if (diffBase) {
-    const isTestOrInternal = (rel) =>
-      rel.startsWith(".cto-memory/") ||
-      rel.startsWith(".cto-kit/") ||
-      /\.d\.ts$/i.test(rel) ||
-      /(?:\.(?:test|spec)\.[A-Za-z0-9]+|_test\.(?:go|py|rs|ts|js)|(?:^|\/)test_[^/]+\.py)$/i.test(rel);
 
     const addedFilesRes = runGit(["diff", "--name-only", "--diff-filter=A", `${diffBase}...HEAD`]);
     if (addedFilesRes.ok && addedFilesRes.out) {
