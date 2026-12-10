@@ -1421,6 +1421,35 @@ function runAntiCheatAndHygieneChecks() {
         uniqueHits.length === 0,
         uniqueHits.length ? `Type-escape anti-pattern(s): ${uniqueHits.join(", ")}` : "Clean (0 new type escapes)",
       );
+
+      const localeDictHits = [];
+      let nlFile = "";
+      for (const rawLine of diffRes.out.split("\n")) {
+        if (rawLine.startsWith("+++ b/")) {
+          nlFile = rawLine.slice(6).trim();
+          continue;
+        }
+        if (!nlFile || isTestOrInternal(nlFile) || !rawLine.startsWith("+") || rawLine.startsWith("+++")) continue;
+        if (/(?:^|\/)(?:locales?|i18n|l10n|dictionaries|textPolicy)(?:\/|\.|$)/i.test(nlFile)) continue;
+        if (!/\.(?:ts|tsx|js|jsx|mjs|cjs|py)$/i.test(nlFile)) continue;
+        const trimmed = rawLine.slice(1).trim();
+        if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("#")) continue;
+        const hasRegexAlt = /\/(?:\(\?:|\(\?<|\^|\\p\{)[^/\n]*\|[^/\n]*\/[dgimsuvy]*/.test(trimmed);
+        if (!hasRegexAlt) continue;
+        const mixedScripts = /[a-zA-Z]{2,}.*[\u0400-\u04FF\u0600-\u06FF\u4E00-\u9FFF]{2,}|[\u0400-\u04FF\u0600-\u06FF\u4E00-\u9FFF]{2,}.*[a-zA-Z]{2,}/.test(trimmed);
+        const wordAlts = (trimmed.match(/\|[a-zA-Z\u0400-\u04FF]{2,}/g) || []).length;
+        if (mixedScripts || wordAlts >= 10) {
+          localeDictHits.push(nlFile);
+        }
+      }
+      const uniqueNlHits = [...new Set(localeDictHits)];
+      check(
+        "Locale & NL Hygiene: zero hardcoded multi-locale or bloated word-list regexes in domain services",
+        uniqueNlHits.length === 0,
+        uniqueNlHits.length
+          ? `Extract NL/locale rules into declarative locales/ + Strategy/Factory port: ${uniqueNlHits.join(", ")}`
+          : "Clean (0 hardcoded multi-locale service regexes)",
+      );
     }
   }
 }

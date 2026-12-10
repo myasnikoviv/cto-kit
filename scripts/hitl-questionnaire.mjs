@@ -238,6 +238,10 @@ function buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, testPl
       const tok = Array.isArray(ai.tokenomicsControls) && ai.tokenomicsControls.length
         ? ` Tokenomics & context-budget controls: ${ai.tokenomicsControls.join("; ")}.`
         : "";
+      const secondOption =
+        ai.mode === "hybrid-deterministic-and-llm-judge"
+          ? "Maximize LLM semantic handling (shift classification & intent to LLM with thin pluggable locale-pack fallback)"
+          : "Upgrade to hybrid (fast deterministic pre-check + async LLM JSON judge reusing existing repo proxy)";
       questions.push({
         id: "D6",
         axis: "aiPipelineStrategy",
@@ -245,7 +249,7 @@ function buildQuestionsAndVisuals({ gateId, kind, intakeBrief, techBrief, testPl
         prompt: `Approve AI pipeline evaluation & tokenomics strategy (proposed: ${ai.mode})?`,
         options: [
           `Approve proposed strategy: ${ai.mode} (Recommended)`,
-          "Upgrade to hybrid (fast deterministic pre-check + async LLM JSON judge reusing existing repo proxy)",
+          secondOption,
           "Use deterministic-only (remove any dangling async hooks and log semantic gaps to backlog)",
         ],
         recommendedIndex: 0,
