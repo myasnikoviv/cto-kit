@@ -21,7 +21,7 @@ Act strictly as a **thin deterministic control plane**. You do **NOT** write pro
      - `cto-flow.mjs steer --gate <G-X> --directive "<text>"` — record a Human CTO technical directive mid-execution.
      - `cto-flow.mjs reopen-gate <G-X> --reason "<why>"` — controlled rollback to `<G-X>` with `epoch += 1` and archived HITL rounds.
      - `cto-flow.mjs waive-gate <G-X> --challenge <ID> --reason "<why>" --user-response "<verbatim>"` — audited Two-Phase HITL waiver of a gate (never silently set `SKIPPED`).
-   - **`INITIALIZE_LEDGER` / `PLAN_TICKETS`:** Create or update `.cto-memory/reports/ledger.json` (atomic 1–2 pt tickets) and run `cto-flow.mjs sync`.
+   - **`INITIALIZE_LEDGER` / `PLAN_TICKETS` / `FIX_TRACEABILITY_GAPS`:** Create or update `.cto-memory/reports/ledger.json` (atomic 1–2 pt tickets) and run `cto-flow.mjs sync`. After slicing `G-3` tickets and before dispatching `G-3` Builders, run `node .cto-kit/scripts/cto-flow.mjs check-traceability` (`FIX_TRACEABILITY_GAPS` blocks Builder dispatch until every finding, `FR-*`/`UC-*`, `D2` item, test-plan proposal, and frozen `contracts.md` port is traced in `ledger.json`).
    - **`DISPATCH_SUBAGENT`:** Launch the named specialist subagent (`auditor`, `product-manager`, `architect`, `builder`, `reviewer`, `security-tester`, `verifier`, `bar-raiser`) passing **only** its ticket ID, `skillPath`, and `expectedArtifacts`. Never run parallel Builders on overlapping `ownedFiles`.
    - **`RECORD_HANDOFF` / `RECORD_STEP` / `VERIFY_HEAD` / `RUN_GATE`:** Run the exact printed `cto-flow.mjs` command.
    - **`COMPLETE`:** Deliver final links to the user and explicitly offer 3 opt-in Delivery Pack choices (NEVER auto-commit process artifacts without explicit approval):

@@ -3292,3 +3292,110 @@ test("28. Control-plane guards block Ghost DONE backlog tickets, duplicate title
     fs.rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test("29. Pre-Sprint Artifact-to-Ticket Reconciliation (check-traceability) catches dropped findings, ports, D2 items, and test-plan gaps before G-3 Builders start", () => {
+  const repo = createTempGitRepo("feat/pre-sprint-reconcile");
+  try {
+    fs.appendFileSync(path.join(repo, ".git/info/exclude"), "\n/.cto-memory/\n");
+    fs.mkdirSync(path.join(repo, ".cto-memory/reports"), { recursive: true });
+    fs.mkdirSync(path.join(repo, ".cto-memory/shared"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "src"), { recursive: true });
+    fs.writeFileSync(path.join(repo, "src/architecture.test.ts"), "export const LEGACY_ALLOWLIST = [];\ntest('a', () => expect(1).toBe(1));\n");
+    fs.writeFileSync(path.join(repo, "docs/SPEC.md"), "# Spec\n- FR-1: Safety\n- UC-1: Guardrail flow\n");
+    fs.writeFileSync(path.join(repo, ".cto-memory/shared/contracts.md"), "## Ports\n- `TelemetrySink` bounded sink\n");
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/journal.json"), JSON.stringify({
+      project: "reconcile-demo",
+      entries: [
+        { id: "J-001", kind: "step", gateId: "G-1", actor: "auditor", timestamp: "2026-12-06T10:00:00Z", title: "G-1", skillPath: "skills/repo-audit/SKILL.md", contextBrief: "G-1 audit", summary: "G-1 done" },
+        { id: "J-002", kind: "step", gateId: "G-2", actor: "architect", timestamp: "2026-12-06T10:05:00Z", title: "G-2", skillPath: "skills/spec-intake/SKILL.md", contextBrief: "G-2 lock", summary: "G-2 done" },
+      ],
+    }, null, 2));
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/tech-decision-brief.json"), JSON.stringify({
+      techDebtTriage: { nowTicketIds: ["B-015"] },
+    }, null, 2));
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/verification-plan.json"), JSON.stringify({
+      syntheticHarnessProposals: [{ id: "H1", recommendedDecision: "now", title: "Harness 1" }],
+      existingTestGaps: [{ id: "TG-1", severity: "high", area: "Safety", missingEdgeCase: "Empty input" }],
+    }, null, 2));
+
+    run("git", ["add", "src/architecture.test.ts", "docs/SPEC.md"], repo);
+    run("git", ["commit", "-m", "Add baseline"], repo);
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+
+    // Case 1: Gaps across findings (B-999 missing), D2 (B-015 dropped), test-plan (H1, TG-1 unmaterialized), contracts.md (TelemetrySink unscoped)
+    writeLedger(repo, {
+      project: "reconcile-demo",
+      projectProfile: { track: "B", timebox: "90 min live session", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      findings: [{ id: "L-01", area: "Observability", finding: "Missing telemetry", ticketId: "B-999" }],
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-06T10:00:00Z", hitlApprovedAt: "2026-12-06T10:05:00Z" },
+        { id: "G-2", status: "PASSED", hitlApprovedAt: "2026-12-06T10:10:00Z" },
+        { id: "G-3", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({ id: "T-10", status: "TODO", gateId: "G-3", frIds: ["FR-1"], ucIds: ["UC-1"], ownedFiles: ["src/core.ts"], expectedArtifacts: ["src/core.ts"], handoffs: [] }),
+        { id: "B-015", type: "task", status: "BACKLOG", priority: "P0", title: "Add telemetry", description: "Telemetry sink port.", scope: ["src/telemetry.ts"], acceptanceCriteria: ["TelemetrySink"], verificationCommands: ["npm test"] },
+      ],
+    });
+
+    const badCheck = run("node", [CTO_FLOW, "check-traceability", "--repo", repo], repo);
+    assert.equal(badCheck.code, 1, badCheck.out);
+    assert.match(badCheck.out, /Unresolved finding ticketId\(s\): L-01->B-999/);
+    assert.match(badCheck.out, /Dropped D2 nowTicketId\(s\): B-015/);
+    assert.match(badCheck.out, /Unmaterialized test-plan item\(s\): H1, TG-1/);
+    assert.match(badCheck.out, /Frozen port\(s\) missing from all G-3 ticket scopes: TelemetrySink/);
+
+    // cto-flow next MUST block G-3 Builder dispatch and emit FIX_TRACEABILITY_GAPS
+    const nextBlocked = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(nextBlocked.action, "FIX_TRACEABILITY_GAPS");
+    assert.equal(nextBlocked.role, "project-manager");
+
+    // Case 2: Reconcile all gaps -> check-traceability exits 0 and next --json advances to DISPATCH_SUBAGENT
+    writeLedger(repo, {
+      project: "reconcile-demo",
+      projectProfile: { track: "B", timebox: "90 min live session", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      findings: [{ id: "L-01", area: "Observability", finding: "Missing telemetry", ticketId: "B-015" }],
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-06T10:00:00Z", hitlApprovedAt: "2026-12-06T10:05:00Z" },
+        { id: "G-2", status: "PASSED", hitlApprovedAt: "2026-12-06T10:10:00Z" },
+        { id: "G-3", status: "PENDING" },
+      ],
+      tickets: [
+        makeTicket({
+          id: "T-10",
+          status: "TODO",
+          gateId: "G-3",
+          frIds: ["FR-1"],
+          ucIds: ["UC-1"],
+          coversBacklogIds: ["B-015"],
+          description: "Implement core flow and TelemetrySink port.",
+          ownedFiles: ["src/core.ts", "src/telemetry.ts"],
+          expectedArtifacts: ["src/telemetry.ts"],
+          handoffs: [],
+        }),
+        makeTicket({
+          id: "T-11",
+          status: "TODO",
+          gateId: "G-3",
+          sourceRef: "test-plan:H1",
+          description: "Harness H1 synthetic replay + TG-1 regression check.",
+          ownedFiles: ["src/harness.test.ts"],
+          expectedArtifacts: ["src/harness.test.ts"],
+          handoffs: [],
+        }),
+        { id: "B-015", type: "task", status: "BACKLOG", priority: "P0", title: "Add telemetry", description: "Telemetry sink port.", scope: ["src/telemetry.ts"], acceptanceCriteria: ["TelemetrySink"], verificationCommands: ["npm test"] },
+      ],
+    });
+
+    const goodCheck = run("node", [CTO_FLOW, "check-traceability", "--repo", repo], repo);
+    assert.equal(goodCheck.code, 0, goodCheck.out);
+    assert.match(goodCheck.out, /ART?IFACT-TO-TICKET RECONCILIATION \(PASS\)/);
+
+    const nextOk = JSON.parse(run("node", [CTO_FLOW, "next", "--json", "--repo", repo], repo).out);
+    assert.equal(nextOk.action, "DISPATCH_SUBAGENT");
+    assert.equal(nextOk.ticketId, "T-10");
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});

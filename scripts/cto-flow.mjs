@@ -23,6 +23,7 @@ import { loadAndValidateIntakeBrief } from "./intake-brief.mjs";
 import { loadAndValidateTechDecisionBrief } from "./tech-decision-brief.mjs";
 import { validateVerificationPlan } from "./verification-plan.mjs";
 import { generateHitlQuestionnaire, resolveAndParseFormResponse } from "./hitl-questionnaire.mjs";
+import { runTraceabilityCheck } from "./check-traceability.mjs";
 
 const SCRIPT_DIR = import.meta.dirname;
 const VALID_GATES = ["G-1", "G-2", "G-3", "G-4", "G-5"];
@@ -510,6 +511,22 @@ if (cmd === "next") {
       reason: `No atomic 1–2 pt tickets assigned to ${activeGate}. Create atomic tickets in ledger.json and sync.`,
       command: "node .cto-kit/scripts/cto-flow.mjs sync",
     });
+  }
+
+  if (activeGate === "G-3" && gateTickets.length > 0 && gateTickets.every((t) => t.status === "TODO")) {
+    const traceRes = runTraceabilityCheck(repoRoot);
+    if (!traceRes.ok) {
+      const firstFail = traceRes.checks.find((c) => !c.ok);
+      emitNext({
+        action: "FIX_TRACEABILITY_GAPS",
+        gateId: "G-3",
+        mustStop: false,
+        role: "project-manager",
+        skillPath: "skills/ticket-flow/SKILL.md",
+        reason: `Pre-Sprint Reconciliation failed BEFORE dispatching G-3 Builders: ${firstFail ? `${firstFail.name} (${firstFail.detail})` : "untraced artifacts"}. Resolve all traceability gaps and run 'cto-flow.mjs check-traceability'.`,
+        command: "node .cto-kit/scripts/cto-flow.mjs check-traceability",
+      });
+    }
   }
 
   const openTicket = gateTickets.find((t) => t.status !== "DONE");
@@ -1951,6 +1968,13 @@ if (cmd === "export-pack") {
   if (flags["run-id"]) args.push("--run-id", String(flags["run-id"]));
   if (flags.zip === true) args.push("--zip");
   const code = runSubscript("export-pack.mjs", args);
+  process.exit(code);
+}
+
+if (cmd === "check-traceability") {
+  const args = ["--repo", repoRoot];
+  if (flags.json === true) args.push("--json");
+  const code = runSubscript("check-traceability.mjs", args);
   process.exit(code);
 }
 
