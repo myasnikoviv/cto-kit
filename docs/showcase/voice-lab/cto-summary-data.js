@@ -120,11 +120,11 @@ window.__CTO_SUMMARY__ = {
         {
           label: "Memory Persistence",
           axis: "Persistence",
-          before: 1,
-          after: 9,
+          before: 10,
+          after: 90,
           summary: "From zero server storage on main to node:sqlite WAL + UNIQUE COLLATE NOCASE + ACID transactions + one-time facts.json migration.",
           info: {
-            eyebrow: "SQLite Storage (+8)",
+            eyebrow: "SQLite Storage (+80%)",
             title: "ACID Persistence Behind FactStore",
             summary: "Zero SQLite leakage outside server/store.mjs; server/data/*.db* excluded in .gitignore.",
             sections: [{ heading: "Scale Seam", items: ["FactStore port with storageKind ready for Postgres/D1 in B-009"] }],
@@ -134,11 +134,11 @@ window.__CTO_SUMMARY__ = {
         {
           label: "Child Privacy, Prompts & Erasure",
           axis: "Privacy",
-          before: 4,
-          after: 10,
+          before: 40,
+          after: 95,
           summary: "From static prompt on main to PRAGMA secure_delete=ON + wal_checkpoint(TRUNCATE) + erasureEpoch + PromptBuilder sanitization + TextPolicy PII.",
           info: {
-            eyebrow: "GDPR-K / COPPA (+6)",
+            eyebrow: "GDPR-K / COPPA (+55%)",
             title: "Physical Erasure, Race Guard & Prompt Isolation",
             summary: "Deleted bytes are overwritten on disk immediately; in-flight LLM writes across an erasure epoch return noop; untrusted inputs are normalized and XML-delimited.",
             sections: [{ heading: "Controls", items: ["0o600/0o700 permissions & meta.erasure_epoch", "NFKC + zero-width normalizeUntrustedText + <untrusted_input>/<child_memory_facts>", "VoiceSession stop->start reconnect on voice deletion"] }],
@@ -148,11 +148,11 @@ window.__CTO_SUMMARY__ = {
         {
           label: "Parent Control UX",
           axis: "Parent UX",
-          before: 1,
-          after: 9,
+          before: 10,
+          after: 90,
           summary: "From no parent UI on main to full ?parent page: category badges + localized <time> (B-010), filter chips (P1), live health pill (P2), 30s Undo banner (P3).",
           info: {
-            eyebrow: "Screen S-1 (+8)",
+            eyebrow: "Screen S-1 (+80%)",
             title: "Complete ?parent Management Page",
             summary: "Verified visually in Playwright light & dark modes with tokens.css variables and zero inline styles.",
             sections: [{ heading: "Verified States", items: ["Single, multi-select, and confirmed Delete all actions", "All/Pets/Hobbies/Family/Favorites/General filter chips", "30s client-side Undo/Erase now with zero SQLite tombstones"] }],
@@ -162,11 +162,11 @@ window.__CTO_SUMMARY__ = {
         {
           label: "Observability & Health",
           axis: "Observability",
-          before: 2,
-          after: 9,
+          before: 20,
+          after: 90,
           summary: "From no backend telemetry on main to live SELECT 1 GET /api/health (200/503) + thin vendor-free TelemetrySink / ErrorReporter ports (B-003).",
           info: {
-            eyebrow: "Closed B-003 (+7)",
+            eyebrow: "Closed B-003 (+70%)",
             title: "Structured PII-Free Server Telemetry",
             summary: "Every HTTP call emits bounded JSON (requestId, op, status, latencyMs, addedCount, deletedCount) without child text or tokens.",
             sections: [{ heading: "Verification", items: ["H2 loopback HTTP health 200/503 tests", "Log leak assertions with email + x-vibe-token"] }],
@@ -176,11 +176,11 @@ window.__CTO_SUMMARY__ = {
         {
           label: "Test & Rule Rigor",
           axis: "Test Rigor",
-          before: 5,
-          after: 9,
+          before: 50,
+          after: 92,
           summary: "From 294 baseline tests to 348 Vitest + 30 Node tests, TG-3 RU/EN matrix (B-011), PromptBuilder/persona tests, Playwright E2E & ATL guards.",
           info: {
-            eyebrow: "Closed B-011 (+4)",
+            eyebrow: "Closed B-011 (+42%)",
             title: "348 Vitest + 30 Node Tests",
             summary: "Covers H1 SQLite persistence, H2 HTTP/LLM json_schema & abort timeout, RU/EN boundary PII, inflected voice delete, PromptBuilder sanitization, and P1–P3 React UI.",
             sections: [{ heading: "Coverage", items: ["server/persistence.test.mjs (7) + server/memoryService.test.mjs (10)", "server/promptBuilder.test.mjs (5) + server/server.test.mjs (8)", "src/parent.test.tsx (9) + src/lib/persona.test.ts (4)"] }],
@@ -190,11 +190,11 @@ window.__CTO_SUMMARY__ = {
         {
           label: "Architecture & Diff Scope",
           axis: "Governance",
-          before: 5,
-          after: 9,
+          before: 50,
+          after: 92,
           summary: "From zero ATL checks on main to automated architecture tests, hexagonal ports (FactStore, TextPolicy, PromptBuilder, TelemetrySink), 0 deps & worker/ untouched.",
           info: {
-            eyebrow: "AGENTS.md Compliance (+4)",
+            eyebrow: "AGENTS.md Compliance (+42%)",
             title: "Modular Hexagonal Architecture",
             summary: "Every new/modified production module respects <= 350 LOC, DRY single-source constants, and strict tsc -b with zero type escapes.",
             sections: [{ heading: "Metrics", items: ["store.mjs 325, index.mjs 315, Parent.tsx 319", "memoryService.mjs 169, llm.mjs 130, promptBuilder.mjs 113", "textPolicy.mjs 112, telemetry.mjs 107, persona.ts 48 LOC"] }],
@@ -502,11 +502,11 @@ window.__CTO_SUMMARY_I18N__ = {
           {
             label: "Персистентность памяти",
             axis: "Хранение",
-            before: 1,
-            after: 9,
+            before: 10,
+            after: 90,
             summary: "С нуля на main до node:sqlite WAL + UNIQUE COLLATE NOCASE + ACID-транзакций + разового импорта facts.json.",
             info: {
-              eyebrow: "Хранилище SQLite (+8)",
+              eyebrow: "Хранилище SQLite (+80%)",
               title: "ACID-хранилище за портом FactStore",
               summary: "Ноль утечек SQLite за пределы server/store.mjs; server/data/*.db* исключены в .gitignore.",
               sections: [{ heading: "Масштабирование", items: ["Порт FactStore со storageKind готов к Postgres/D1 в B-009"] }],
@@ -516,11 +516,11 @@ window.__CTO_SUMMARY_I18N__ = {
           {
             label: "Приватность, промпты и стирание",
             axis: "Приватность",
-            before: 4,
-            after: 10,
+            before: 40,
+            after: 95,
             summary: "Со статичного промпта на main до PRAGMA secure_delete=ON + wal_checkpoint(TRUNCATE) + erasureEpoch + PromptBuilder + TextPolicy.",
             info: {
-              eyebrow: "GDPR-K / COPPA (+6)",
+              eyebrow: "GDPR-K / COPPA (+55%)",
               title: "Затирание на диске, защита от гонок и инъекций",
               summary: "Удалённые байты затираются сразу; устаревшие вставки после удаления отбрасываются; недоверенный ввод очищается и изолируется в XML-тегах.",
               sections: [{ heading: "Контроли", items: ["Права 0o600/0o700 и счётчик meta.erasure_epoch", "NFKC + снятие zero-width normalizeUntrustedText и <untrusted_input>/<child_memory_facts>", "Реконнект VoiceSession сразу при голосовом удалении"] }],
@@ -530,11 +530,11 @@ window.__CTO_SUMMARY_I18N__ = {
           {
             label: "Родительский экран ?parent",
             axis: "UX ?parent",
-            before: 1,
-            after: 9,
+            before: 10,
+            after: 90,
             summary: "С отсутствия экрана на main до полноценного ?parent: бейджи + <time> (B-010), чипы P1, индикатор SQLite P2, Undo 30с P3.",
             info: {
-              eyebrow: "Экран S-1 (+8)",
+              eyebrow: "Экран S-1 (+80%)",
               title: "Полноценное управление памятью для родителя",
               summary: "Проверено визуально в Playwright (светлая и тёмная темы) без единого inline style={{...}}.",
               sections: [{ heading: "Состояния", items: ["Удаление по одному, группой и подтверждённое Delete all", "Фильтрация по All/Pets/Hobbies/Family/Favorites/General", "30с отмена Undo без мягких удалений в SQLite"] }],
@@ -544,11 +544,11 @@ window.__CTO_SUMMARY_I18N__ = {
           {
             label: "Наблюдаемость и Health",
             axis: "Мониторинг",
-            before: 2,
-            after: 9,
+            before: 20,
+            after: 90,
             summary: "С отсутствия серверного мониторинга на main до живого SELECT 1 GET /api/health (200/503) + порта TelemetrySink / ErrorReporter (B-003).",
             info: {
-              eyebrow: "Закрыт B-003 (+7)",
+              eyebrow: "Закрыт B-003 (+70%)",
               title: "Структурная JSON-телеметрия без ПДн",
               summary: "Каждый HTTP-запрос логирует только requestId, op, status, latencyMs, addedCount, deletedCount без фактов и токенов.",
               sections: [{ heading: "Верификация", items: ["Тесты H2 HTTP 200/503 на отказ БД", "Проверка утечки email и x-vibe-token в логах"] }],
@@ -558,11 +558,11 @@ window.__CTO_SUMMARY_I18N__ = {
           {
             label: "Тесты и edge-кейсы",
             axis: "Тестирование",
-            before: 5,
-            after: 9,
+            before: 50,
+            after: 92,
             summary: "С 294 базовых тестов до 348 Vitest + 30 Node тестов, матрицы TG-3 (B-011), тестов PromptBuilder/persona, Playwright и ATL.",
             info: {
-              eyebrow: "Закрыт B-011 (+4)",
+              eyebrow: "Закрыт B-011 (+42%)",
               title: "348 Vitest + 30 Node тестов",
               summary: "Покрыты стенды H1 SQLite, H2 HTTP/json_schema/таймауты, RU/EN ПДн, падежи голосового удаления, PromptBuilder и UI P1–P3.",
               sections: [{ heading: "Наборы", items: ["server/persistence.test.mjs (7) и server/memoryService.test.mjs (10)", "server/promptBuilder.test.mjs (5) и server/server.test.mjs (8)", "src/parent.test.tsx (9) и src/lib/persona.test.ts (4)"] }],
@@ -572,11 +572,11 @@ window.__CTO_SUMMARY_I18N__ = {
           {
             label: "Архитектура и границы",
             axis: "Правила",
-            before: 5,
-            after: 9,
+            before: 50,
+            after: 92,
             summary: "От нуля ATL-проверок на main до автотестов архитектуры, гексагональных портов (FactStore, TextPolicy, PromptBuilder, TelemetrySink) и 0 правок worker/.",
             info: {
-              eyebrow: "Соблюдение AGENTS.md (+4)",
+              eyebrow: "Соблюдение AGENTS.md (+42%)",
               title: "Чистая модульная архитектура",
               summary: "Все новые/изменённые файлы <= 325 строк, единые замороженные константы и строгий tsc -b без type escapes.",
               sections: [{ heading: "Метрики", items: ["store.mjs — 325, index.mjs — 315, Parent.tsx — 319 строк", "memoryService.mjs — 169, llm.mjs — 130, promptBuilder.mjs — 113 строк", "textPolicy.mjs — 112, telemetry.mjs — 107, persona.ts — 48 строк"] }],

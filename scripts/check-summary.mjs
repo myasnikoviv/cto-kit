@@ -95,6 +95,21 @@ if (summary) {
   (byType("radar-scorecard")?.axes || []).forEach((a, i) => checkInfoSections(`radar[${i}]`, a?.info));
   check("Key info modals (lenses, KPIs, radar axes) have structured sections[]", emptyInfoModals.length === 0, emptyInfoModals.length ? `Empty info.sections: ${emptyInfoModals.slice(0, 6).join(", ")}` : "All populated");
 
+  const radarAxes = Array.isArray(byType("radar-scorecard")?.axes) ? byType("radar-scorecard").axes : [];
+  const scaleValid =
+    radarAxes.length > 0 &&
+    radarAxes.some((a) => Number(a?.after) > 10) &&
+    radarAxes.every((a) => {
+      const b = Number(a?.before);
+      const aft = Number(a?.after);
+      return Number.isFinite(b) && Number.isFinite(aft) && b >= 0 && b <= 100 && aft >= 0 && aft <= 100;
+    });
+  check(
+    "radar-scorecard axes use 0..100 percentage scale (not 0..10)",
+    scaleValid,
+    scaleValid ? `${radarAxes.length} axis/axes in 0..100%` : "Expected 0..100% scores with at least one after > 10",
+  );
+
   // i18n completeness check: catches lazy `...EN_DATA` spreads where nested summaries/commentary remain untranslated
   if (i18n && typeof i18n === "object" && Object.keys(i18n).length > 1 && i18n.en) {
     const collectLeafStrings = (obj, prefix = "", out = []) => {

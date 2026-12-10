@@ -10,7 +10,7 @@
 | **Governance Track** | Track B |
 | **Tickets** | 42 / 50 DONE |
 | **Glass-Box Journal Entries** | 47 |
-| **Exported At** | 2026-12-10T20:06:57.730Z |
+| **Exported At** | 2026-12-10T20:16:18.093Z |
 
 ## Stage-Gate Status
 
