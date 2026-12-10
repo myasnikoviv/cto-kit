@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engineering Ledger Viewer</title>
+  <style>
+    :root {
+      --bg: #0b0f17; --surface: #131924; --surface2: #1b2333; --border: #263147;
+      --text: #e6edf7; --muted: #8b9bb4; --accent: #5b9cf6;
+      --pass: #22c55e; --partial: #f59e0b; --warn: #f59e0b; --gap: #ef4444; --purple: #a78bfa; --cyan: #22d3ee;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 10; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--border); color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    button, select, label.file-btn { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+    button.active { background: var(--accent); color: #07101d; border-color: var(--accent); font-weight: 600; }
+    input[type="file"] { display: none; }
+    main { padding: 18px 20px; max-width: 1440px; margin: 0 auto; }
+    .stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 12px; color: var(--muted); }
+    .stat strong { display: block; font-size: 18px; color: var(--text); margin-top: 2px; }
+    .board { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 12px; overflow-x: auto; }
+    .col { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; min-height: 420px; }
+    .col h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); display: flex; justify-content: space-between; }
+    .card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; cursor: pointer; transition: border-color .15s, transform .1s; }
+    .card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .card-top { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 5px; gap: 6px; }
+    .card-title { font-size: 13px; font-weight: 600; line-height: 1.35; margin-bottom: 8px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 4px; font-size: 11px; }
+    .tag { padding: 2px 7px; border-radius: 5px; background: rgba(91,156,246,.14); color: var(--accent); font-weight: 500; }
+    .tag.pts { background: rgba(34,197,94,.14); color: var(--pass); }
+    .tag.child { background: rgba(245,158,11,.14); color: var(--partial); }
+    .tag.epic { background: rgba(167,139,250,.15); color: var(--purple); }
+    .tag.sprint { background: rgba(34,211,238,.14); color: var(--cyan); }
+    .tag.type-bug { background: rgba(239,68,68,.15); color: var(--gap); }
+    .tag.type-audit { background: rgba(167,139,250,.15); color: var(--purple); }
+    .tree-group { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+    .tree-header { padding: 10px 14px; background: var(--surface2); font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+    .tree-row { display: grid; grid-template-columns: 80px 1fr 80px 110px 70px 140px; gap: 10px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--border); font-size: 13px; cursor: pointer; }
+    .tree-row:hover { background: rgba(255,255,255,.03); }
+    .indent { padding-left: 22px; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .panel h3 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+    .progress-bar { height: 7px; background: var(--surface2); border-radius: 999px; overflow: hidden; margin: 10px 0; border: 1px solid var(--border); }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--pass)); }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 18px; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface2); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .status-pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; display: inline-block; }
+    .PASS, .DONE, .ACTIVE { background: rgba(34,197,94,.16); color: var(--pass); }
+    .PARTIAL, .IN_PROGRESS, .PLANNED, .IN_REVIEW { background: rgba(245,158,11,.16); color: var(--partial); }
+    .BACKLOG, .TODO { background: rgba(91,156,246,.16); color: var(--accent); }
+    .SKIPPED { background: rgba(148,163,184,.16); color: var(--muted); }
+    .GAP { background: rgba(239,68,68,.16); color: var(--gap); }
+    dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; max-width: 780px; width: 94%; padding: 0; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+    dialog::backdrop { background: rgba(5,8,14,.75); backdrop-filter: blur(3px); }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border); background: var(--surface2); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .modal-body { padding: 18px 20px; max-height: 75vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+    .modal-section { background: rgba(255,255,255,.02); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+    .modal-section h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .file-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--cyan); text-decoration: none; transition: border-color .15s, background .15s; }
+    a.file-chip:hover, button.file-chip:hover { border-color: var(--accent); background: rgba(91,156,246,.12); cursor: pointer; }
+    .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .media-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+    .media-thumb { width: 100%; height: 140px; object-fit: cover; display: block; cursor: zoom-in; background: #090d14; }
+    .media-video { width: 100%; max-height: 180px; display: block; background: #090d14; }
+    .media-mockup { display: flex; align-items: center; justify-content: center; height: 96px; background: linear-gradient(135deg, rgba(91,156,246,.14), rgba(167,139,250,.14)); color: var(--accent); font-size: 13px; font-weight: 600; text-decoration: none; gap: 6px; }
+    .media-mockup:hover { background: linear-gradient(135deg, rgba(91,156,246,.22), rgba(167,139,250,.22)); }
+    .media-meta { padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); }
+    .media-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .media-meta a { color: var(--cyan); text-decoration: none; flex-shrink: 0; font-weight: 600; }
+    .media-meta a:hover { text-decoration: underline; }
+    dialog#media-lightbox { max-width: 92vw; width: auto; background: #070b12; }
+    .lightbox-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+    .lightbox-body img { max-width: 86vw; max-height: 78vh; border-radius: 6px; border: 1px solid var(--border); }
+    .lightbox-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); }
+    .text-chip { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-size: 12px; color: var(--text); }
+    .cmd-chip { display: block; padding: 6px 10px; border-radius: 6px; background: #090d14; border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--pass); margin-bottom: 4px; }
+    .check-item { font-size: 13px; padding: 3px 0; display: flex; gap: 8px; align-items: flex-start; }
+    .chain-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+    .chain-node { padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); }
+    .chain-node.done { border-color: rgba(34,197,94,.5); color: var(--pass); }
+    .empty { padding: 40px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="project-name">Engineering Ledger</span>
+      <span class="badge" id="updated-at">No file loaded</span>
+    </div>
+    <div class="controls">
+      <select id="sprint-filter"><option value="ALL">All Sprints</option></select>
+      <select id="epic-filter"><option value="ALL">All Epics</option></select>
+      <button class="view-btn active" data-view="scrum">Scrum Board</button>
+      <button class="view-btn" data-view="linear">Linear Tree</button>
+      <button class="view-btn" data-view="epics">Epics &amp; Sprints</button>
+      <button class="view-btn" data-view="audit">Audit Scorecard</button>
+      <a class="file-btn" style="text-decoration:none;" href="./cto-journal.html">🧠 Decision Journal ↗</a>
+      <button id="reload-btn" title="Reload ledger">↻ Reload</button>
+      <label class="file-btn" style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="auto-refresh" style="display:inline;" />Auto (3s)</label>
+      <label class="file-btn" id="pick-file-btn">Open ledger.json<input type="file" id="file-input" accept=".json" /></label>
+    </div>
+  </header>
+  <main>
+    <div class="stats" id="stats"></div>
+    <div id="content"><div class="empty">Loading ledger...</div></div>
+  </main>
+  <dialog id="ticket-modal"></dialog>
+  <dialog id="media-lightbox"></dialog>
+
+  <script>
+    const STATUSES = ["BACKLOG", "TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"];
+    let state = { data: null, view: "scrum", sprint: "ALL", epic: "ALL", fileHandle: null, timer: null };
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const COMPLETED_STATUSES = /^(?:DONE|ANSWERED|APPROVED|VERIFIED|PASSED|OK|CONFIRMED)$/i;
+    const handoffPillClass = (s) => {
+      const v = String(s || "").trim().toUpperCase();
+      if (COMPLETED_STATUSES.test(v)) return "PASS";
+      if (/^(?:FAIL|FAILED|REJECTED|BLOCKED|ERROR)$/.test(v)) return "GAP";
+      return "PARTIAL";
+    };
+    const isFileLike = (s) => typeof s === "string" && (s.includes("/") || /\.[a-z0-9]{1,8}$/i.test(s.trim()));
+    const isImageFile = (s) => /\.(?:png|jpe?g|webp|gif|svg)$/i.test(String(s || "").trim());
+    const isVideoFile = (s) => /\.(?:mp4|webm|mov)$/i.test(String(s || "").trim());
+    const isHtmlFile = (s) => /\.html?$/i.test(String(s || "").trim());
+    const isGlobLike = (s) => /[*?]/.test(String(s || ""));
+    const resolveArtifactHref = (raw) => {
+      const p = String(raw || "").trim().replace(/\\/g, "/");
+      if (!p || isGlobLike(p)) return "#";
+      if (/^(?:javascript|vbscript|data):/i.test(p) || p.startsWith("//")) return "#";
+      if (/^(?:https?:|file:)/i.test(p)) return p;
+      const clean = p.replace(/^\.\//, "");
+      if (clean.startsWith(".cto-memory/reports/")) return `./${clean.slice(".cto-memory/reports/".length)}`;
+      if (p.startsWith("/")) return location.protocol === "file:" ? `file://${p}` : p;
+      return `../../${clean}`;
+    };
+    const openLightbox = (src, label) => {
+      const lb = document.getElementById("media-lightbox");
+      lb.innerHTML = `
+        <div class="lightbox-body">
+          <div class="lightbox-bar">
+            <span>🖼 ${esc(label)}</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <a class="file-chip" href="${esc(src)}" target="_blank" rel="noopener">Open original ↗</a>
+              <button type="button" onclick="document.getElementById('media-lightbox').close()">✕</button>
+            </div>
+          </div>
+          <img src="${esc(src)}" alt="${esc(label)}" />
+        </div>`;
+      if (!lb.open) lb.showModal();
+    };
+    const renderItemChips = (items, emptyText = "None") => {
+      if (!items?.length) return `<span style="color:var(--muted);font-size:12px;">${emptyText}</span>`;
+      return `<div class="chip-list">${items.map((item) => {
+        const x = typeof item === "string" ? item : (item?.path || item?.title || JSON.stringify(item));
+        if (!isFileLike(x)) return `<span class="text-chip">${esc(x)}</span>`;
+        if (isGlobLike(x)) return `<span class="file-chip">📄 ${esc(x)}</span>`;
+        const href = resolveArtifactHref(x);
+        if (href === "#") return `<span class="file-chip">📄 ${esc(x)}</span>`;
+        if (isImageFile(x)) {
+          return `<button type="button" class="file-chip" data-lightbox-src="${esc(href)}" data-lightbox-label="${esc(x)}">🖼 ${esc(x)}</button>`;
+        }
+        const icon = isVideoFile(x) ? "🎬" : isHtmlFile(x) ? "🌐" : "📄";
+        return `<a class="file-chip" href="${esc(href)}" target="_blank" rel="noopener">${icon} ${esc(x)}</a>`;
+      }).join("")}</div>`;
+    };
+    const renderVisualArtifacts = (t) => {
+      const seen = new Set();
+      const rawPaths = [
+        ...(Array.isArray(t.artifacts) ? t.artifacts : []),
+        ...(Array.isArray(t.expectedArtifacts) ? t.expectedArtifacts : []),
+        ...(t.mockupPath && !/^(?:n\/a|none)$/i.test(String(t.mockupPath).trim()) ? [t.mockupPath] : []),
+      ].map((a) => (typeof a === "string" ? a : a?.path || "").trim()).filter(Boolean);
+      const visuals = rawPaths.filter((p) => {
+        if (isGlobLike(p)) return false;
+        const norm = p.replace(/\\/g, "/").replace(/^\.\//, "");
+        if (seen.has(norm)) return false;
+        if ((isImageFile(norm) || isVideoFile(norm) || isHtmlFile(norm)) && resolveArtifactHref(p) !== "#") {
+          seen.add(norm);
+          return true;
+        }
+        return false;
+      });
+      if (!visuals.length) return "";
+      return `<div class="modal-section"><h4>Visual Artifacts (${visuals.length})</h4><div class="media-grid">${visuals.map((p) => {
+        const href = resolveArtifactHref(p);
+        const name = p.split("/").pop() || p;
+        if (isImageFile(p)) {
+          return `<div class="media-card"><img class="media-thumb" src="${esc(href)}" alt="${esc(name)}" data-lightbox-src="${esc(href)}" data-lightbox-label="${esc(p)}" loading="lazy" /><div class="media-meta"><span title="${esc(p)}">🖼 ${esc(name)}</span><a href="${esc(href)}" target="_blank" rel="noopener">Open ↗</a></div></div>`;
+        }
+        if (isVideoFile(p)) {
+          return `<div class="media-card"><video class="media-video" controls preload="metadata" src="${esc(href)}"></video><div class="media-meta"><span title="${esc(p)}">🎬 ${esc(name)}</span><a href="${esc(href)}" target="_blank" rel="noopener">Open ↗</a></div></div>`;
+        }
+        return `<div class="media-card"><a class="media-mockup" href="${esc(href)}" target="_blank" rel="noopener">🌐 Open Interactive Mockup ↗</a><div class="media-meta"><span title="${esc(p)}">${esc(name)}</span><a href="${esc(href)}" target="_blank" rel="noopener">Open ↗</a></div></div>`;
+      }).join("")}</div></div>`;
+    };
+
+    const renderRequiredChain = (t) => {
+      const chain = Array.isArray(t.requiredChain) ? t.requiredChain : [];
+      if (!chain.length) return "";
+      const handoffs = Array.isArray(t.handoffs) ? t.handoffs : [];
+      return `<div class="modal-section"><h4>Required Handoff Chain</h4><div class="chain-strip">${chain.map((role, i) => {
+        const passed = i === 0
+          ? handoffs.some((h) => String(h?.from || "").toLowerCase() === String(role).toLowerCase() && COMPLETED_STATUSES.test(String(h?.status || "")))
+          : handoffs.some((h) => String(h?.from || "").toLowerCase() === String(chain[i - 1]).toLowerCase() && String(h?.to || "").toLowerCase() === String(role).toLowerCase() && COMPLETED_STATUSES.test(String(h?.status || "")));
+        return `${i > 0 ? "<span>→</span>" : ""}<span class="chain-node ${passed ? "done" : ""}">${passed ? "✓ " : ""}${esc(role)}</span>`;
+      }).join("")}</div></div>`;
+    };
+
+    function resolveEpics(data) {
+      const map = new Map();
+      for (const e of (data?.epics || [])) {
+        if (e && e.id) map.set(e.id, e);
+      }
+      for (const t of (data?.tickets || [])) {
+        if (t && t.type === "epic" && t.id && !map.has(t.id)) {
+          map.set(t.id, { id: t.id, title: t.title || t.id, status: t.status || "BACKLOG", sprintId: t.sprintId || null });
+        }
+      }
+      return [...map.values()];
+    }
+
+    function ticketEpicId(t, epicIdSet) {
+      if (!t) return null;
+      if (t.epicId) return t.epicId;
+      if (t.type === "epic") return t.id;
+      if (t.parentId && epicIdSet.has(t.parentId)) return t.parentId;
+      return null;
+    }
+
+    let initialDeepLinkHandled = false;
+    function loadJson(data) {
+      state.data = data;
+      const epics = resolveEpics(data);
+      document.getElementById("project-name").textContent = `Ledger · ${data.project || "project"}`;
+      document.getElementById("updated-at").textContent = data.updatedAt ? `Updated ${data.updatedAt.slice(0, 16).replace("T", " ")}` : "Loaded";
+      const sf = document.getElementById("sprint-filter");
+      sf.innerHTML = `<option value="ALL">All Sprints</option>` + (data.sprints || []).map((s) => `<option value="${esc(s.id)}">${esc(s.id)}: ${esc(s.name)}</option>`).join("");
+      sf.value = state.sprint;
+      const ef = document.getElementById("epic-filter");
+      ef.innerHTML = `<option value="ALL">All Epics</option>` + epics.map((e) => `<option value="${esc(e.id)}">${esc(e.id)}: ${esc(e.title)}</option>`).join("");
+      ef.value = state.epic;
+      render();
+      if (!initialDeepLinkHandled) {
+        initialDeepLinkHandled = true;
+        const hashMatch = (location.hash || "").match(/^#ticket=(.+)$/);
+        const ticketParam = new URLSearchParams(location.search).get("ticket") || (hashMatch ? decodeURIComponent(hashMatch[1]) : "");
+        if (ticketParam) openModal(ticketParam.trim());
+      }
+    }
+    window.addEventListener("hashchange", () => {
+      const m = (location.hash || "").match(/^#ticket=(.+)$/);
+      if (m) openModal(decodeURIComponent(m[1]).trim());
+    });
+
+    function filteredTickets() {
+      const tickets = state.data?.tickets || [];
+      const epicIdSet = new Set(resolveEpics(state.data).map((e) => e.id));
+      return tickets.filter((t) =>
+        (state.sprint === "ALL" || t.sprintId === state.sprint) &&
+        (state.epic === "ALL" || ticketEpicId(t, epicIdSet) === state.epic),
+      );
+    }
+
+    function openModal(id) {
+      const t = (state.data?.tickets || []).find((x) => x.id === id);
+      const modal = document.getElementById("ticket-modal");
+      if (!t) {
+        modal.innerHTML = `<div class="modal-head"><strong>Ticket ${esc(id)} not found in ledger</strong><button type="button" onclick="document.getElementById('ticket-modal').close()">✕</button></div>`;
+        if (!modal.open) modal.showModal();
+        return;
+      }
+      const children = (state.data?.tickets || []).filter((x) => x.parentId === id || x.epicId === id);
+      const epics = resolveEpics(state.data);
+      const epicIdSet = new Set(epics.map((e) => e.id));
+      const eid = ticketEpicId(t, epicIdSet);
+      const epic = eid && eid !== t.id ? epics.find((e) => e.id === eid) : null;
+      const sprint = (state.data?.sprints || []).find((s) => s.id === t.sprintId);
+      modal.innerHTML = `
+        <div class="modal-head">
+          <div>
+            <div class="tags" style="margin-bottom:8px;">
+              <span class="status-pill ${esc(t.status)}">${esc(t.status)}</span>
+              <span class="tag">${esc(t.id)}</span>
+              ${t.gateId ? `<span class="tag sprint">${esc(t.gateId)}</span>` : ""}
+              <span class="tag type-${esc(t.type)}">${esc(t.type?.toUpperCase())}</span>
+              <span class="tag pts">${esc(t.points ?? "?")} pts</span>
+              ${t.verdict ? `<span class="status-pill ${/^(?:PASS|PASSED|APPROVE|APPROVED|GO|Hire|Strong Hire)$/i.test(String(t.verdict).trim()) ? "PASS" : "GAP"}">${esc(t.verdict)}${typeof t.blockers === "number" ? ` (B:${esc(t.blockers)} M:${esc(t.majors ?? 0)})` : ""}</span>` : ""}
+              ${t.modelTier ? `<span class="tag">${esc(t.modelTier)}</span>` : ""}
+              ${t.stream ? `<span class="tag">${esc(t.stream)}</span>` : ""}
+            </div>
+            <h2 style="margin:0;font-size:17px;line-height:1.35;">${esc(t.title)}</h2>
+            <div class="tags" style="margin-top:8px;">
+              ${sprint ? `<span class="tag sprint">🏃 ${esc(sprint.id)}: ${esc(sprint.name)}</span>` : `<span class="badge">Unscheduled Sprint</span>`}
+              ${epic ? `<span class="tag epic">◈ ${esc(epic.id)}: ${esc(epic.title)}</span>` : ""}
+              ${t.parentId ? `<span class="tag child" style="cursor:pointer;" data-ticket-id="${esc(t.parentId)}">↳ Parent: ${esc(t.parentId)}</span>` : ""}
+            </div>
+          </div>
+          <button onclick="document.getElementById('ticket-modal').close()">✕</button>
+        </div>
+        <div class="modal-body">
+          ${t.description ? `<div class="modal-section"><h4>Description</h4><div style="font-size:13px;line-height:1.5;">${esc(t.description)}</div></div>` : ""}
+          ${(t.frIds?.length || t.ucIds?.length || (t.mockupPath && !/^(?:n\/a|none)$/i.test(t.mockupPath))) ? `<div class="modal-section"><h4>Spec Traceability</h4><div class="tags">${(t.frIds || []).map((f) => `<span class="tag">${esc(f)}</span>`).join("")}${(t.ucIds || []).map((u) => `<span class="tag epic">${esc(u)}</span>`).join("")}${t.mockupPath && !/^(?:n\/a|none)$/i.test(t.mockupPath) ? `<a class="tag child" style="text-decoration:none;" href="${esc(resolveArtifactHref(t.mockupPath))}" target="_blank" rel="noopener">🌐 Mockup: ${esc(t.mockupPath)} ↗</a>` : ""}</div></div>` : ""}
+          ${renderRequiredChain(t)}
+          ${renderVisualArtifacts(t)}
+          <div class="grid-2" style="margin:0;">
+            <div class="modal-section"><h4>Scope</h4>${renderItemChips(t.scope)}</div>
+            <div class="modal-section"><h4>Out of Scope</h4>${renderItemChips(t.outOfScope)}</div>
+          </div>
+          <div class="grid-2" style="margin:0;">
+            <div class="modal-section"><h4>Expected Artifacts</h4>${renderItemChips(t.expectedArtifacts)}</div>
+            <div class="modal-section"><h4>Produced Artifacts</h4>${renderItemChips(t.artifacts, "Pending execution")}</div>
+          </div>
+          ${t.acceptanceCriteria?.length ? `<div class="modal-section"><h4>Acceptance Criteria</h4>${t.acceptanceCriteria.map((x) => `<div class="check-item"><span style="color:var(--pass)">✓</span><span>${esc(x)}</span></div>`).join("")}</div>` : ""}
+          ${t.mandatoryGates?.length ? `<div class="modal-section"><h4>Mandatory Quality Gates</h4>${t.mandatoryGates.map((x) => `<div class="check-item"><span style="color:var(--accent)">◆</span><span>${esc(x)}</span></div>`).join("")}</div>` : ""}
+          ${t.verificationCommands?.length ? `<div class="modal-section"><h4>Verification Commands</h4>${t.verificationCommands.map((c) => `<code class="cmd-chip">$ ${esc(c)}</code>`).join("")}</div>` : ""}
+          ${t.handoffs?.length ? `<div class="modal-section"><h4>Role Handoffs (${t.handoffs.length})</h4><div style="display:flex;flex-direction:column;gap:6px;">${t.handoffs.map((h) => `<div class="check-item"><span class="status-pill ${handoffPillClass(h.status)}">${esc(h.status || "OK")}</span><span><strong>${esc(h.from)} → ${esc(h.to)}</strong>${h.evidence ? ` · ${esc(h.evidence)}` : ""}${h.at ? ` <small style="color:var(--muted)">(${esc(h.at)})</small>` : ""}</span></div>`).join("")}</div></div>` : (t.handoff ? `<div class="modal-section"><h4>Role Handoff</h4><span class="text-chip">${esc(t.handoff)}</span></div>` : "")}
+          ${t.executionLog ? `<div class="modal-section"><h4>Execution Log</h4><div class="tags"><span class="tag">⏱ ${esc(t.executionLog.durationMin ?? "?")} min</span><span class="tag">↻ ${esc(t.executionLog.attempts ?? 1)} attempt(s)</span>${t.executionLog.systemicFix ? `<span class="tag epic">Fix: ${esc(t.executionLog.systemicFix)}</span>` : ""}</div>${t.executionLog.issuesHit?.length ? `<div style="font-size:12px;color:var(--warn);margin-top:6px;">Issues: ${esc(t.executionLog.issuesHit.join("; "))}</div>` : ""}${t.executionLog.resolutions?.length ? `<div style="font-size:12px;color:var(--pass);margin-top:4px;">Resolutions: ${esc(t.executionLog.resolutions.join("; "))}</div>` : ""}</div>` : ""}
+          ${children.length ? `<div class="modal-section"><h4>Child Tickets (${children.length})</h4><div class="chip-list">${children.map((c) => `<span class="text-chip" style="cursor:pointer;" data-ticket-id="${esc(c.id)}"><span class="status-pill ${esc(c.status)}" style="margin-right:6px;">${esc(c.status)}</span>${esc(c.id)}: ${esc(c.title)}</span>`).join("")}</div></div>` : ""}
+        </div>
+      `;
+      if (!modal.open) modal.showModal();
+    }
+
+    function leafTickets(tickets) {
+      const parentIds = new Set((state.data?.tickets || []).map((t) => t.parentId).filter(Boolean));
+      return tickets.filter((t) => t.type !== "epic" && !(t.type === "story" && parentIds.has(t.id)));
+    }
+
+    function renderStats(tickets) {
+      const leaves = leafTickets(tickets);
+      const totalPts = leaves.reduce((s, t) => s + (Number(t.points) || 0), 0);
+      const donePts = leaves.filter((t) => t.status === "DONE").reduce((s, t) => s + (Number(t.points) || 0), 0);
+      const gaps = (state.data?.findings || []).filter((f) => f.status === "GAP").length;
+      const epics = resolveEpics(state.data);
+      document.getElementById("stats").innerHTML = `
+        <div class="stat">Sprints / Epics<strong>${(state.data?.sprints || []).length} / ${epics.length}</strong></div>
+        <div class="stat">Tickets<strong>${tickets.length}</strong></div>
+        <div class="stat">Story Points (Done / Total)<strong>${donePts} / ${totalPts}</strong></div>
+        <div class="stat">Rules Matrix<strong>${(state.data?.rulesMatrix || []).length}</strong></div>
+        <div class="stat">Open Gaps<strong>${gaps}</strong></div>
+      `;
+    }
+
+    function renderScrum(tickets) {
+      return `<div class="board">${STATUSES.map((st) => {
+        const items = tickets.filter((t) => t.status === st);
+        return `<div class="col"><h3><span>${st}</span><span>${items.length}</span></h3>${items.map((t) => `
+          <div class="card" data-ticket-id="${esc(t.id)}">
+            <div class="card-top"><span>${esc(t.id)} · ${esc(t.type)}</span><span>${esc(t.sprintId || "backlog")}</span></div>
+            <div class="card-title">${esc(t.title)}</div>
+            <div class="tags">
+              <span class="tag pts">${esc(t.points ?? "?")} pt</span>
+              ${t.gateId ? `<span class="tag sprint">${esc(t.gateId)}</span>` : ""}
+              ${t.epicId ? `<span class="tag epic">${esc(t.epicId)}</span>` : ""}
+              ${t.modelTier ? `<span class="tag">${esc(t.modelTier)}</span>` : ""}
+              ${t.parentId ? `<span class="tag child">↳ ${esc(t.parentId)}</span>` : ""}
+            </div>
+          </div>`).join("")}</div>`;
+      }).join("")}</div>`;
+    }
+
+    function renderLinear(tickets) {
+      const resolved = resolveEpics(state.data);
+      const epicIdSet = new Set(resolved.map((e) => e.id));
+      const groups = [...resolved, { id: "UNASSIGNED", title: "Unassigned / Gate Tasks", status: "ACTIVE" }];
+      return groups.filter((e) => state.epic === "ALL" || e.id === state.epic).map((epic) => {
+        const epicTickets = tickets.filter((t) => t.type !== "epic" && (ticketEpicId(t, epicIdSet) || "UNASSIGNED") === epic.id);
+        const parents = epicTickets.filter((t) => !t.parentId || t.parentId === epic.id);
+        const childrenByParent = {};
+        epicTickets.filter((t) => t.parentId && t.parentId !== epic.id).forEach((c) => { (childrenByParent[c.parentId] ||= []).push(c); });
+        const rows = [];
+        parents.forEach((p) => { rows.push(p); (childrenByParent[p.id] || []).forEach((c) => rows.push({ ...c, _isChild: true })); });
+        epicTickets.filter((t) => t.parentId && t.parentId !== epic.id && !parents.some((p) => p.id === t.parentId)).forEach((orphan) => rows.push(orphan));
+        if (!rows.length) return "";
+        return `<div class="tree-group"><div class="tree-header"><span>◈ ${esc(epic.id)}: ${esc(epic.title)}</span><span class="status-pill ${esc(epic.status || "BACKLOG")}">${esc(epic.status || "BACKLOG")} · ${rows.length} items</span></div>` +
+          rows.map((t) => `<div class="tree-row" data-ticket-id="${esc(t.id)}">
+            <span>${esc(t.id)}</span>
+            <span class="${t._isChild ? "indent" : ""}">${t._isChild ? "↳ " : ""}${esc(t.title)}</span>
+            <span>${esc(t.sprintId || "-")}</span>
+            <span><span class="status-pill ${esc(t.status)}">${esc(t.status)}</span></span>
+            <span>${esc(t.points ?? "?")} pt</span>
+            <span>${esc(t.stream || "-")}</span>
+          </div>`).join("") + `</div>`;
+      }).join("") || `<div class="empty">No tickets match the current filter.</div>`;
+    }
+
+    function renderEpicsAndSprints() {
+      const allTickets = filteredTickets();
+      const resolvedEpics = resolveEpics(state.data);
+      const epicIdSet = new Set(resolvedEpics.map((e) => e.id));
+      const sprints = (state.data?.sprints || []).filter((s) => state.sprint === "ALL" || s.id === state.sprint);
+      const epics = resolvedEpics.filter((e) => state.epic === "ALL" || e.id === state.epic);
+      const progressCard = (title, id, status, sub, items) => {
+        const leaves = leafTickets(items);
+        const pts = leaves.reduce((s, t) => s + (Number(t.points) || 0), 0);
+        const done = leaves.filter((t) => t.status === "DONE").reduce((s, t) => s + (Number(t.points) || 0), 0);
+        const pct = pts ? Math.round((done / pts) * 100) : 0;
+        return `<div class="panel">
+          <h3><span>${esc(id)}: ${esc(title)}</span><span class="status-pill ${esc(status)}">${esc(status)}</span></h3>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${esc(sub || "")}</div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <div style="font-size:12px;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:10px;">
+            <span>${items.length} tickets</span><span>${done} / ${pts} pts (${pct}%)</span>
+          </div>
+          <div class="chip-list">${items.map((t) => `<span class="text-chip" style="cursor:pointer;" data-ticket-id="${esc(t.id)}"><span class="status-pill ${esc(t.status)}" style="margin-right:6px;">${esc(t.status)}</span>${esc(t.id)} (${esc(t.points ?? "?")}pt)</span>`).join("")}</div>
+        </div>`;
+      };
+      const gates = state.data?.gates || [];
+      return `
+        ${gates.length ? `<h3>Stage Gates (G-1 → G-5)</h3><div class="tags" style="margin-bottom:14px;">${gates.map((g) => `<span class="status-pill ${g.status === "PASSED" ? "PASS" : g.status === "FAILED" ? "GAP" : "SKIPPED"}">${esc(g.id)}: ${esc(g.name)} (${esc(g.status)})</span>`).join("")}</div>` : ""}
+        <h3>Sprints</h3>
+        <div class="grid-2">${sprints.length ? sprints.map((s) => progressCard(s.name, s.id, s.status, s.goal, allTickets.filter((t) => t.type !== "epic" && t.sprintId === s.id))).join("") : `<div class="empty">No sprints defined yet.</div>`}</div>
+        <h3>Epics</h3>
+        <div class="grid-2">${epics.length ? epics.map((e) => progressCard(e.title, e.id, e.status, e.sprintId ? `Sprint: ${e.sprintId}` : "Backlog", allTickets.filter((t) => t.type !== "epic" && ticketEpicId(t, epicIdSet) === e.id))).join("") : `<div class="empty">No epics defined yet.</div>`}</div>
+      `;
+    }
+
+    function renderAudit() {
+      const rules = state.data?.rulesMatrix || [];
+      const findings = state.data?.findings || [];
+      return `
+        <h3>Rule Enforcement Matrix (Docs vs CI)</h3>
+        <table><thead><tr><th>ID</th><th>Rule</th><th>Source</th><th>In CI?</th><th>Occurrences</th><th>Status</th><th>Ticket</th></tr></thead>
+        <tbody>${rules.map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.rule)}</td><td>${esc(r.source)}</td><td>${r.enforcedInCi ? "Yes" : "No"}</td><td>${esc(r.occurrences)}</td><td><span class="status-pill ${esc(r.status)}">${esc(r.status)}</span></td><td>${esc(r.ticketId || "-")}</td></tr>`).join("")}</tbody></table>
+        <h3>Architecture, AI Pipeline &amp; Security Findings</h3>
+        <table><thead><tr><th>ID</th><th>Area</th><th>Finding &amp; Impact</th><th>Occurrences</th><th>Horizon</th><th>Status</th><th>Ticket</th></tr></thead>
+        <tbody>${findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.area)}</td><td>${esc(f.finding)}${f.impact ? `<br><small style="color:var(--warn)">Impact: ${esc(f.impact)}</small>` : ""}${f.location ? `<br><small style="color:var(--muted)">${esc(f.location)}</small>` : ""}</td><td>${esc(f.occurrences)}</td><td>${esc(f.horizon)}</td><td><span class="status-pill ${esc(f.status)}">${esc(f.status)}</span></td><td>${esc(f.ticketId || "-")}</td></tr>`).join("")}</tbody></table>
+      `;
+    }
+
+    function render() {
+      if (!state.data) return;
+      const tickets = filteredTickets();
+      renderStats(tickets);
+      const el = document.getElementById("content");
+      if (state.view === "scrum") el.innerHTML = renderScrum(tickets);
+      else if (state.view === "linear") el.innerHTML = renderLinear(tickets);
+      else if (state.view === "epics") el.innerHTML = renderEpicsAndSprints();
+      else el.innerHTML = renderAudit();
+    }
+
+    async function refreshLedger() {
+      if (state.fileHandle) {
+        const file = await state.fileHandle.getFile();
+        loadJson(JSON.parse(await file.text()));
+        return true;
+      }
+      if (location.protocol !== "file:") {
+        try {
+          const res = await fetch(`./ledger.json?t=${Date.now()}`, { cache: "no-store" });
+          if (res.ok) { loadJson(await res.json()); return true; }
+        } catch {}
+      }
+      return new Promise((resolve) => {
+        const prev = document.getElementById("ledger-data-script");
+        if (prev) prev.remove();
+        window.__LEDGER_DATA__ = null;
+        const s = document.createElement("script");
+        s.id = "ledger-data-script";
+        s.src = `./ledger-data.js?t=${Date.now()}`;
+        s.onload = () => { if (window.__LEDGER_DATA__) { loadJson(window.__LEDGER_DATA__); resolve(true); } else resolve(false); };
+        s.onerror = () => resolve(false);
+        document.body.appendChild(s);
+      });
+    }
+
+    document.querySelectorAll(".view-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".view-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.view = btn.dataset.view;
+        render();
+      });
+    });
+    document.getElementById("sprint-filter").addEventListener("change", (e) => { state.sprint = e.target.value; render(); });
+    document.getElementById("epic-filter").addEventListener("change", (e) => { state.epic = e.target.value; render(); });
+    document.getElementById("reload-btn").addEventListener("click", refreshLedger);
+    document.getElementById("auto-refresh").addEventListener("change", (e) => {
+      clearInterval(state.timer);
+      if (e.target.checked) state.timer = setInterval(refreshLedger, 3000);
+    });
+    document.addEventListener("click", (e) => {
+      const lbTarget = e.target.closest("[data-lightbox-src]");
+      if (lbTarget) {
+        openLightbox(lbTarget.dataset.lightboxSrc, lbTarget.dataset.lightboxLabel || "");
+        return;
+      }
+      const target = e.target.closest("[data-ticket-id]");
+      if (target) openModal(target.dataset.ticketId);
+    });
+    document.querySelectorAll("dialog").forEach((d) => {
+      d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+    });
+    document.getElementById("pick-file-btn").addEventListener("click", async (e) => {
+      if (window.showOpenFilePicker) {
+        e.preventDefault();
+        try {
+          const [handle] = await window.showOpenFilePicker({ types: [{ description: "JSON", accept: { "application/json": [".json"] } }] });
+          if (handle) { state.fileHandle = handle; await refreshLedger(); }
+        } catch (err) {
+          if (err?.name !== "AbortError") console.error(err);
+        }
+      }
+    });
+    document.getElementById("file-input").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (file) file.text().then((txt) => loadJson(JSON.parse(txt)));
+    });
+
+    refreshLedger().then((ok) => {
+      if (!ok && !state.data) {
+        document.getElementById("content").innerHTML = `<div class="empty">No ledger data loaded. Run <code>node .cto-kit/scripts/sync-ledger.mjs</code> or click <strong>Open ledger.json</strong> above.</div>`;
+      }
+    });
+  </script>
+</body>
+</html>

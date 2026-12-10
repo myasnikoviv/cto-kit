@@ -1,0 +1,2214 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CTO HITL Interactive Questionnaire</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    :root {
+      --cto-bg: #0b0f17;
+      --cto-surface: #121826;
+      --cto-surface2: #182135;
+      --cto-border: #24304a;
+      --cto-accent: #5b9cf6;
+      --cto-pass: #22c55e;
+      --cto-warn: #f59e0b;
+      --cto-danger: #ef4444;
+      --cto-muted: #93a4c3;
+    }
+    body {
+      background: var(--cto-bg);
+      color: #e6edf7;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      padding-bottom: 104px;
+    }
+    .navbar-cto {
+      background: rgba(11, 15, 23, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--cto-border);
+    }
+    .card-cto {
+      background: var(--cto-surface);
+      border: 1px solid var(--cto-border);
+      border-radius: 12px;
+    }
+    .card-cto .card-header {
+      background: var(--cto-surface2);
+      border-bottom: 1px solid var(--cto-border);
+      border-top-left-radius: 11px;
+      border-top-right-radius: 11px;
+    }
+    .option-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--cto-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .option-card:hover {
+      border-color: var(--cto-accent);
+      background: rgba(91, 156, 246, 0.06);
+    }
+    .option-card.selected {
+      border-color: var(--cto-accent);
+      background: rgba(91, 156, 246, 0.13);
+      box-shadow: 0 0 0 1px rgba(91, 156, 246, 0.35);
+    }
+    .ticket-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82em;
+      font-weight: 600;
+      text-decoration: none;
+      background: rgba(91, 156, 246, 0.16);
+      color: #93c5fd;
+      border: 1px solid rgba(91, 156, 246, 0.35);
+    }
+    .ticket-link:hover {
+      background: rgba(91, 156, 246, 0.28);
+      color: #fff;
+    }
+    .file-link {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85em;
+      color: #67e8f9;
+      text-decoration: underline dotted;
+    }
+    .mermaid-wrap {
+      background: #090d14;
+      border: 1px solid var(--cto-border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+    }
+    .mermaid-caption {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-left: 3px solid var(--cto-accent);
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 6px;
+      font-size: 0.88rem;
+      color: #cbd5e1;
+    }
+    .gallery-thumb {
+      cursor: zoom-in;
+      border: 1px solid var(--cto-border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #090d14;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .gallery-thumb:hover {
+      transform: translateY(-2px);
+      border-color: var(--cto-accent);
+    }
+    .gallery-thumb img {
+      width: 100%;
+      height: 160px;
+      object-fit: cover;
+      display: block;
+    }
+    .mic-btn {
+      min-width: 42px;
+    }
+    .mic-btn.recording {
+      background: var(--cto-danger) !important;
+      border-color: var(--cto-danger) !important;
+      color: #fff !important;
+      animation: pulse-rec 1.1s infinite;
+    }
+    @keyframes pulse-rec {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    }
+    .sticky-submit-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 1030;
+      background: rgba(11, 15, 23, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--cto-border);
+      padding: 12px 16px;
+    }
+    dialog.lightbox-dialog {
+      background: #0b0f17;
+      color: #e6edf7;
+      border: 1px solid var(--cto-border);
+      border-radius: 12px;
+      max-width: 92vw;
+      max-height: 92vh;
+      padding: 16px;
+    }
+    dialog.lightbox-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.78);
+    }
+    dialog.lightbox-dialog img {
+      max-width: 86vw;
+      max-height: 78vh;
+      display: block;
+      margin: 0 auto;
+      border-radius: 8px;
+    }
+    .muted-label {
+      color: var(--cto-muted);
+      font-size: 0.85rem;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-cto sticky-top px-3 py-2">
+    <div class="container-xl d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <span class="fw-bold fs-6" id="navTitle">CTO HITL Questionnaire</span>
+        <span class="badge text-bg-primary mono" id="navGate"></span>
+        <span class="badge text-bg-secondary mono" id="navKind"></span>
+        <span class="badge text-bg-dark border border-secondary mono" id="navChallenge"></span>
+        <span class="badge text-bg-info text-dark" id="navOwner"></span>
+      </div>
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <a href="cto-journal.html" class="btn btn-sm btn-outline-secondary" data-i18n="navJournal">Journal</a>
+        <a href="ledger-viewer.html" class="btn btn-sm btn-outline-secondary" data-i18n="navLedger">Ledger</a>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Language">
+          <button type="button" class="btn btn-outline-info" id="langEnBtn">EN</button>
+          <button type="button" class="btn btn-outline-info" id="langRuBtn">RU</button>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#dictationModal" id="dictationConfigBtn">
+          🎙️ <span id="dictationStatusLabel">Web Speech (RU)</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container-xl my-4">
+    <div id="submitSuccessAlert" class="alert alert-success d-none mb-4" role="alert">
+      <div class="d-flex justify-content-between align-items-start gap-3">
+        <div>
+          <h5 class="alert-heading mb-1" id="submitSuccessTitle">Answers saved!</h5>
+          <p class="mb-2 small" id="submitSuccessBody"></p>
+          <div class="mono small bg-dark bg-opacity-50 p-2 rounded border border-success border-opacity-25" id="submitNextCmd"></div>
+        </div>
+        <button type="button" class="btn-close" aria-label="Close" onclick="document.getElementById('submitSuccessAlert').classList.add('d-none')"></button>
+      </div>
+    </div>
+
+    <div id="contextSection" class="mb-4"></div>
+    <div id="visualsSection" class="mb-4"></div>
+    <form id="hitlForm" novalidate>
+      <div id="questionsSection" class="d-flex flex-column gap-3 mb-4"></div>
+      <div id="assumptionsSection" class="mb-4"></div>
+      <div id="outcomeNotesSection" class="mb-4"></div>
+    </form>
+  </main>
+
+  <div class="sticky-submit-bar">
+    <div class="container-xl d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="small muted-label">
+        <span id="submitModeBadge" class="badge text-bg-dark border border-secondary me-2">File Mode</span>
+        <span id="progressSummary"></span>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="resetBtn" data-i18n="btnReset">Reset Defaults</button>
+        <button type="button" class="btn btn-sm btn-outline-info" id="copyChatBtn" data-i18n="btnCopyChat">Copy Reply for Chat</button>
+        <button type="button" class="btn btn-sm btn-primary fw-semibold px-3" id="submitBtn" data-i18n="btnSubmit">Submit &amp; Save Answers</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dictation Settings Modal -->
+  <div class="modal fade" id="dictationModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content bg-dark border-secondary">
+        <div class="modal-header border-secondary">
+          <h5 class="modal-title" data-i18n="dictTitle">Voice Dictation Settings</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold" data-i18n="dictEngine">Dictation Engine</label>
+            <select class="form-select" id="dictEngineSelect">
+              <option value="webspeech">Browser Web Speech API (Built-in, zero setup)</option>
+              <option value="whisper">Local Whisper HTTP Endpoint (MediaRecorder → POST)</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold" data-i18n="dictLang">Recognition Language</label>
+            <select class="form-select" id="dictLangSelect">
+              <option value="ru-RU">Русский (ru-RU)</option>
+              <option value="en-US">English (en-US)</option>
+            </select>
+          </div>
+          <div class="mb-2 d-none" id="whisperUrlGroup">
+            <label class="form-label fw-semibold" for="whisperUrlInput">Local Whisper Endpoint URL</label>
+            <input type="url" class="form-control mono" id="whisperUrlInput" placeholder="http://127.0.0.1:8765/transcribe" />
+            <div class="form-text text-secondary">
+              Accepts multipart/form-data (<code>file</code> + <code>language</code>) and returns JSON <code>{"text":"..."}</code> (compatible with local Whisper servers, whisper.cpp <code>/inference</code>, or OpenAI-compatible <code>/v1/audio/transcriptions</code>).
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-secondary">
+          <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal" id="saveDictationBtn" data-i18n="btnSave">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ticket Preview Modal -->
+  <div class="modal fade" id="ticketPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content bg-dark border-secondary">
+        <div class="modal-header border-secondary">
+          <div class="d-flex align-items-center flex-wrap gap-2">
+            <span class="badge text-bg-primary mono" id="tpId"></span>
+            <h5 class="modal-title mb-0 fs-6" id="tpTitle"></h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="tpBody"></div>
+        <div class="modal-footer border-secondary d-flex justify-content-between">
+          <span class="small text-secondary" id="tpMeta"></span>
+          <div class="d-flex gap-2">
+            <a href="ledger-viewer.html" target="_blank" class="btn btn-sm btn-outline-info" id="tpOpenLedgerBtn">Open in Ledger Viewer ↗</a>
+            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox Dialog -->
+  <dialog id="lightboxDialog" class="lightbox-dialog">
+    <div class="d-flex justify-content-between align-items-center mb-2 gap-3">
+      <span id="lightboxCaption" class="small fw-semibold"></span>
+      <button type="button" class="btn btn-sm btn-outline-light" onclick="document.getElementById('lightboxDialog').close()">✕</button>
+    </div>
+    <img id="lightboxImg" src="" alt="" />
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    window.__HITL_DATA__ = {
+  "project": "voice-lab",
+  "repoFileBase": "file:///Users/myasnikoviv/development/live-session/voice-lab",
+  "gateId": "G-2",
+  "kind": "tech-design",
+  "round": 1,
+  "challengeId": "HITL-G-2-TECH-DESIGN-3042",
+  "requestedAt": "2026-12-10T14:45:24.159Z",
+  "owner": "human-cto",
+  "defaultLang": "ru",
+  "availableLocales": [
+    "en",
+    "ru"
+  ],
+  "locales": {
+    "en": {
+      "summary": "G-2 Architecture Presentation & CTO Decision Card (D1..D6, As-Is/Proposed/Target Mermaid, Entry Points, SPOFs, ADRs). Awaiting Human CTO decision.",
+      "contextBrief": "Architecture design for Child Memory & Parent Control on voice-lab: zero-dep Node ESM server/ (:8788) with atomic disk FactStore, reusing Worker /llm/v1/chat/completions without worker/ edits, ?parent route, and live VoiceSession reconnect on deletion.",
+      "featuresDraft": [],
+      "grayAreas": [],
+      "diagrams": [
+        {
+          "title": "As-Is Architecture (Current Baseline)",
+          "code": "flowchart LR\n  Child[\"Child Browser (src/App.tsx)\"] --> Pipe[\"VoiceSession (ElevenLabs / Deepgram)\"]\n  Pipe --> Worker[\"worker/index.js (Token + /llm/v1/*)\"]\n  Child --> Scene[\"src/scene/* (rAF, refs only)\"]",
+          "caption": "Current As-Is voice-lab architecture: static React SPA talks to ElevenLabs/Deepgram via Worker-minted short-lived tokens; no server/ or persistent child memory exists."
+        },
+        {
+          "title": "Proposed Sprint Architecture (Now)",
+          "code": "flowchart LR\n  Child[\"Child UI + My Facts (?)\"] -->|REST :8788| Server[\"server/index.mjs (:8788)\"]\n  Parent[\"Parent UI (?parent)\"] -->|Hard-Delete REST| Server\n  Server --> Store[\"server/store.mjs (FactStore -> data/facts.json)\"]\n  Server -->|x-vibe-token| WorkerLlm[\"worker/llm.js (/llm/v1/chat/completions)\"]\n  Child -->|Reconnect w/ updated prompt| Pipe[\"VoiceSession (src/lib/pipeline/*)\"]",
+          "caption": "Proposed Sprint architecture: separate Node server/ (:8788) handles persistent FactStore, LLM extraction & delete-intent matching via existing Worker proxy, and live VoiceSession prompt sync."
+        },
+        {
+          "title": "Target Scale-Up Architecture (Long-Term)",
+          "code": "flowchart LR\n  Web[\"Frontend SPA + Parent Auth\"] --> Edge[\"Cloudflare Worker / BFF\"]\n  Edge --> Db[\"Managed Postgres / D1 (FactStore)\"]\n  Edge --> Queue[\"Async Fact Extractor Queue\"]\n  Queue --> Llm[\"OpenRouter / Gateway + Telemetry\"]",
+          "caption": "Target Scale-Up architecture (moderate horizon, B-009): replaces local JSON FactStore with managed DB (D1/Postgres), adds Parent session auth, and moves extraction to a resilient queue with ErrorReporter."
+        }
+      ],
+      "referenceTables": [
+        {
+          "title": "Entry Points, Trust Boundaries & Weak Spots",
+          "columns": [
+            "Entry Point",
+            "Trust Boundary",
+            "Weak Spot",
+            "Mitigation Now"
+          ],
+          "rows": [
+            [
+              "server/index.mjs HTTP API (/api/facts, /api/facts/:id, /api/facts/delete-batch, /api/memory/utterance)",
+              "Browser SPA -> Local Node server/ (:8788)",
+              "Unauthenticated endpoints by v1 requirement + untrusted child utterances sent to LLM",
+              "Strict CORS allowlist (localhost/127.0.0.1 + configured frontend origins), 32 KB body cap, strict JSON schema parsing of LLM output, and zero raw stack/secret responses"
+            ],
+            [
+              "server/llm.mjs -> Worker /llm/v1/chat/completions",
+              "Local server/ -> Existing Cloudflare Worker LLM Proxy",
+              "Upstream Worker timeouts, 401/402/429 budget/rate limits, or malformed LLM JSON",
+              "10s AbortController timeout, strict JSON validation with safe empty fallback (fail-open for voice chat), never logging x-vibe-token or child fact text"
+            ],
+            [
+              "src/Parent.tsx (?parent) & src/scene/MemoryPanel.tsx",
+              "React UI -> server/ REST API & VoiceSession",
+              "Mid-session race between delete and active VoiceSession audio/context",
+              "Sequential generationRef guard on VoiceSession reconnect + explicit ambiguous-delete confirmation state before batch erasure"
+            ]
+          ]
+        },
+        {
+          "title": "SPOFs, Bottlenecks & Scale-Up Seams",
+          "columns": [
+            "Component (Now)",
+            "Known SPOF / Limit",
+            "Port / Seam",
+            "Target Scale-Up",
+            "Migration Trigger"
+          ],
+          "rows": [
+            [
+              "server/store.mjs (atomic JSON file in server/data/facts.json)",
+              "Single-process in-memory queue + local disk file cannot serve multi-instance replicas",
+              "FactStore interface ({ list, addMany, deleteIds, clear })",
+              "Managed Postgres / Cloudflare D1 adapter implementing FactStore",
+              "Multi-device parent access or >50 req/s memory writes"
+            ],
+            [
+              "VoiceSession mid-call prompt refresh via disconnect + reconnect",
+              "1-2s audio gap when reconnecting live ElevenLabs/Deepgram session after mid-call deletion",
+              "SessionMemorySync callback in App.tsx",
+              "Server-side conversation context truncation / tool-based memory store when provider APIs support it",
+              "Provider adds mid-session context eviction API"
+            ]
+          ]
+        },
+        {
+          "title": "Existing Repo Capabilities Disposition (Reuse vs Defer)",
+          "columns": [
+            "Capability",
+            "Source Path",
+            "Disposition",
+            "Rationale"
+          ],
+          "rows": [
+            [
+              "OpenRouter LLM Proxy (/llm/v1/chat/completions + LlmBudget DO)",
+              "worker/llm.js",
+              "reuse-now",
+              "Already deployed and accepts server-to-server calls without Origin header, enforcing per-key USD budgets without modifying worker/ or adding cloud accounts."
+            ],
+            [
+              "Non-extractable IndexedDB Token Storage (loadToken)",
+              "src/lib/tokenStore.ts",
+              "reuse-now",
+              "Provides the active interview vibeToken in App.tsx so client calls to server/ can authenticate against the existing Worker LLM proxy."
+            ],
+            [
+              "Query-string Router (pickRoute)",
+              "src/lib/route.ts",
+              "extend-now",
+              "Static GitHub Pages requires query-param routing; adding ?parent matches ?admin and ?bench cleanly."
+            ],
+            [
+              "Design System Tokens & Admin Shell",
+              "src/scene/tokens.css & src/admin.css",
+              "reuse-now",
+              "Shared CSS variables ensure ?parent and My Facts match light/dark themes and focus accessibility."
+            ],
+            [
+              "VoiceSession Lifecycle & SYSTEM_PROMPT Handshake",
+              "src/lib/pipeline/agentSession.ts & deepgramSession.ts",
+              "extend-now",
+              "Extending SessionDeps/persona prompt builder allows injecting remembered facts at session start and reconnecting cleanly on deletion."
+            ]
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "D1",
+          "axis": "architectureOption",
+          "why": "OPT-A delivers deterministic persistence, zero new dependencies, clean FactStore/LlmClient ports, and full worker/ isolation within the 60-90 min budget while preserving a direct scale-up seam to B-009.",
+          "prompt": "Which architecture option should govern this sprint and lay the seam for future scale-up?",
+          "options": [
+            {
+              "id": "OPT-A",
+              "label": "Zero-Dependency Node.js ESM Server (:8788) + Atomic JSON FactStore + Worker LLM Proxy (Recommended)",
+              "pros": "Zero new npm dependencies across both frontend and server/ (uses Node 26 built-in node:http, node:fs, node:crypto); Atomic temp-file + renameSync behind an in-process write queue guarantees durability across server restarts and concurrent writes; Reuses existing Worker /llm/v1/chat/completions with zero edits to worker/ and zero new cloud accounts; Clean FactStore port makes migrating to SQLite/Postgres/D1 trivial in B-009",
+              "cons": "Single-process write queue does not scale across multiple horizontal server replicas without swapping FactStore; Requires forwarding client vibeToken (or VIBE_TOKEN env) to server/ so Worker LlmBudget DO meters LLM extraction calls",
+              "recommended": true
+            },
+            {
+              "id": "OPT-B",
+              "label": "Express + External SQLite/ORM Server Package in server/",
+              "pros": "Built-in SQL query/indexing and middleware ecosystem out of the box",
+              "cons": "Introduces third-party npm packages and native/build complexity into package-lock.json; Increases supply-chain surface and eats into the 60-90 min budget with minimal benefit for a single-profile fact list",
+              "recommended": false
+            }
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "D2",
+          "axis": "techDebtTriage",
+          "why": "Decide which audited tech-debt/security backlog items enter Now vs stay in Next. High-risk deferred notes: undefined (); undefined ().",
+          "prompt": "Confirm tech-debt triage (Now: [none] | Next: [none])?",
+          "options": [
+            "Approve proposed triage: pull [none] into Now and defer [none] to Next (Recommended)",
+            "Pull additional high-risk security items into Now (specify ticket IDs in comment)",
+            "Defer all non-blocking tech debt to Next and keep Now strictly feature-only"
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "D3",
+          "axis": "topologyAndContracts",
+          "why": "Target topology reform is tracked by ticket unlinked.",
+          "prompt": "Approve target directory topology reform plan linked to unlinked?",
+          "options": [
+            "Approve proposed topology plan and enforce accountability via unlinked (Recommended)",
+            "Approve contracts now, defer full directory move in unlinked to next sprint"
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "D4",
+          "axis": "verificationPlan",
+          "why": "Confirm the live E2E / fixture-replay verification plan in .cto-memory/reports/verification-plan.json before G-3 begins.",
+          "prompt": "Approve the verification & testability plan (including offline fixture-replay seams where live third-party keys are unavailable)?",
+          "options": [
+            "Approve verification-plan.json as proposed (Recommended)",
+            "Require adjustments to E2E verification tiers (specify in comment)"
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "D5",
+          "axis": "targetScaleUp",
+          "why": "Choose the long-term Target Scale-Up platform & libraries (Conservative vs Moderate vs Transformative — explicitly showing which repo constraints can be relaxed). Tracked in backlog by B-009 so the approved target never hangs in mid-air.",
+          "prompt": "Which Target Scale-Up architecture horizon should govern our port seams and backlog epic B-009?",
+          "options": [
+            {
+              "id": "T-CONS",
+              "label": "[CONSERVATIVE] Local File Store + Static GitHub Pages — Stack: Node.js http, JSON file store, React SPA | Relaxed repo rules: none (stays within current repo rules)",
+              "pros": "Zero infra cost; Zero runtime dependencies; Trigger: No scale trigger needed; single-device local demo only",
+              "cons": "Single-machine disk state only; No multi-device parent sync",
+              "recommended": false
+            },
+            {
+              "id": "T-MOD",
+              "label": "[MODERATE] Managed Postgres / D1 FactStore + Parent Session Auth + TelemetrySink (Recommended) — Stack: Cloudflare D1 or Postgres, Zod schema DTOs, OpenTelemetry ErrorReporter | Relaxed repo rules: Allow vetted server/telemetry libraries when moving beyond local POC",
+              "pros": "Multi-device persistence and backups; Authenticated parent control & observability; Trigger: Multi-device parent access, >100 concurrent families, or production SLA >99.9%",
+              "cons": "Requires managed DB provisioning and parent login flow",
+              "recommended": true
+            },
+            {
+              "id": "T-TRANS",
+              "label": "[TRANSFORMATIVE] Unified Edge BFF + Durable Workflow Extraction & Managed Vector Memory — Stack: Cloudflare Workflows / Queues, Vector/Semantic Memory Store, RBAC Parent Portal | Relaxed repo rules: Consolidate local server/ and Worker into one managed BFF + relax zero-dependency constraint",
+              "pros": "Sub-100ms semantic recall across thousands of facts; Zero local server process for end users; Trigger: Public multi-tenant SaaS launch with >10k active children and long-horizon conversational memory",
+              "cons": "Higher cloud architecture complexity and migration effort",
+              "recommended": false
+            }
+          ],
+          "recommendedIndex": 1
+        },
+        {
+          "id": "D6",
+          "axis": "aiPipelineStrategy",
+          "why": "Deterministic pre-filters skip empty/filler utterances and enforce strict ID validation + physical erasure, while the LLM node (via Worker /llm/v1/chat/completions) handles semantic fact extraction, PII filtering, and natural-language delete-intent matching to stored bullet IDs. Tokenomics & context-budget controls: Pre-send deterministic filter skips utterances shorter than 4 non-whitespace chars or pure greeting/filler noise; Strict compact JSON output schema with max_tokens capped at 300 and bounded list of max 50 stored facts; Routes exclusively to cheap allowlisted Worker model openai/gpt-4o-mini metered by existing LlmBudget DO.",
+          "prompt": "Approve AI pipeline evaluation & tokenomics strategy (proposed: hybrid-deterministic-and-llm-judge)?",
+          "options": [
+            "Approve proposed strategy: hybrid-deterministic-and-llm-judge (Recommended)",
+            "Upgrade to hybrid (fast deterministic pre-check + async LLM JSON judge reusing existing repo proxy)",
+            "Use deterministic-only (remove any dangling async hooks and log semantic gaps to backlog)"
+          ],
+          "recommendedIndex": 0
+        }
+      ],
+      "assumptions": [
+        {
+          "id": "ADR-001",
+          "statement": "Standalone Zero-Dependency Node ESM Memory Server in server/ — Proposed: Accept (Running server/ on :8788 with Node built-ins (http, fs, crypto) satisfies separate-process startup, zero new npm dependencies, and atomic disk persistence within 60-90 min while preserving FactStore seam for B-009.)"
+        },
+        {
+          "id": "ADR-002",
+          "statement": "Reuse Existing Worker /llm/v1/chat/completions for Fact Extraction & Delete Matching — Proposed: Accept (Avoids adding any new cloud accounts or modifying worker/: server/ forwards the session vibeToken (or VIBE_TOKEN env) to Worker's existing OpenRouter proxy with LlmBudget protection.)"
+        },
+        {
+          "id": "ADR-003",
+          "statement": "Physical Hard-Delete + Automatic VoiceSession Reconnect on Mid-Call Erasure — Proposed: Accept (Legal compliance for children's data requires complete removal from disk, logs, and active LLM context; because VoiceSession injects SYSTEM_PROMPT only at start, reconnecting immediately drops deleted facts from the live conversation.)"
+        }
+      ]
+    },
+    "ru": {
+      "summary": "G-2 Презентация архитектуры и карточка решений CTO (D1..D6, диаграммы As-Is/Proposed/Target, границы доверия, SPOF, ADR). Ожидаем решение CTO.",
+      "contextBrief": "voice-lab объединяет SPA на React 19 + TS 5.7 (src/) и нетронутый Cloudflare Worker (worker/) с уже готовым OpenRouter-прокси (/llm/v1/chat/completions и бюджетом LlmBudget DO). Для персистентной памяти о ребёнке предлагается отдельный zero-dep Node-сервер в server/ (:8788) с атомарным файловым хранилищем (порт FactStore), страница ?parent без авторизации и синхронизация удаления с активной голосовой сессией без новых облачных аккаунтов и без новых runtime-зависимостей на фронте.",
+      "featuresDraft": [],
+      "grayAreas": [],
+      "diagrams": [
+        {
+          "title": "Архитектура As-Is (текущее состояние)",
+          "code": "flowchart LR\n  Child[\"Child Browser (src/App.tsx)\"] --> Pipe[\"VoiceSession (ElevenLabs / Deepgram)\"]\n  Pipe --> Worker[\"worker/index.js (Token + /llm/v1/*)\"]\n  Child --> Scene[\"src/scene/* (rAF, refs only)\"]",
+          "caption": "Текущая архитектура As-Is: статическое SPA на React общается с ElevenLabs/Deepgram через короткоживущие токены Worker; отдельный server/ и память о ребёнке отсутствуют."
+        },
+        {
+          "title": "Предлагаемая архитектура спринта (Now)",
+          "code": "flowchart LR\n  Child[\"Child UI + My Facts (?)\"] -->|REST :8788| Server[\"server/index.mjs (:8788)\"]\n  Parent[\"Parent UI (?parent)\"] -->|Hard-Delete REST| Server\n  Server --> Store[\"server/store.mjs (FactStore -> data/facts.json)\"]\n  Server -->|x-vibe-token| WorkerLlm[\"worker/llm.js (/llm/v1/chat/completions)\"]\n  Child -->|Reconnect w/ updated prompt| Pipe[\"VoiceSession (src/lib/pipeline/*)\"]",
+          "caption": "Предлагаемая архитектура спринта: отдельный Node-сервер server/ (:8788) ведёт персистентный FactStore, извлекает факты и ищет интент удаления через прокси Worker, а фронт переподключает VoiceSession при удалении."
+        },
+        {
+          "title": "Целевая архитектура масштабирования (Target)",
+          "code": "flowchart LR\n  Web[\"Frontend SPA + Parent Auth\"] --> Edge[\"Cloudflare Worker / BFF\"]\n  Edge --> Db[\"Managed Postgres / D1 (FactStore)\"]\n  Edge --> Queue[\"Async Fact Extractor Queue\"]\n  Queue --> Llm[\"OpenRouter / Gateway + Telemetry\"]",
+          "caption": "Целевая архитектура масштабирования (умеренный горизонт, B-009): замена локального JSON-хранилища на управляемую БД (D1/Postgres), авторизация родителя и телеметрия ErrorReporter."
+        }
+      ],
+      "referenceTables": [
+        {
+          "title": "Точки входа, границы доверия и слабые места",
+          "columns": [
+            "Точка входа",
+            "Граница доверия",
+            "Слабое место",
+            "Защита сейчас"
+          ],
+          "rows": [
+            [
+              "HTTP API server/index.mjs (/api/facts, /api/facts/:id, /api/facts/delete-batch, /api/memory/utterance)",
+              "Браузерное SPA -> локальный Node server/ (:8788)",
+              "Открытые маршруты (по ТЗ без auth) и непредсказуемый текст детских реплик",
+              "Жёсткий CORS allowlist, лимит тела 32 КБ, строгая JSON-валидация ответа LLM, запрет возврата стектрейсов и секретов"
+            ],
+            [
+              "server/llm.mjs -> Worker /llm/v1/chat/completions",
+              "Локальный server/ -> существующий Cloudflare Worker LLM Proxy",
+              "Таймауты, 401/402/429 по бюджету ключа или невалидный JSON от модели",
+              "Таймаут 10с через AbortController, безопасный fail-open фоллбэк без падения голоса и без логирования токенов/фактов"
+            ],
+            [
+              "src/Parent.tsx (?parent) и src/scene/MemoryPanel.tsx",
+              "React UI -> REST API server/ и VoiceSession",
+              "Гонка между удалением факта и активным переподключением VoiceSession",
+              "Последовательный generationRef-гард на рестарт сессии и явное подтверждение при неоднозначном удалении"
+            ]
+          ]
+        },
+        {
+          "title": "SPOF, узкие места и швы масштабирования (Scale-Up Seams)",
+          "columns": [
+            "Компонент (Now)",
+            "SPOF / Лимит",
+            "Порт / Шов",
+            "Целевое масштабирование",
+            "Триггер"
+          ],
+          "rows": [
+            [
+              "server/store.mjs (атомарный JSON-файл в server/data/facts.json)",
+              "Однопроцессная очередь записи на локальный диск не масштабируется на несколько инстансов",
+              "Интерфейс FactStore ({ list, addMany, deleteIds, clear })",
+              "Адаптер управляемой БД Postgres / Cloudflare D1 поверх FactStore",
+              "Доступ с нескольких устройств или >50 записей/сек"
+            ],
+            [
+              "Обновление контекста VoiceSession через stop + start при удалении в активном звонке",
+              "Пауза 1–2с при переподключении сессии ElevenLabs/Deepgram во время разговора",
+              "Колбэк SessionMemorySync в App.tsx",
+              "Серверное редактирование контекста диалога при поддержке провайдером",
+              "Появление API очистки контекста в активной сессии провайдера"
+            ]
+          ]
+        },
+        {
+          "title": "Existing Repo Capabilities Disposition (Reuse vs Defer)",
+          "columns": [
+            "Capability",
+            "Source Path",
+            "Disposition",
+            "Rationale"
+          ],
+          "rows": [
+            [
+              "OpenRouter LLM Proxy (/llm/v1/chat/completions + LlmBudget DO)",
+              "worker/llm.js",
+              "reuse-now",
+              "Already deployed and accepts server-to-server calls without Origin header, enforcing per-key USD budgets without modifying worker/ or adding cloud accounts."
+            ],
+            [
+              "Non-extractable IndexedDB Token Storage (loadToken)",
+              "src/lib/tokenStore.ts",
+              "reuse-now",
+              "Provides the active interview vibeToken in App.tsx so client calls to server/ can authenticate against the existing Worker LLM proxy."
+            ],
+            [
+              "Query-string Router (pickRoute)",
+              "src/lib/route.ts",
+              "extend-now",
+              "Static GitHub Pages requires query-param routing; adding ?parent matches ?admin and ?bench cleanly."
+            ],
+            [
+              "Design System Tokens & Admin Shell",
+              "src/scene/tokens.css & src/admin.css",
+              "reuse-now",
+              "Shared CSS variables ensure ?parent and My Facts match light/dark themes and focus accessibility."
+            ],
+            [
+              "VoiceSession Lifecycle & SYSTEM_PROMPT Handshake",
+              "src/lib/pipeline/agentSession.ts & deepgramSession.ts",
+              "extend-now",
+              "Extending SessionDeps/persona prompt builder allows injecting remembered facts at session start and reconnecting cleanly on deletion."
+            ]
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "D1",
+          "axis": "architectureOption",
+          "why": "OPT-A обеспечивает надёжное персистентное хранение, ноль новых зависимостей, чёткие порты FactStore/LlmClient и полную нетронутость worker/ в бюджете 60–90 минут с прямым путём масштабирования к B-009.",
+          "prompt": "Какой вариант архитектуры утверждаем для этого спринта и будущего масштабирования?",
+          "options": [
+            {
+              "id": "OPT-A",
+              "label": "Zero-Dependency Node.js ESM сервер (:8788) + атомарный JSON FactStore + прокси Worker LLM (Рекомендуется)",
+              "pros": "Ноль новых npm-зависимостей на фронте и в server/ (только встроенные node:http, node:fs, node:crypto); Атомарная запись (temp-файл + renameSync через последовательную очередь) гарантирует сохранность при рестарте и гонках; Переиспользует существующий /llm/v1/chat/completions в Worker без правок worker/ и без новых облачных аккаунтов; Чистый интерфейс FactStore позволяет легко перейти на Postgres/D1 в B-009",
+              "cons": "Локальная очередь записи рассчитана на один инстанс server/ (для нескольких реплик потребуется внешняя БД); Для LLM-вызовов server/ использует vibeToken сессии (или переменную окружения VIBE_TOKEN)",
+              "recommended": true
+            },
+            {
+              "id": "OPT-B",
+              "label": "Сервер на Express + внешние пакеты SQLite/ORM в server/",
+              "pros": "Готовые SQL-индексы и экосистема middleware из коробки",
+              "cons": "Добавляет сторонние npm-зависимости и нативную сборку в lockfile; Увеличивает поверхность цепочки поставок и тратит бюджет 60–90 минут без выигрыша для одного профиля",
+              "recommended": false
+            }
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "D2",
+          "axis": "techDebtTriage",
+          "why": "Decide which audited tech-debt/security backlog items enter Now vs stay in Next. High-risk deferred notes: undefined (); undefined ().",
+          "prompt": "Confirm tech-debt triage (Now: [none] | Next: [none])?",
+          "options": [
+            "Approve proposed triage: pull [none] into Now and defer [none] to Next (Recommended)",
+            "Pull additional high-risk security items into Now (specify ticket IDs in comment)",
+            "Defer all non-blocking tech debt to Next and keep Now strictly feature-only"
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "D3",
+          "axis": "topologyAndContracts",
+          "why": "Target topology reform is tracked by ticket unlinked.",
+          "prompt": "Approve target directory topology reform plan linked to unlinked?",
+          "options": [
+            "Approve proposed topology plan and enforce accountability via unlinked (Recommended)",
+            "Approve contracts now, defer full directory move in unlinked to next sprint"
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "D4",
+          "axis": "verificationPlan",
+          "why": "Confirm the live E2E / fixture-replay verification plan in .cto-memory/reports/verification-plan.json before G-3 begins.",
+          "prompt": "Approve the verification & testability plan (including offline fixture-replay seams where live third-party keys are unavailable)?",
+          "options": [
+            "Approve verification-plan.json as proposed (Recommended)",
+            "Require adjustments to E2E verification tiers (specify in comment)"
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "D5",
+          "axis": "targetScaleUp",
+          "why": "Выберите долгосрочную целевую архитектуру (Консервативная vs Умеренная vs Сильная переделка — с явным перечнем правил репо, которые снимаются). Зафиксировано в бэклоге, чтобы целевой план не повис в воздухе.",
+          "prompt": "Какой горизонт целевой Scale-Up архитектуры утверждаем для портов и эпика в бэклоге?",
+          "options": [
+            {
+              "id": "T-CONS",
+              "label": "Локальное файловое хранилище + статический GitHub Pages — Снимаемые правила репо: нет (в рамках текущих правил)",
+              "pros": "Нулевые затраты на инфраструктуру; Ноль внешних зависимостей",
+              "cons": "Состояние привязано к одному локальному диску; Нет синхронизации между устройствами родителя",
+              "recommended": false
+            },
+            {
+              "id": "T-MOD",
+              "label": "Управляемая БД Postgres / D1 FactStore + авторизация родителя + TelemetrySink (Рекомендуется) (Рекомендуется) — Снимаемые правила репо: нет (в рамках текущих правил)",
+              "pros": "Мульти-устройства и резервные копии; Защищённый вход для родителя и наблюдаемость",
+              "cons": "Требует провизионирования БД и сценария входа родителя",
+              "recommended": true
+            },
+            {
+              "id": "T-TRANS",
+              "label": "Единый Edge BFF + очереди извлечения фактов + векторная память — Снимаемые правила репо: нет (в рамках текущих правил)",
+              "pros": "Семантический поиск по тысячам фактов <100 мс; Не нужен локальный server/ у пользователя",
+              "cons": "Выше сложность облачной инфраструктуры и миграции",
+              "recommended": false
+            }
+          ],
+          "recommendedIndex": 1
+        },
+        {
+          "id": "D6",
+          "axis": "aiPipelineStrategy",
+          "why": "Deterministic pre-filters skip empty/filler utterances and enforce strict ID validation + physical erasure, while the LLM node (via Worker /llm/v1/chat/completions) handles semantic fact extraction, PII filtering, and natural-language delete-intent matching to stored bullet IDs. Tokenomics & context-budget controls: Pre-send deterministic filter skips utterances shorter than 4 non-whitespace chars or pure greeting/filler noise; Strict compact JSON output schema with max_tokens capped at 300 and bounded list of max 50 stored facts; Routes exclusively to cheap allowlisted Worker model openai/gpt-4o-mini metered by existing LlmBudget DO.",
+          "prompt": "Approve AI pipeline evaluation & tokenomics strategy (proposed: hybrid-deterministic-and-llm-judge)?",
+          "options": [
+            "Approve proposed strategy: hybrid-deterministic-and-llm-judge (Recommended)",
+            "Upgrade to hybrid (fast deterministic pre-check + async LLM JSON judge reusing existing repo proxy)",
+            "Use deterministic-only (remove any dangling async hooks and log semantic gaps to backlog)"
+          ],
+          "recommendedIndex": 0
+        }
+      ],
+      "assumptions": [
+        {
+          "id": "ADR-001",
+          "statement": "Отдельный Node ESM сервер памяти без внешних зависимостей в server/ — Предложение: Принять (Запуск server/ на порту 8788 на встроенных модулях Node (http, fs, crypto) закрывает требование отдельного запуска, ноль новых зависимостей и надёжное хранение на диске в бюджете 60–90 минут с чистым портом FactStore для B-009.)"
+        },
+        {
+          "id": "ADR-002",
+          "statement": "Переиспользование Worker /llm/v1/chat/completions для извлечения фактов и поиска удаления — Предложение: Принять (Позволяет обойтись без новых облачных аккаунтов и без изменений в worker/: server/ передаёт токен сессии (или VIBE_TOKEN) в существующий OpenRouter-прокси Worker с контролем бюджета LlmBudget.)"
+        },
+        {
+          "id": "ADR-003",
+          "statement": "Физическое удаление + автоматический реконнект VoiceSession при удалении в диалоге — Предложение: Принять (Юридические требования к удалению детских данных требуют полного стирания без следов в БД, логах и активном контексте; поскольку SYSTEM_PROMPT задаётся только на старте сессии, реконнект мгновенно исключает удалённый факт.)"
+        }
+      ]
+    }
+  },
+  "tickets": {
+    "T-001": {
+      "id": "T-001",
+      "title": "Audit: Code, CI & ATL",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-1",
+      "type": "audit",
+      "parentId": "",
+      "owner": "",
+      "description": "Verify baseline tests/build/npm audit across src/ and worker/, extract 100% Docs vs CI rulesMatrix, and synthesize/commit native Vitest ATL tests in src/architecture.test.ts.",
+      "scope": [
+        "Baseline vitest & tsc/vite build & npm audit",
+        "Docs vs CI rulesMatrix extraction",
+        "Native Vitest ATL covering src/ and worker/"
+      ],
+      "acceptanceCriteria": [
+        "src/architecture.test.ts exists, contains executable assertions, and passes npm test",
+        "ATL test fails when a documented invariant is intentionally violated (revert-failure verified)",
+        "src/architecture.test.ts committed on feature branch and baselineSha recorded"
+      ],
+      "artifacts": [
+        "src/architecture.test.ts"
+      ]
+    },
+    "T-002": {
+      "id": "T-002",
+      "title": "Audit: Docs, DX, UI System & Deploy",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-1",
+      "type": "audit",
+      "parentId": "",
+      "owner": "",
+      "description": "Audit documentation across 5 doc-audit axes, CI/CD & Git governance, UI & Design System tokens/stylesheets, strictness/anti-patterns, and reusable repo capabilities into .cto-memory/shared/project-context.md.",
+      "scope": [
+        "All code roots mapping (src/, worker/, tools/, docs/)",
+        "5-axis doc-audit & docs-vs-code drift",
+        "UI & Design System, Git & CI/CD Governance, Reusable Repo Capabilities"
+      ],
+      "acceptanceCriteria": [
+        ".cto-memory/shared/project-context.md documents Code Roots, CI/Supply-Chain, Documentation, Strictness/Anti-Pattern, UI & Design System, Git & CI/CD Governance, and Reusable Repo Capabilities"
+      ],
+      "artifacts": [
+        ".cto-memory/shared/project-context.md"
+      ]
+    },
+    "T-003": {
+      "id": "T-003",
+      "title": "Audit: Security, Privacy & AI Boundaries",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-1",
+      "type": "audit",
+      "parentId": "",
+      "owner": "",
+      "description": "Audit worker auth/origin guards, IndexedDB tokenStore, PII/transcript privacy, AI pipeline separation/tokenomics, and observability/error reporting into .cto-memory/reports/audit-security.md.",
+      "scope": [
+        "worker/ auth, origin guard, rate/budget limits, proxy endpoints",
+        "Client tokenStore & adminKeys security",
+        "AI pipeline separation, tokenomics, observability & privacy compliance"
+      ],
+      "acceptanceCriteria": [
+        ".cto-memory/reports/audit-security.md written (>= 60 chars) with grounded findings linked to ledger tickets"
+      ],
+      "artifacts": [
+        ".cto-memory/reports/audit-security.md"
+      ]
+    },
+    "B-001": {
+      "id": "B-001",
+      "title": "Resolve ws high-severity advisory & add CI npm audit gate",
+      "status": "BACKLOG",
+      "priority": "P1",
+      "points": 1,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-001",
+      "owner": "",
+      "description": "Update ws (GHSA-37g9-w4hg-h9qr) via npm audit fix / lockfile update and add npm audit --audit-level=high to .github/workflows/ci.yml.",
+      "scope": [
+        "Resolve ws advisory GHSA-37g9-w4hg-h9qr in package-lock.json",
+        "Add npm audit --audit-level=high step to .github/workflows/ci.yml"
+      ],
+      "acceptanceCriteria": [
+        "npm audit --audit-level=high exits 0",
+        "npm test and npm run build pass"
+      ],
+      "artifacts": []
+    },
+    "B-002": {
+      "id": "B-002",
+      "title": "Reconcile docs drift for Mouth imports, bench/scripts, and LLM proxy",
+      "status": "BACKLOG",
+      "priority": "P1",
+      "points": 1,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-002",
+      "owner": "",
+      "description": "Update docs/conventions.md, README.md, and docs/pipeline.md so Mouth DSP imports, src/bench/, scripts/audit-keys.mjs, and /llm/v1/* proxy contracts are accurately documented.",
+      "scope": [
+        "Clarify Mouth.tsx pure DSP imports in docs/conventions.md",
+        "Document src/bench/ and scripts/audit-keys.mjs in README.md",
+        "Document /llm/v1/* OpenRouter proxy & LlmBudget contract in docs/pipeline.md"
+      ],
+      "acceptanceCriteria": [
+        "All 5 doc-audit axes score PASS with zero stale module/boundary claims"
+      ],
+      "artifacts": []
+    },
+    "B-003": {
+      "id": "B-003",
+      "title": "Introduce vendor-free ErrorReporter & TelemetrySink port",
+      "status": "BACKLOG",
+      "priority": "P1",
+      "points": 2,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-003",
+      "owner": "",
+      "description": "Add a lightweight PII-scrubbed ErrorReporter / TelemetrySink interface for runtime errors, EventBus listener failures, and session/token failures.",
+      "scope": [
+        "Define vendor-free ErrorReporter & TelemetrySink interfaces",
+        "Scrub tokens/emails/secrets before reporting runtime failures"
+      ],
+      "acceptanceCriteria": [
+        "Runtime and EventBus errors flow through ErrorReporter without exposing tokens or PII",
+        "Unit tests prove scrubbing and failure capture"
+      ],
+      "artifacts": []
+    },
+    "B-004": {
+      "id": "B-004",
+      "title": "Decompose oversized modules (>350 LOC) into focused units",
+      "status": "BACKLOG",
+      "priority": "P2",
+      "points": 2,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-001",
+      "owner": "",
+      "description": "Split src/App.tsx (387 LOC), src/lib/pipeline/deepgramSession.ts (382 LOC), and worker/index.js (363 LOC) below 350 LOC and remove from LEGACY_LOC_ALLOWLIST.",
+      "scope": [
+        "Extract cohesive helpers from App.tsx, deepgramSession.ts, and worker/index.js",
+        "Clear LEGACY_LOC_ALLOWLIST in src/architecture.test.ts"
+      ],
+      "acceptanceCriteria": [
+        "All production modules <= 350 LOC and LEGACY_LOC_ALLOWLIST is empty"
+      ],
+      "artifacts": []
+    },
+    "B-005": {
+      "id": "B-005",
+      "title": "Add JSDoc checkJs for worker/scripts and tighten tsconfig unused flags",
+      "status": "BACKLOG",
+      "priority": "P2",
+      "points": 1,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-001",
+      "owner": "",
+      "description": "Enable checkJs type-checking for worker/ and scripts/ and turn on noUnusedLocals/noUnusedParameters in tsconfig.json.",
+      "scope": [
+        "Add checkJs type-checking config covering worker/ and scripts/",
+        "Enable noUnusedLocals and noUnusedParameters in tsconfig.json"
+      ],
+      "acceptanceCriteria": [
+        "tsc -b passes with noUnusedLocals/noUnusedParameters and worker/scripts checkJs clean"
+      ],
+      "artifacts": []
+    },
+    "B-006": {
+      "id": "B-006",
+      "title": "Scrub or hash admin email and IP in worker/signin.js console.warn",
+      "status": "BACKLOG",
+      "priority": "P2",
+      "points": 1,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-003",
+      "owner": "",
+      "description": "Replace raw { email, ip } logging in worker/signin.js:139 with hashed/redacted identifiers matching worker/index.js logRefusal policy.",
+      "scope": [
+        "Redact or hash admin email and IP in worker/signin.js console.warn"
+      ],
+      "acceptanceCriteria": [
+        "worker/signin.js never logs raw admin email or client IP"
+      ],
+      "artifacts": []
+    },
+    "B-007": {
+      "id": "B-007",
+      "title": "Code-split admin/bench routes and vendor SDKs below 500 kB chunk limit",
+      "status": "BACKLOG",
+      "priority": "P3",
+      "points": 1,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-001",
+      "owner": "",
+      "description": "Lazy-load Admin and LipSyncBench routes and configure Rollup manualChunks so vite build stays under the 500 kB chunk warning threshold.",
+      "scope": [
+        "React.lazy split for Admin and LipSyncBench routes",
+        "Optional vendor manualChunks in vite.config.ts"
+      ],
+      "acceptanceCriteria": [
+        "vite build completes with zero >500 kB chunk warnings"
+      ],
+      "artifacts": []
+    },
+    "T-004": {
+      "id": "T-004",
+      "title": "PM Intake Q&A: Child Memory & Parent Control",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-2",
+      "type": "intake",
+      "parentId": "",
+      "owner": "",
+      "description": "Decompose Child Memory & Parent Control brief into features F-1..F-3, scout protocol gray areas, author intake-brief.json (EN + RU), run HITL #2a, and record intake-qa.md before SPEC/ARCHITECTURE.",
+      "scope": [
+        "Decompose child fact extraction, parent deletion page, and child voice/UI deletion",
+        "Author Round 1 intake-brief.json (5-7 targeted questions covering all 5 axes, EN + RU)",
+        "Finalize intake-qa.md after HITL #2a approval"
+      ],
+      "acceptanceCriteria": [
+        ".cto-memory/reports/intake-brief.json passes intake-brief.mjs with full locales.ru",
+        "HITL #2a approved and .cto-memory/reports/intake-qa.md recorded with product-manager -> product-owner -> product-manager handoffs"
+      ],
+      "artifacts": [
+        ".cto-memory/reports/intake-brief.json",
+        ".cto-memory/reports/intake-qa.md"
+      ]
+    },
+    "B-008": {
+      "id": "B-008",
+      "title": "Product Expansion: Multi-child profiles & parent PIN",
+      "status": "BACKLOG",
+      "priority": "P2",
+      "points": 3,
+      "gateId": "",
+      "type": "story",
+      "parentId": "",
+      "owner": "",
+      "description": "Future expansion: support multiple child profiles with optional parent PIN protection and exportable memory audit history.",
+      "scope": [
+        "Multi-child profile switcher and isolated memory namespaces",
+        "Optional parent PIN gate for ?parent route"
+      ],
+      "acceptanceCriteria": [
+        "Parent can switch between child profiles and gate ?parent behind an optional PIN"
+      ],
+      "artifacts": []
+    },
+    "T-005": {
+      "id": "T-005",
+      "title": "Spec Freeze & Interactive HTML Mockups (Child & Parent)",
+      "status": "IN_PROGRESS",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-2",
+      "type": "story",
+      "parentId": "",
+      "owner": "",
+      "description": "Freeze docs/SPEC.md (F-1..F-3, FR-1..FR-7, NFR-1..NFR-6, UC-1..UC-6, AC-1..AC-7, UI Spec) and self-contained interactive HTML mockups for child-memory and parent-facts.",
+      "scope": [
+        "Author docs/SPEC.md with F-1..F-3, FR, NFR, UC-1..UC-6, UI Spec, AC-1..AC-7",
+        "Author self-contained interactive HTML mockups in .cto-memory/reports/mockups/"
+      ],
+      "acceptanceCriteria": [
+        "docs/SPEC.md covers all features, use cases, edge cases, and AC scenarios",
+        "Both interactive HTML mockups open cleanly via file:// with interactive state toggles"
+      ],
+      "artifacts": []
+    },
+    "T-006": {
+      "id": "T-006",
+      "title": "Architecture, CTO Decision Card & Contracts Lock",
+      "status": "IN_PROGRESS",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-2",
+      "type": "task",
+      "parentId": "",
+      "owner": "",
+      "description": "Author .cto-memory/reports/tech-decision-brief.json (D1..D6, As-Is/Proposed/Target Mermaid, Entry Points, SPOFs, ADRs, EN+RU) for Human CTO review, then freeze docs/ARCHITECTURE.md, docs/adr/*, and .cto-memory/shared/contracts.md.",
+      "scope": [
+        "Author tech-decision-brief.json for HITL #2b",
+        "Freeze docs/ARCHITECTURE.md, ADRs, and .cto-memory/shared/contracts.md after CTO approval"
+      ],
+      "acceptanceCriteria": [
+        "tech-decision-brief.json passes tech-decision-brief.mjs with full locales.ru",
+        "docs/ARCHITECTURE.md and .cto-memory/shared/contracts.md frozen after CTO sign-off"
+      ],
+      "artifacts": []
+    },
+    "T-007": {
+      "id": "T-007",
+      "title": "Test Strategy & Edge-Case Audit",
+      "status": "TODO",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-2",
+      "type": "task",
+      "parentId": "",
+      "owner": "",
+      "description": "Audit existing tests and propose synthetic verification harnesses in .cto-memory/reports/verification-plan.json for HITL #2c before G-3 implementation.",
+      "scope": [
+        "Audit existing Vitest tests across src/ and worker/",
+        "Author .cto-memory/reports/verification-plan.json covering server/, memoryClient, Parent UI, and voice delete flows"
+      ],
+      "acceptanceCriteria": [
+        ".cto-memory/reports/verification-plan.json passes verification-plan.mjs and is approved at HITL #2c"
+      ],
+      "artifacts": []
+    },
+    "B-009": {
+      "id": "B-009",
+      "title": "Target Scale-Up Epic: Managed DB, BFF Auth & Observability",
+      "status": "BACKLOG",
+      "priority": "P2",
+      "points": 5,
+      "gateId": "",
+      "type": "epic",
+      "parentId": "",
+      "owner": "",
+      "description": "Target Scale-Up architecture (moderate horizon): migrate server/ FactStore port to managed Postgres/D1, add parent auth/PIN, and integrate ErrorReporter/TelemetrySink.",
+      "scope": [
+        "Swap server/ FactStore port from atomic JSON file to Postgres/Cloudflare D1",
+        "Add parent auth/session protection and multi-child profile isolation",
+        "Wire production telemetry & error reporting"
+      ],
+      "acceptanceCriteria": [
+        "Zero data loss migration from file FactStore to DB FactStore",
+        "Parent routes require authenticated session"
+      ],
+      "artifacts": []
+    },
+    "B-010": {
+      "id": "B-010",
+      "title": "Product Expansion: Fact category badges & timestamps on ?parent",
+      "status": "BACKLOG",
+      "priority": "P2",
+      "points": 1,
+      "gateId": "",
+      "type": "story",
+      "parentId": "T-004",
+      "owner": "",
+      "description": "Deferred P2 from HITL #2a: display category tags (pets, hobbies, family, favorites) and formatted creation timestamps on ?parent.",
+      "scope": [
+        "Render category chips and formatted timestamps per fact row on ?parent"
+      ],
+      "acceptanceCriteria": [
+        "Each fact row on ?parent displays its category badge and timestamp"
+      ],
+      "artifacts": []
+    }
+  },
+  "summary": "G-2 Architecture Presentation & CTO Decision Card (D1..D6, As-Is/Proposed/Target Mermaid, Entry Points, SPOFs, ADRs). Awaiting Human CTO decision.",
+  "summaryRu": "G-2 Презентация архитектуры и карточка решений CTO (D1..D6, диаграммы As-Is/Proposed/Target, границы доверия, SPOF, ADR). Ожидаем решение CTO.",
+  "contextBrief": "Architecture design for Child Memory & Parent Control on voice-lab: zero-dep Node ESM server/ (:8788) with atomic disk FactStore, reusing Worker /llm/v1/chat/completions without worker/ edits, ?parent route, and live VoiceSession reconnect on deletion.",
+  "contextBriefRu": "voice-lab объединяет SPA на React 19 + TS 5.7 (src/) и нетронутый Cloudflare Worker (worker/) с уже готовым OpenRouter-прокси (/llm/v1/chat/completions и бюджетом LlmBudget DO). Для персистентной памяти о ребёнке предлагается отдельный zero-dep Node-сервер в server/ (:8788) с атомарным файловым хранилищем (порт FactStore), страница ?parent без авторизации и синхронизация удаления с активной голосовой сессией без новых облачных аккаунтов и без новых runtime-зависимостей на фронте.",
+  "featuresDraft": [],
+  "grayAreas": [],
+  "diagrams": [
+    {
+      "title": "As-Is Architecture (Current Baseline)",
+      "code": "flowchart LR\n  Child[\"Child Browser (src/App.tsx)\"] --> Pipe[\"VoiceSession (ElevenLabs / Deepgram)\"]\n  Pipe --> Worker[\"worker/index.js (Token + /llm/v1/*)\"]\n  Child --> Scene[\"src/scene/* (rAF, refs only)\"]",
+      "caption": "Current As-Is voice-lab architecture: static React SPA talks to ElevenLabs/Deepgram via Worker-minted short-lived tokens; no server/ or persistent child memory exists."
+    },
+    {
+      "title": "Proposed Sprint Architecture (Now)",
+      "code": "flowchart LR\n  Child[\"Child UI + My Facts (?)\"] -->|REST :8788| Server[\"server/index.mjs (:8788)\"]\n  Parent[\"Parent UI (?parent)\"] -->|Hard-Delete REST| Server\n  Server --> Store[\"server/store.mjs (FactStore -> data/facts.json)\"]\n  Server -->|x-vibe-token| WorkerLlm[\"worker/llm.js (/llm/v1/chat/completions)\"]\n  Child -->|Reconnect w/ updated prompt| Pipe[\"VoiceSession (src/lib/pipeline/*)\"]",
+      "caption": "Proposed Sprint architecture: separate Node server/ (:8788) handles persistent FactStore, LLM extraction & delete-intent matching via existing Worker proxy, and live VoiceSession prompt sync."
+    },
+    {
+      "title": "Target Scale-Up Architecture (Long-Term)",
+      "code": "flowchart LR\n  Web[\"Frontend SPA + Parent Auth\"] --> Edge[\"Cloudflare Worker / BFF\"]\n  Edge --> Db[\"Managed Postgres / D1 (FactStore)\"]\n  Edge --> Queue[\"Async Fact Extractor Queue\"]\n  Queue --> Llm[\"OpenRouter / Gateway + Telemetry\"]",
+      "caption": "Target Scale-Up architecture (moderate horizon, B-009): replaces local JSON FactStore with managed DB (D1/Postgres), adds Parent session auth, and moves extraction to a resilient queue with ErrorReporter."
+    }
+  ],
+  "referenceTables": [
+    {
+      "title": "Entry Points, Trust Boundaries & Weak Spots",
+      "columns": [
+        "Entry Point",
+        "Trust Boundary",
+        "Weak Spot",
+        "Mitigation Now"
+      ],
+      "rows": [
+        [
+          "server/index.mjs HTTP API (/api/facts, /api/facts/:id, /api/facts/delete-batch, /api/memory/utterance)",
+          "Browser SPA -> Local Node server/ (:8788)",
+          "Unauthenticated endpoints by v1 requirement + untrusted child utterances sent to LLM",
+          "Strict CORS allowlist (localhost/127.0.0.1 + configured frontend origins), 32 KB body cap, strict JSON schema parsing of LLM output, and zero raw stack/secret responses"
+        ],
+        [
+          "server/llm.mjs -> Worker /llm/v1/chat/completions",
+          "Local server/ -> Existing Cloudflare Worker LLM Proxy",
+          "Upstream Worker timeouts, 401/402/429 budget/rate limits, or malformed LLM JSON",
+          "10s AbortController timeout, strict JSON validation with safe empty fallback (fail-open for voice chat), never logging x-vibe-token or child fact text"
+        ],
+        [
+          "src/Parent.tsx (?parent) & src/scene/MemoryPanel.tsx",
+          "React UI -> server/ REST API & VoiceSession",
+          "Mid-session race between delete and active VoiceSession audio/context",
+          "Sequential generationRef guard on VoiceSession reconnect + explicit ambiguous-delete confirmation state before batch erasure"
+        ]
+      ]
+    },
+    {
+      "title": "SPOFs, Bottlenecks & Scale-Up Seams",
+      "columns": [
+        "Component (Now)",
+        "Known SPOF / Limit",
+        "Port / Seam",
+        "Target Scale-Up",
+        "Migration Trigger"
+      ],
+      "rows": [
+        [
+          "server/store.mjs (atomic JSON file in server/data/facts.json)",
+          "Single-process in-memory queue + local disk file cannot serve multi-instance replicas",
+          "FactStore interface ({ list, addMany, deleteIds, clear })",
+          "Managed Postgres / Cloudflare D1 adapter implementing FactStore",
+          "Multi-device parent access or >50 req/s memory writes"
+        ],
+        [
+          "VoiceSession mid-call prompt refresh via disconnect + reconnect",
+          "1-2s audio gap when reconnecting live ElevenLabs/Deepgram session after mid-call deletion",
+          "SessionMemorySync callback in App.tsx",
+          "Server-side conversation context truncation / tool-based memory store when provider APIs support it",
+          "Provider adds mid-session context eviction API"
+        ]
+      ]
+    },
+    {
+      "title": "Existing Repo Capabilities Disposition (Reuse vs Defer)",
+      "columns": [
+        "Capability",
+        "Source Path",
+        "Disposition",
+        "Rationale"
+      ],
+      "rows": [
+        [
+          "OpenRouter LLM Proxy (/llm/v1/chat/completions + LlmBudget DO)",
+          "worker/llm.js",
+          "reuse-now",
+          "Already deployed and accepts server-to-server calls without Origin header, enforcing per-key USD budgets without modifying worker/ or adding cloud accounts."
+        ],
+        [
+          "Non-extractable IndexedDB Token Storage (loadToken)",
+          "src/lib/tokenStore.ts",
+          "reuse-now",
+          "Provides the active interview vibeToken in App.tsx so client calls to server/ can authenticate against the existing Worker LLM proxy."
+        ],
+        [
+          "Query-string Router (pickRoute)",
+          "src/lib/route.ts",
+          "extend-now",
+          "Static GitHub Pages requires query-param routing; adding ?parent matches ?admin and ?bench cleanly."
+        ],
+        [
+          "Design System Tokens & Admin Shell",
+          "src/scene/tokens.css & src/admin.css",
+          "reuse-now",
+          "Shared CSS variables ensure ?parent and My Facts match light/dark themes and focus accessibility."
+        ],
+        [
+          "VoiceSession Lifecycle & SYSTEM_PROMPT Handshake",
+          "src/lib/pipeline/agentSession.ts & deepgramSession.ts",
+          "extend-now",
+          "Extending SessionDeps/persona prompt builder allows injecting remembered facts at session start and reconnecting cleanly on deletion."
+        ]
+      ]
+    }
+  ],
+  "images": [],
+  "questions": [
+    {
+      "id": "D1",
+      "axis": "architectureOption",
+      "why": "OPT-A delivers deterministic persistence, zero new dependencies, clean FactStore/LlmClient ports, and full worker/ isolation within the 60-90 min budget while preserving a direct scale-up seam to B-009.",
+      "prompt": "Which architecture option should govern this sprint and lay the seam for future scale-up?",
+      "options": [
+        {
+          "id": "OPT-A",
+          "label": "Zero-Dependency Node.js ESM Server (:8788) + Atomic JSON FactStore + Worker LLM Proxy (Recommended)",
+          "pros": "Zero new npm dependencies across both frontend and server/ (uses Node 26 built-in node:http, node:fs, node:crypto); Atomic temp-file + renameSync behind an in-process write queue guarantees durability across server restarts and concurrent writes; Reuses existing Worker /llm/v1/chat/completions with zero edits to worker/ and zero new cloud accounts; Clean FactStore port makes migrating to SQLite/Postgres/D1 trivial in B-009",
+          "cons": "Single-process write queue does not scale across multiple horizontal server replicas without swapping FactStore; Requires forwarding client vibeToken (or VIBE_TOKEN env) to server/ so Worker LlmBudget DO meters LLM extraction calls",
+          "recommended": true
+        },
+        {
+          "id": "OPT-B",
+          "label": "Express + External SQLite/ORM Server Package in server/",
+          "pros": "Built-in SQL query/indexing and middleware ecosystem out of the box",
+          "cons": "Introduces third-party npm packages and native/build complexity into package-lock.json; Increases supply-chain surface and eats into the 60-90 min budget with minimal benefit for a single-profile fact list",
+          "recommended": false
+        }
+      ],
+      "recommendedIndex": 0
+    },
+    {
+      "id": "D2",
+      "axis": "techDebtTriage",
+      "why": "Decide which audited tech-debt/security backlog items enter Now vs stay in Next. High-risk deferred notes: undefined (); undefined ().",
+      "prompt": "Confirm tech-debt triage (Now: [none] | Next: [none])?",
+      "options": [
+        "Approve proposed triage: pull [none] into Now and defer [none] to Next (Recommended)",
+        "Pull additional high-risk security items into Now (specify ticket IDs in comment)",
+        "Defer all non-blocking tech debt to Next and keep Now strictly feature-only"
+      ],
+      "recommendedIndex": 0
+    },
+    {
+      "id": "D3",
+      "axis": "topologyAndContracts",
+      "why": "Target topology reform is tracked by ticket unlinked.",
+      "prompt": "Approve target directory topology reform plan linked to unlinked?",
+      "options": [
+        "Approve proposed topology plan and enforce accountability via unlinked (Recommended)",
+        "Approve contracts now, defer full directory move in unlinked to next sprint"
+      ],
+      "recommendedIndex": 0
+    },
+    {
+      "id": "D4",
+      "axis": "verificationPlan",
+      "why": "Confirm the live E2E / fixture-replay verification plan in .cto-memory/reports/verification-plan.json before G-3 begins.",
+      "prompt": "Approve the verification & testability plan (including offline fixture-replay seams where live third-party keys are unavailable)?",
+      "options": [
+        "Approve verification-plan.json as proposed (Recommended)",
+        "Require adjustments to E2E verification tiers (specify in comment)"
+      ],
+      "recommendedIndex": 0
+    },
+    {
+      "id": "D5",
+      "axis": "targetScaleUp",
+      "why": "Choose the long-term Target Scale-Up platform & libraries (Conservative vs Moderate vs Transformative — explicitly showing which repo constraints can be relaxed). Tracked in backlog by B-009 so the approved target never hangs in mid-air.",
+      "prompt": "Which Target Scale-Up architecture horizon should govern our port seams and backlog epic B-009?",
+      "options": [
+        {
+          "id": "T-CONS",
+          "label": "[CONSERVATIVE] Local File Store + Static GitHub Pages — Stack: Node.js http, JSON file store, React SPA | Relaxed repo rules: none (stays within current repo rules)",
+          "pros": "Zero infra cost; Zero runtime dependencies; Trigger: No scale trigger needed; single-device local demo only",
+          "cons": "Single-machine disk state only; No multi-device parent sync",
+          "recommended": false
+        },
+        {
+          "id": "T-MOD",
+          "label": "[MODERATE] Managed Postgres / D1 FactStore + Parent Session Auth + TelemetrySink (Recommended) — Stack: Cloudflare D1 or Postgres, Zod schema DTOs, OpenTelemetry ErrorReporter | Relaxed repo rules: Allow vetted server/telemetry libraries when moving beyond local POC",
+          "pros": "Multi-device persistence and backups; Authenticated parent control & observability; Trigger: Multi-device parent access, >100 concurrent families, or production SLA >99.9%",
+          "cons": "Requires managed DB provisioning and parent login flow",
+          "recommended": true
+        },
+        {
+          "id": "T-TRANS",
+          "label": "[TRANSFORMATIVE] Unified Edge BFF + Durable Workflow Extraction & Managed Vector Memory — Stack: Cloudflare Workflows / Queues, Vector/Semantic Memory Store, RBAC Parent Portal | Relaxed repo rules: Consolidate local server/ and Worker into one managed BFF + relax zero-dependency constraint",
+          "pros": "Sub-100ms semantic recall across thousands of facts; Zero local server process for end users; Trigger: Public multi-tenant SaaS launch with >10k active children and long-horizon conversational memory",
+          "cons": "Higher cloud architecture complexity and migration effort",
+          "recommended": false
+        }
+      ],
+      "recommendedIndex": 1
+    },
+    {
+      "id": "D6",
+      "axis": "aiPipelineStrategy",
+      "why": "Deterministic pre-filters skip empty/filler utterances and enforce strict ID validation + physical erasure, while the LLM node (via Worker /llm/v1/chat/completions) handles semantic fact extraction, PII filtering, and natural-language delete-intent matching to stored bullet IDs. Tokenomics & context-budget controls: Pre-send deterministic filter skips utterances shorter than 4 non-whitespace chars or pure greeting/filler noise; Strict compact JSON output schema with max_tokens capped at 300 and bounded list of max 50 stored facts; Routes exclusively to cheap allowlisted Worker model openai/gpt-4o-mini metered by existing LlmBudget DO.",
+      "prompt": "Approve AI pipeline evaluation & tokenomics strategy (proposed: hybrid-deterministic-and-llm-judge)?",
+      "options": [
+        "Approve proposed strategy: hybrid-deterministic-and-llm-judge (Recommended)",
+        "Upgrade to hybrid (fast deterministic pre-check + async LLM JSON judge reusing existing repo proxy)",
+        "Use deterministic-only (remove any dangling async hooks and log semantic gaps to backlog)"
+      ],
+      "recommendedIndex": 0
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "ADR-001",
+      "statement": "Standalone Zero-Dependency Node ESM Memory Server in server/ — Proposed: Accept (Running server/ on :8788 with Node built-ins (http, fs, crypto) satisfies separate-process startup, zero new npm dependencies, and atomic disk persistence within 60-90 min while preserving FactStore seam for B-009.)"
+    },
+    {
+      "id": "ADR-002",
+      "statement": "Reuse Existing Worker /llm/v1/chat/completions for Fact Extraction & Delete Matching — Proposed: Accept (Avoids adding any new cloud accounts or modifying worker/: server/ forwards the session vibeToken (or VIBE_TOKEN env) to Worker's existing OpenRouter proxy with LlmBudget protection.)"
+    },
+    {
+      "id": "ADR-003",
+      "statement": "Physical Hard-Delete + Automatic VoiceSession Reconnect on Mid-Call Erasure — Proposed: Accept (Legal compliance for children's data requires complete removal from disk, logs, and active LLM context; because VoiceSession injects SYSTEM_PROMPT only at start, reconnecting immediately drops deleted facts from the live conversation.)"
+    }
+  ],
+  "ticketIds": [
+    "T-006",
+    "B-009"
+  ],
+  "artifacts": [
+    ".cto-memory/reports/hitl-state.json",
+    ".cto-memory/reports/tech-decision-brief.json",
+    ".cto-memory/reports/cto-journal.html"
+  ]
+};
+  </script>
+  <script>
+  (function () {
+    const DATA = window.__HITL_DATA__ || {};
+    const I18N = {
+      en: {
+        navJournal: "Journal",
+        navLedger: "Ledger",
+        btnReset: "Reset Defaults",
+        btnCopyChat: "Copy Reply for Chat",
+        btnSubmit: "Submit & Save Answers",
+        btnSave: "Save",
+        dictTitle: "Voice Dictation Settings",
+        dictEngine: "Dictation Engine",
+        dictLang: "Recognition Language",
+        contextHeading: "Grounded Context & Baseline",
+        summaryHeading: "Checkpoint Summary",
+        grayAreasHeading: "Key Trade-offs & Gray Areas",
+        featuresHeading: "Draft Scope / Features",
+        artifactsHeading: "Linked Artifacts & Tickets",
+        visualsHeading: "Diagrams, Mockups & Visual Evidence",
+        questionsHeading: "Decisions & Questions (Recommended Defaults Pre-Selected)",
+        assumptionsHeading: "Explicit Assumptions (Toggle to Challenge)",
+        outcomeHeading: "Decision Outcome & Additional Notes",
+        customOptionLabel: "Custom answer (write or dictate your own option)",
+        commentPlaceholder: "Optional comment or nuance for this item...",
+        customPlaceholder: "Describe your preferred option...",
+        overallPlaceholder: "Any extra instructions, constraints, or revisions for the team...",
+        outcomeApproved: "Approve with selected options",
+        outcomeClarify: "Needs Clarification (trigger Round 2)",
+        outcomeRevise: "Request Architecture Revision (trigger Round 2)",
+        recommendedBadge: "Recommended",
+        confirmLabel: "Confirmed",
+        challengeLabel: "Challenge / Change",
+        dictateTip: "Voice dictation",
+        copiedToast: "Formatted reply copied to clipboard! You can paste it directly into chat.",
+        savedServerTitle: "Answers submitted directly to repository!",
+        savedFileTitle: "Answers saved to JSON + copied to clipboard!",
+        savedServerBody: "Saved to .cto-memory/reports/{file}. Tell the agent in chat: «отправил ответы» (or «submitted form»).",
+        savedFileBody: "Saved {file} (and copied a formatted summary to clipboard). Move/keep it in Downloads or .cto-memory/reports/ and tell the agent in chat: «отправил ответы».",
+      },
+      ru: {
+        navJournal: "Журнал",
+        navLedger: "Бэклог",
+        btnReset: "Сбросить дефолты",
+        btnCopyChat: "Копировать для чата",
+        btnSubmit: "Отправить и сохранить ответы",
+        btnSave: "Сохранить",
+        dictTitle: "Настройки голосовой диктовки",
+        dictEngine: "Движок диктовки",
+        dictLang: "Язык распознавания",
+        contextHeading: "Контекст текущей системы и основания",
+        summaryHeading: "Сводка этапа HITL",
+        grayAreasHeading: "Серые зоны и компромиссы",
+        featuresHeading: "Черновик скоупа / фич",
+        artifactsHeading: "Связанные артефакты и тикеты",
+        visualsHeading: "Схемы, макеты и визуальные материалы",
+        questionsHeading: "Вопросы и решения (рекомендованные варианты уже выбраны)",
+        assumptionsHeading: "Явные допущения (можно оспорить)",
+        outcomeHeading: "Итоговое решение и общие комментарии",
+        customOptionLabel: "Свой вариант (напишите или надиктуйте голосом)",
+        commentPlaceholder: "Опциональный комментарий или уточнение по этому пункту...",
+        customPlaceholder: "Опишите ваш предпочтительный вариант...",
+        overallPlaceholder: "Дополнительные пожелания, ограничения или правки для команды...",
+        outcomeApproved: "Утвердить выбранные варианты",
+        outcomeClarify: "Нужны уточнения (запустить Раунд 2)",
+        outcomeRevise: "Запросить ревизию архитектуры (Раунд 2)",
+        recommendedBadge: "Рекомендуется",
+        confirmLabel: "Подтверждено",
+        challengeLabel: "Изменить / оспорить",
+        dictateTip: "Голосовая диктовка",
+        copiedToast: "Готовый ответ скопирован в буфер обмена — можно вставить прямо в чат.",
+        savedServerTitle: "Ответы отправлены напрямую в репозиторий!",
+        savedFileTitle: "Ответы сохранены в JSON и скопированы в буфер!",
+        savedServerBody: "Файл записан в .cto-memory/reports/{file}. Напишите агенту в чате: «отправил ответы».",
+        savedFileBody: "Файл {file} сохранён (а текстовый ответ скопирован в буфер). Оставьте его в Загрузках или .cto-memory/reports/ и напишите агенту в чате: «отправил ответы».",
+      },
+    };
+
+    let lang = localStorage.getItem("cto_hitl_lang") || (DATA.defaultLang === "en" ? "en" : "ru");
+    const dictCfg = {
+      engine: localStorage.getItem("cto_hitl_dict_engine") || "webspeech",
+      lang: localStorage.getItem("cto_hitl_dict_lang") || "ru-RU",
+      whisperUrl: localStorage.getItem("cto_hitl_whisper_url") || "http://127.0.0.1:8765/transcribe",
+    };
+
+    const isHttpServer = location.protocol === "http:" || location.protocol === "https:";
+    const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+    const L = () => (DATA.locales && DATA.locales[lang]) || (DATA.locales && DATA.locales.en) || DATA;
+
+    function snapshotFormState() {
+      const state = { answers: {}, assumptions: {}, outcome: null, overallNotes: "" };
+      document.querySelectorAll(".question-card").forEach((card) => {
+        const id = card.getAttribute("data-qid");
+        const checked = card.querySelector(".q-radio:checked");
+        state.answers[id] = {
+          selectedOption: checked ? checked.value : null,
+          customText: document.getElementById(`custom_text_${id}`)?.value || "",
+          comment: document.getElementById(`comment_${id}`)?.value || "",
+        };
+      });
+      document.querySelectorAll(".assumption-row").forEach((row) => {
+        const id = row.getAttribute("data-aid");
+        state.assumptions[id] = {
+          confirmed: Boolean(document.getElementById(`assump_${id}`)?.checked),
+          note: document.getElementById(`assump_note_${id}`)?.value || "",
+        };
+      });
+      state.outcome = document.querySelector('input[name="hitlOutcome"]:checked')?.value || null;
+      state.overallNotes = document.getElementById("overallNotes")?.value || "";
+      return state;
+    }
+
+    function restoreFormState(state) {
+      if (!state) return;
+      for (const [id, val] of Object.entries(state.answers || {})) {
+        const card = document.querySelector(`.question-card[data-qid="${CSS.escape(id)}"]`);
+        if (!card) continue;
+        if (val.selectedOption) {
+          const r = card.querySelector(`.q-radio[value="${CSS.escape(val.selectedOption)}"]`);
+          if (r) {
+            r.checked = true;
+            card.querySelectorAll(".option-card").forEach((oc) => oc.classList.remove("selected"));
+            r.closest(".option-card")?.classList.add("selected");
+            const wrap = document.getElementById(`custom_wrap_${id}`);
+            if (wrap) wrap.classList.toggle("d-none", val.selectedOption !== "CUSTOM");
+          }
+        }
+        const ct = document.getElementById(`custom_text_${id}`);
+        if (ct) ct.value = val.customText || "";
+        const cm = document.getElementById(`comment_${id}`);
+        if (cm) cm.value = val.comment || "";
+      }
+      for (const [id, val] of Object.entries(state.assumptions || {})) {
+        const sw = document.getElementById(`assump_${id}`);
+        if (sw) {
+          sw.checked = Boolean(val.confirmed);
+          const lbl = document.getElementById(`assump_lbl_${id}`);
+          if (lbl) lbl.textContent = sw.checked ? t("confirmLabel") : t("challengeLabel");
+          const wrap = document.getElementById(`assump_note_wrap_${id}`);
+          if (wrap) wrap.classList.toggle("d-none", sw.checked);
+        }
+        const nt = document.getElementById(`assump_note_${id}`);
+        if (nt) nt.value = val.note || "";
+      }
+      if (state.outcome) {
+        const ro = document.querySelector(`input[name="hitlOutcome"][value="${CSS.escape(state.outcome)}"]`);
+        if (ro) ro.checked = true;
+      }
+      const on = document.getElementById("overallNotes");
+      if (on && state.overallNotes) on.value = state.overallNotes;
+      updateProgress();
+    }
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function linkify(text) {
+      let html = esc(text);
+      const tmap = DATA.tickets || {};
+      // Linkify Ticket / Epic IDs: T-001, B-022, E-005
+      html = html.replace(/\b((?:T|B|E)-\d{3,4})\b/g, (m, id) => {
+        const tk = tmap[id.toUpperCase()];
+        const tip = tk
+          ? `${tk.id} [${[tk.priority, tk.points != null ? `${tk.points}pt` : "", tk.status].filter(Boolean).join(" · ")}]: ${tk.title}`
+          : `Open ${id} in Ledger`;
+        return `<a class="ticket-link" href="ledger-viewer.html?ticket=${encodeURIComponent(id)}" data-ticket-id="${esc(id)}" title="${esc(tip)}">${id}</a>`;
+      });
+      // Linkify relative repo file paths like src/foo/bar.ts or docs/SPEC.md or .cto-memory/...
+      html = html.replace(/(^|[\s(`'"])((?:\.cto-memory|docs|src|server|worker|scripts|tests)\/[A-Za-z0-9._\-\/]+(?:\.[A-Za-z0-9]+)?)/g, (m, pfx, rel) => {
+        const href = DATA.repoFileBase ? `${DATA.repoFileBase}/${rel}` : `../../${rel}`;
+        return `${pfx}<a class="file-link" href="${esc(href)}" target="_blank">${rel}</a>`;
+      });
+      return html;
+    }
+
+    function openTicketPreview(id) {
+      const tk = (DATA.tickets || {})[String(id || "").toUpperCase()];
+      const ledgerUrl = `ledger-viewer.html?ticket=${encodeURIComponent(id)}`;
+      if (!tk || !window.bootstrap?.Modal) {
+        window.open(ledgerUrl, "_blank");
+        return;
+      }
+      document.getElementById("tpId").textContent = tk.id;
+      document.getElementById("tpTitle").textContent = tk.title || tk.id;
+      document.getElementById("tpOpenLedgerBtn").href = ledgerUrl;
+      document.getElementById("tpOpenLedgerBtn").textContent = lang === "ru" ? "Открыть в Ledger Viewer ↗" : "Open in Ledger Viewer ↗";
+
+      const badges = [
+        tk.status ? `<span class="badge text-bg-secondary">${esc(tk.status)}</span>` : "",
+        tk.priority ? `<span class="badge text-bg-warning text-dark">${esc(tk.priority)}</span>` : "",
+        tk.points != null ? `<span class="badge text-bg-info text-dark">${esc(tk.points)} pt</span>` : "",
+        tk.gateId ? `<span class="badge text-bg-primary">${esc(tk.gateId)}</span>` : "",
+        tk.type ? `<span class="badge text-bg-dark border border-secondary mono">${esc(tk.type)}</span>` : "",
+        tk.parentId ? `<span class="badge text-bg-dark border border-info mono">Epic: ${esc(tk.parentId)}</span>` : "",
+      ].filter(Boolean).join(" ");
+
+      let body = `<div class="d-flex flex-wrap gap-2 mb-3">${badges}</div>`;
+      if (tk.description) {
+        body += `<p class="small mb-3" style="line-height:1.55;">${esc(tk.description)}</p>`;
+      }
+      if (Array.isArray(tk.scope) && tk.scope.length) {
+        body += `<div class="mb-3"><div class="muted-label text-uppercase fw-semibold mb-1">Scope</div><ul class="small mb-0 ps-3">${tk.scope.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>`;
+      }
+      if (Array.isArray(tk.acceptanceCriteria) && tk.acceptanceCriteria.length) {
+        body += `<div class="mb-3"><div class="muted-label text-uppercase fw-semibold mb-1">Acceptance Criteria</div><ul class="small mb-0 ps-3">${tk.acceptanceCriteria.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>`;
+      }
+      if (Array.isArray(tk.artifacts) && tk.artifacts.length) {
+        body += `<div class="d-flex flex-wrap gap-2 pt-2 border-top border-secondary border-opacity-50">${tk.artifacts.map((a) => `<span class="badge text-bg-dark border border-secondary mono">${esc(a)}</span>`).join("")}</div>`;
+      }
+      document.getElementById("tpBody").innerHTML = body;
+      document.getElementById("tpMeta").textContent = tk.owner ? `Owner: ${tk.owner}` : "";
+      window.bootstrap.Modal.getOrCreateInstance(document.getElementById("ticketPreviewModal")).show();
+    }
+
+    document.addEventListener("click", (ev) => {
+      const a = ev.target.closest("a.ticket-link[data-ticket-id]");
+      if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
+      ev.preventDefault();
+      openTicketPreview(a.getAttribute("data-ticket-id"));
+    });
+
+    function updateDictationLabel() {
+      const el = document.getElementById("dictationStatusLabel");
+      const shortLang = dictCfg.lang.startsWith("ru") ? "RU" : "EN";
+      el.textContent = dictCfg.engine === "whisper" ? `Whisper (${shortLang})` : `Web Speech (${shortLang})`;
+      document.getElementById("dictEngineSelect").value = dictCfg.engine;
+      document.getElementById("dictLangSelect").value = dictCfg.lang;
+      document.getElementById("whisperUrlInput").value = dictCfg.whisperUrl;
+      document.getElementById("whisperUrlGroup").classList.toggle("d-none", dictCfg.engine !== "whisper");
+    }
+
+    // Active dictation state
+    let activeRec = null;
+    let activeRecBtn = null;
+
+    function stopActiveDictation() {
+      if (activeRec && typeof activeRec.stop === "function") {
+        try { activeRec.stop(); } catch {}
+      }
+      if (activeRecBtn) activeRecBtn.classList.remove("recording");
+      activeRec = null;
+      activeRecBtn = null;
+    }
+
+    async function toggleDictation(btn, targetInput) {
+      if (activeRecBtn === btn) {
+        stopActiveDictation();
+        return;
+      }
+      stopActiveDictation();
+      if (dictCfg.engine === "whisper") {
+        await startWhisperDictation(btn, targetInput);
+      } else {
+        startWebSpeechDictation(btn, targetInput);
+      }
+    }
+
+    function appendTranscript(input, text) {
+      const clean = String(text || "").trim();
+      if (!clean) return;
+      const cur = input.value.trim();
+      input.value = cur ? `${cur} ${clean}` : clean;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    function startWebSpeechDictation(btn, targetInput) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        alert("Browser Web Speech API is not available in this browser. Switch Dictation Engine to Local Whisper Endpoint or use Chrome/Safari/Edge.");
+        return;
+      }
+      const rec = new SR();
+      rec.lang = dictCfg.lang;
+      rec.interimResults = false;
+      rec.continuous = false;
+      btn.classList.add("recording");
+      activeRec = rec;
+      activeRecBtn = btn;
+
+      rec.onresult = (ev) => {
+        const parts = [];
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          if (ev.results[i].isFinal) parts.push(ev.results[i][0].transcript);
+        }
+        appendTranscript(targetInput, parts.join(" "));
+      };
+      rec.onerror = (ev) => {
+        console.warn("Web Speech error:", ev.error);
+        stopActiveDictation();
+      };
+      rec.onend = () => {
+        stopActiveDictation();
+      };
+      try {
+        rec.start();
+      } catch (e) {
+        stopActiveDictation();
+      }
+    }
+
+    async function startWhisperDictation(btn, targetInput) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert("Microphone capture is not available in this browser context.");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const chunks = [];
+        const mr = new MediaRecorder(stream);
+        btn.classList.add("recording");
+        activeRecBtn = btn;
+        activeRec = {
+          stop() {
+            if (mr.state !== "inactive") mr.stop();
+          },
+        };
+        mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+        mr.onstop = async () => {
+          stream.getTracks().forEach((tr) => tr.stop());
+          btn.classList.remove("recording");
+          activeRec = null;
+          activeRecBtn = null;
+          const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+          const fd = new FormData();
+          fd.append("file", blob, "dictation.webm");
+          fd.append("language", dictCfg.lang.slice(0, 2));
+          try {
+            const resp = await fetch(dictCfg.whisperUrl, { method: "POST", body: fd });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const json = await resp.json();
+            appendTranscript(targetInput, json.text || json.transcript || "");
+          } catch (err) {
+            alert(`Local Whisper request to ${dictCfg.whisperUrl} failed: ${err.message}`);
+          }
+        };
+        mr.start();
+      } catch (err) {
+        alert(`Microphone permission denied or unavailable: ${err.message}`);
+        stopActiveDictation();
+      }
+    }
+
+    function renderMicInput(id, placeholder, rows = 2, value = "") {
+      return `
+        <div class="input-group input-group-sm mt-2">
+          <textarea class="form-control bg-dark text-light border-secondary" id="${esc(id)}" rows="${rows}" placeholder="${esc(placeholder)}">${esc(value)}</textarea>
+          <button type="button" class="btn btn-outline-secondary mic-btn" data-mic-target="${esc(id)}" title="${esc(t("dictateTip"))}">🎙️</button>
+        </div>
+      `;
+    }
+
+    function renderHeader() {
+      document.getElementById("navTitle").textContent = `${DATA.project || "CTO Kit"} · HITL`;
+      document.getElementById("navGate").textContent = DATA.gateId || "";
+      document.getElementById("navKind").textContent = `${DATA.kind || "gate"}${DATA.round ? ` · R${DATA.round}` : ""}`;
+      document.getElementById("navChallenge").textContent = DATA.challengeId || "";
+      document.getElementById("navOwner").textContent = DATA.owner || "stakeholder";
+      document.getElementById("submitModeBadge").textContent = isHttpServer ? "Direct Server Mode" : "Local File + Clipboard Mode";
+      document.getElementById("langEnBtn").classList.toggle("active", lang === "en");
+      document.getElementById("langRuBtn").classList.toggle("active", lang === "ru");
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        el.textContent = t(el.getAttribute("data-i18n"));
+      });
+    }
+
+    function renderContext() {
+      const loc = L();
+      const summaryText = loc.summary || (lang === "ru" && DATA.summaryRu ? DATA.summaryRu : DATA.summary);
+      const contextText = loc.contextBrief || (lang === "ru" && DATA.contextBriefRu ? DATA.contextBriefRu : DATA.contextBrief);
+      const grayAreas = Array.isArray(loc.grayAreas) ? loc.grayAreas : [];
+      const features = Array.isArray(loc.featuresDraft) ? loc.featuresDraft : [];
+      const artifacts = Array.isArray(DATA.artifacts) ? DATA.artifacts : [];
+      const tickets = Array.isArray(DATA.ticketIds) ? DATA.ticketIds : [];
+
+      let html = `<div class="card card-cto"><div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">${esc(t("contextHeading"))}</span>
+        <span class="mono small text-secondary">${esc(DATA.requestedAt || "")}</span>
+      </div><div class="card-body">`;
+
+      if (summaryText) {
+        html += `<p class="mb-2 fw-semibold">${linkify(summaryText)}</p>`;
+      }
+      if (contextText) {
+        html += `<div class="p-3 rounded mb-3" style="background:rgba(91,156,246,.09);border:1px solid rgba(91,156,246,.32);font-size:.93rem;line-height:1.55;">${linkify(contextText)}</div>`;
+      }
+      if (features.length > 0) {
+        html += `<div class="mb-3"><div class="muted-label text-uppercase fw-semibold mb-1">${esc(t("featuresHeading"))}</div><div class="d-flex flex-wrap gap-2">`;
+        for (const f of features) {
+          html += `<span class="badge text-bg-dark border border-secondary text-wrap text-start py-2 px-2"><strong class="text-info">${esc(f.id)}</strong>: ${esc(f.name)}</span>`;
+        }
+        html += `</div></div>`;
+      }
+      if (grayAreas.length > 0) {
+        html += `<div class="mb-3"><div class="muted-label text-uppercase fw-semibold mb-1">${esc(t("grayAreasHeading"))}</div><ul class="small mb-0 ps-3 text-secondary-emphasis">`;
+        for (const g of grayAreas) html += `<li class="mb-1">${linkify(g)}</li>`;
+        html += `</ul></div>`;
+      }
+      if (tickets.length > 0 || artifacts.length > 0) {
+        html += `<div class="d-flex flex-wrap align-items-center gap-2 pt-2 border-top border-secondary border-opacity-50">
+          <span class="muted-label text-uppercase fw-semibold me-1">${esc(t("artifactsHeading"))}:</span>`;
+        for (const tid of tickets) {
+          const tk = (DATA.tickets || {})[String(tid || "").toUpperCase()];
+          const tip = tk ? `${tk.id} [${[tk.priority, tk.status].filter(Boolean).join(" · ")}]: ${tk.title}` : `Open ${tid}`;
+          html += `<a class="ticket-link" href="ledger-viewer.html?ticket=${encodeURIComponent(tid)}" data-ticket-id="${esc(tid)}" title="${esc(tip)}">${esc(tid)}</a>`;
+        }
+        for (const art of artifacts) {
+          const href = DATA.repoFileBase ? `${DATA.repoFileBase}/${art}` : `../../${art}`;
+          html += `<a class="badge text-bg-dark border border-info border-opacity-50 text-decoration-none mono" href="${esc(href)}" target="_blank">${esc(art)}</a>`;
+        }
+        html += `</div>`;
+      }
+      html += `</div></div>`;
+      document.getElementById("contextSection").innerHTML = html;
+    }
+
+    function renderVisuals() {
+      const loc = L();
+      const diagrams = Array.isArray(loc.diagrams) ? loc.diagrams : [];
+      const images = Array.isArray(DATA.images) ? DATA.images : [];
+      const tables = Array.isArray(loc.referenceTables) ? loc.referenceTables : [];
+      if (!diagrams.length && !images.length && !tables.length) {
+        document.getElementById("visualsSection").innerHTML = "";
+        return;
+      }
+      let html = `<div class="card card-cto"><div class="card-header fw-semibold">${esc(t("visualsHeading"))}</div><div class="card-body d-flex flex-column gap-3">`;
+      if (diagrams.length) {
+        html += `<div class="row g-3">`;
+        diagrams.forEach((dg, idx) => {
+          html += `<div class="col-12">
+            <div class="fw-semibold small text-info mb-1">${esc(dg.title || `Diagram ${idx + 1}`)}</div>
+            <div class="mermaid-wrap"><div class="mermaid">${esc(dg.code)}</div></div>
+            ${dg.caption ? `<div class="mermaid-caption">${linkify(dg.caption)}</div>` : ""}
+          </div>`;
+        });
+        html += `</div>`;
+      }
+      if (tables.length) {
+        tables.forEach((tbl, idx) => {
+          html += `<div class="accordion" id="refTblAcc${idx}"><div class="accordion-item bg-dark border-secondary">
+            <h2 class="accordion-header"><button class="accordion-button collapsed bg-dark text-light py-2 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#refTblBody${idx}">${esc(tbl.title)}</button></h2>
+            <div id="refTblBody${idx}" class="accordion-collapse collapse"><div class="accordion-body p-2 table-responsive">
+              <table class="table table-dark table-sm table-striped mb-0 small">
+                <thead><tr>${(tbl.columns || []).map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+                <tbody>${(tbl.rows || []).map((r) => `<tr>${r.map((cell) => `<td>${linkify(cell)}</td>`).join("")}</tr>`).join("")}</tbody>
+              </table>
+            </div></div>
+          </div></div>`;
+        });
+      }
+      if (images.length) {
+        html += `<div class="row g-3">`;
+        images.forEach((img) => {
+          html += `<div class="col-sm-6 col-md-4">
+            <div class="gallery-thumb" data-lightbox-src="${esc(img.src)}" data-lightbox-caption="${esc(img.caption || img.src)}">
+              <img src="${esc(img.src)}" alt="${esc(img.caption || "")}" loading="lazy" />
+              <div class="p-2 small text-secondary">${esc(img.caption || img.src)}</div>
+            </div>
+          </div>`;
+        });
+        html += `</div>`;
+      }
+      html += `</div></div>`;
+      document.getElementById("visualsSection").innerHTML = html;
+      document.querySelectorAll(".gallery-thumb").forEach((el) => {
+        el.addEventListener("click", () => {
+          const dlg = document.getElementById("lightboxDialog");
+          document.getElementById("lightboxImg").src = el.getAttribute("data-lightbox-src");
+          document.getElementById("lightboxCaption").textContent = el.getAttribute("data-lightbox-caption");
+          dlg.showModal();
+        });
+      });
+      if (window.mermaid && diagrams.length) {
+        try {
+          window.mermaid.initialize({ startOnLoad: false, theme: "dark", securityLevel: "loose" });
+          window.mermaid.run({ querySelector: "#visualsSection .mermaid" });
+        } catch (e) {
+          console.warn("Mermaid render fallback:", e);
+        }
+      }
+    }
+
+    function renderQuestions() {
+      const loc = L();
+      const questions = Array.isArray(loc.questions) ? loc.questions : [];
+      const container = document.getElementById("questionsSection");
+      let html = `<div class="d-flex justify-content-between align-items-center"><h5 class="mb-0">${esc(t("questionsHeading"))}</h5></div>`;
+
+      questions.forEach((q, qIdx) => {
+        const qId = q.id || `Q${qIdx + 1}`;
+        const recIdx = Number.isInteger(q.recommendedIndex) ? q.recommendedIndex : 0;
+        html += `<div class="card card-cto question-card" data-qid="${esc(qId)}">
+          <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <span class="badge text-bg-primary mono me-2">${esc(qId)}</span>
+              <span class="fw-semibold">${linkify(q.prompt || q.title || "")}</span>
+            </div>
+            ${q.axis ? `<span class="badge text-bg-dark border border-secondary mono">${esc(q.axis)}</span>` : ""}
+          </div>
+          <div class="card-body">
+            ${q.why ? `<p class="small text-info mb-3">${linkify(q.why)}</p>` : ""}
+            <div class="d-flex flex-column gap-2">`;
+
+        (q.options || []).forEach((opt, oIdx) => {
+          const optLabel = typeof opt === "string" ? opt : (opt.label || opt.name || "");
+          const optValue = typeof opt === "string" ? String.fromCharCode(65 + oIdx) : (opt.id || String.fromCharCode(65 + oIdx));
+          const isRec = oIdx === recIdx || /\(Recommended\)|\(Рекомендуется\)/i.test(optLabel);
+          const inputId = `q_${qId}_opt_${oIdx}`;
+          html += `
+            <label class="option-card ${oIdx === recIdx ? "selected" : ""}" for="${esc(inputId)}">
+              <div class="form-check m-0">
+                <input class="form-check-input q-radio" type="radio" name="q_${esc(qId)}" id="${esc(inputId)}"
+                  value="${esc(optValue)}" data-label="${esc(optLabel)}" ${oIdx === recIdx ? "checked" : ""} />
+                <span class="form-check-label ms-1">
+                  <strong class="mono me-1">${esc(optValue)}.</strong>
+                  ${linkify(optLabel)}
+                  ${isRec ? `<span class="badge text-bg-success ms-2">${esc(t("recommendedBadge"))}</span>` : ""}
+                </span>
+              </div>
+              ${typeof opt === "object" && (opt.pros || opt.cons) ? `
+                <div class="row g-2 mt-2 small">
+                  ${opt.pros ? `<div class="col-md-6 text-success-emphasis"><strong>+</strong> ${linkify(opt.pros)}</div>` : ""}
+                  ${opt.cons ? `<div class="col-md-6 text-danger-emphasis"><strong>−</strong> ${linkify(opt.cons)}</div>` : ""}
+                </div>
+              ` : ""}
+            </label>`;
+        });
+
+        // Custom option
+        const customId = `q_${qId}_opt_custom`;
+        html += `
+          <label class="option-card" for="${esc(customId)}">
+            <div class="form-check m-0">
+              <input class="form-check-input q-radio" type="radio" name="q_${esc(qId)}" id="${esc(customId)}" value="CUSTOM" data-label="Custom" />
+              <span class="form-check-label ms-1 fw-semibold text-warning">${esc(t("customOptionLabel"))}</span>
+            </div>
+            <div class="custom-box d-none mt-2" id="custom_wrap_${esc(qId)}">
+              ${renderMicInput(`custom_text_${qId}`, t("customPlaceholder"), 2)}
+            </div>
+          </label>
+        </div>`;
+
+        // Per-question comment with mic
+        html += renderMicInput(`comment_${qId}`, t("commentPlaceholder"), 1);
+        html += `</div></div>`;
+      });
+
+      container.innerHTML = html;
+
+      // Wire radio styling & custom reveal
+      container.querySelectorAll(".q-radio").forEach((radio) => {
+        radio.addEventListener("change", () => {
+          const card = radio.closest(".question-card");
+          const qid = card.getAttribute("data-qid");
+          card.querySelectorAll(".option-card").forEach((oc) => oc.classList.remove("selected"));
+          radio.closest(".option-card").classList.add("selected");
+          const wrap = document.getElementById(`custom_wrap_${qid}`);
+          if (wrap) wrap.classList.toggle("d-none", radio.value !== "CUSTOM");
+          updateProgress();
+        });
+      });
+    }
+
+    function renderAssumptions() {
+      const loc = L();
+      const assumptions = Array.isArray(loc.assumptions) ? loc.assumptions : [];
+      const container = document.getElementById("assumptionsSection");
+      if (!assumptions.length) {
+        container.innerHTML = "";
+        return;
+      }
+      let html = `<div class="card card-cto"><div class="card-header fw-semibold">${esc(t("assumptionsHeading"))}</div><div class="card-body d-flex flex-column gap-3">`;
+      assumptions.forEach((a, idx) => {
+        const aid = a.id || `A${idx + 1}`;
+        html += `<div class="p-2 rounded border border-secondary border-opacity-50 assumption-row" data-aid="${esc(aid)}">
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div class="small"><span class="badge text-bg-secondary mono me-2">${esc(aid)}</span>${linkify(a.statement || a.text || "")}</div>
+            <div class="form-check form-switch text-nowrap">
+              <input class="form-check-input assumption-toggle" type="checkbox" id="assump_${esc(aid)}" checked />
+              <label class="form-check-label small" for="assump_${esc(aid)}" id="assump_lbl_${esc(aid)}">${esc(t("confirmLabel"))}</label>
+            </div>
+          </div>
+          <div class="d-none mt-1" id="assump_note_wrap_${esc(aid)}">
+            ${renderMicInput(`assump_note_${aid}`, t("commentPlaceholder"), 1)}
+          </div>
+        </div>`;
+      });
+      html += `</div></div>`;
+      container.innerHTML = html;
+      container.querySelectorAll(".assumption-toggle").forEach((sw) => {
+        sw.addEventListener("change", () => {
+          const aid = sw.closest(".assumption-row").getAttribute("data-aid");
+          const lbl = document.getElementById(`assump_lbl_${aid}`);
+          const wrap = document.getElementById(`assump_note_wrap_${aid}`);
+          lbl.textContent = sw.checked ? t("confirmLabel") : t("challengeLabel");
+          wrap.classList.toggle("d-none", sw.checked);
+        });
+      });
+    }
+
+    function renderOutcomeNotes() {
+      const allowClarify = DATA.gateId === "G-2" && DATA.kind === "intake";
+      const allowRevise = DATA.gateId === "G-2" && DATA.kind === "tech-design";
+      let html = `<div class="card card-cto"><div class="card-header fw-semibold">${esc(t("outcomeHeading"))}</div><div class="card-body">
+        <div class="d-flex flex-wrap gap-3 mb-2">
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="hitlOutcome" id="outApproved" value="approved" checked />
+            <label class="form-check-label fw-semibold text-success" for="outApproved">${esc(t("outcomeApproved"))}</label>
+          </div>`;
+      if (allowClarify) {
+        html += `<div class="form-check">
+          <input class="form-check-input" type="radio" name="hitlOutcome" id="outClarify" value="needs-clarification" />
+          <label class="form-check-label fw-semibold text-warning" for="outClarify">${esc(t("outcomeClarify"))}</label>
+        </div>`;
+      }
+      if (allowRevise) {
+        html += `<div class="form-check">
+          <input class="form-check-input" type="radio" name="hitlOutcome" id="outRevise" value="revise" />
+          <label class="form-check-label fw-semibold text-warning" for="outRevise">${esc(t("outcomeRevise"))}</label>
+        </div>`;
+      }
+      html += `</div>${renderMicInput("overallNotes", t("overallPlaceholder"), 3)}</div></div>`;
+      document.getElementById("outcomeNotesSection").innerHTML = html;
+    }
+
+    function wireMicButtons() {
+      document.querySelectorAll("[data-mic-target]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = document.getElementById(btn.getAttribute("data-mic-target"));
+          if (target) toggleDictation(btn, target);
+        });
+      });
+    }
+
+    function collectPayload() {
+      const answers = [];
+      document.querySelectorAll(".question-card").forEach((card) => {
+        const id = card.getAttribute("data-qid");
+        const checked = card.querySelector(".q-radio:checked");
+        const selectedOption = checked ? checked.value : "";
+        const selectedLabel = checked ? (checked.getAttribute("data-label") || "") : "";
+        const customText = (document.getElementById(`custom_text_${id}`)?.value || "").trim();
+        const comment = (document.getElementById(`comment_${id}`)?.value || "").trim();
+        answers.push({ id, selectedOption, selectedLabel, customText, comment });
+      });
+      const assumptions = [];
+      document.querySelectorAll(".assumption-row").forEach((row) => {
+        const id = row.getAttribute("data-aid");
+        const confirmed = Boolean(document.getElementById(`assump_${id}`)?.checked);
+        const note = (document.getElementById(`assump_note_${id}`)?.value || "").trim();
+        assumptions.push({ id, confirmed, note });
+      });
+      const outcome = document.querySelector('input[name="hitlOutcome"]:checked')?.value || "approved";
+      const overallNotes = (document.getElementById("overallNotes")?.value || "").trim();
+      return {
+        schemaVersion: 1,
+        challengeId: DATA.challengeId,
+        gateId: DATA.gateId,
+        kind: DATA.kind,
+        round: DATA.round || 1,
+        submittedAt: new Date().toISOString(),
+        outcome,
+        answers,
+        assumptions,
+        overallNotes,
+      };
+    }
+
+    function formatChatSummary(payload) {
+      const parts = [`[${payload.challengeId} · ${payload.outcome.toUpperCase()}]`];
+      for (const a of payload.answers) {
+        let seg = `${a.id}=${a.selectedOption}`;
+        if (a.selectedOption === "CUSTOM" && a.customText) seg += `("${a.customText}")`;
+        if (a.comment) seg += ` [note: ${a.comment}]`;
+        parts.push(seg);
+      }
+      const challenged = payload.assumptions.filter((x) => !x.confirmed || x.note);
+      if (challenged.length) {
+        parts.push("Assumptions: " + challenged.map((x) => `${x.id}=${x.confirmed ? "ok" : "CHANGE"}${x.note ? `(${x.note})` : ""}`).join(", "));
+      } else if (payload.assumptions.length) {
+        parts.push(`Assumptions: all ${payload.assumptions.length} confirmed`);
+      }
+      if (payload.overallNotes) parts.push(`Notes: ${payload.overallNotes}`);
+      return parts.join("; ");
+    }
+
+    function updateProgress() {
+      const total = document.querySelectorAll(".question-card").length;
+      const answered = document.querySelectorAll(".question-card .q-radio:checked").length;
+      document.getElementById("progressSummary").textContent = total ? `${answered}/${total} selected` : "Ready to submit";
+    }
+
+    async function copyText(str) {
+      try {
+        await navigator.clipboard.writeText(str);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function handleSubmit() {
+      const payload = collectPayload();
+      const chatLine = formatChatSummary(payload);
+      const filename = `hitl-response-${DATA.challengeId}.json`;
+      const jsonStr = JSON.stringify(payload, null, 2);
+      await copyText(chatLine);
+
+      let savedViaServer = false;
+      if (isHttpServer) {
+        try {
+          const r = await fetch("/api/hitl-submit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: jsonStr,
+          });
+          if (r.ok) savedViaServer = true;
+        } catch {}
+      }
+
+      if (!savedViaServer) {
+        let savedPicker = false;
+        if (window.showSaveFilePicker) {
+          try {
+            const handle = await window.showSaveFilePicker({
+              suggestedName: filename,
+              types: [{ description: "HITL Response JSON", accept: { "application/json": [".json"] } }],
+            });
+            const writable = await handle.createWritable();
+            await writable.write(jsonStr);
+            await writable.close();
+            savedPicker = true;
+          } catch (e) {
+            if (e && e.name === "AbortError") return;
+          }
+        }
+        if (!savedPicker) {
+          const blob = new Blob([jsonStr], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        }
+      }
+
+      const alertBox = document.getElementById("submitSuccessAlert");
+      document.getElementById("submitSuccessTitle").textContent = savedViaServer ? t("savedServerTitle") : t("savedFileTitle");
+      document.getElementById("submitSuccessBody").textContent = (savedViaServer ? t("savedServerBody") : t("savedFileBody")).replace("{file}", filename);
+      document.getElementById("submitNextCmd").textContent =
+        `node .cto-kit/scripts/cto-flow.mjs approve-hitl ${DATA.gateId} --kind ${DATA.kind} --challenge ${DATA.challengeId} --from-form`;
+      alertBox.classList.remove("d-none");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderAll() {
+      renderHeader();
+      renderContext();
+      renderVisuals();
+      renderQuestions();
+      renderAssumptions();
+      renderOutcomeNotes();
+      wireMicButtons();
+      updateDictationLabel();
+      updateProgress();
+    }
+
+    // Event bindings
+    document.getElementById("langEnBtn").addEventListener("click", () => {
+      const prev = snapshotFormState();
+      lang = "en";
+      localStorage.setItem("cto_hitl_lang", lang);
+      renderAll();
+      restoreFormState(prev);
+    });
+    document.getElementById("langRuBtn").addEventListener("click", () => {
+      const prev = snapshotFormState();
+      lang = "ru";
+      localStorage.setItem("cto_hitl_lang", lang);
+      renderAll();
+      restoreFormState(prev);
+    });
+    document.getElementById("dictEngineSelect").addEventListener("change", (e) => {
+      document.getElementById("whisperUrlGroup").classList.toggle("d-none", e.target.value !== "whisper");
+    });
+    document.getElementById("saveDictationBtn").addEventListener("click", () => {
+      dictCfg.engine = document.getElementById("dictEngineSelect").value;
+      dictCfg.lang = document.getElementById("dictLangSelect").value;
+      dictCfg.whisperUrl = document.getElementById("whisperUrlInput").value.trim() || "http://127.0.0.1:8765/transcribe";
+      localStorage.setItem("cto_hitl_dict_engine", dictCfg.engine);
+      localStorage.setItem("cto_hitl_dict_lang", dictCfg.lang);
+      localStorage.setItem("cto_hitl_whisper_url", dictCfg.whisperUrl);
+      updateDictationLabel();
+    });
+    document.getElementById("copyChatBtn").addEventListener("click", async () => {
+      const line = formatChatSummary(collectPayload());
+      await copyText(line);
+      alert(t("copiedToast"));
+    });
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      renderAll();
+    });
+    document.getElementById("submitBtn").addEventListener("click", handleSubmit);
+
+    renderAll();
+  })();
+  </script>
+</body>
+</html>

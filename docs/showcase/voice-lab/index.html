@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CTO Delivery Pack — voice-lab (C-001-1b3068a)</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #121a2f;
+      --surface-2: #18233e;
+      --border: #263559;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --accent: #60a5fa;
+      --ok: #34d399;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 28px 20px 56px; }
+    header {
+      background: linear-gradient(135deg, #131c34, #0f172a);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 22px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.5rem; }
+    h2 { margin: 0 0 14px; font-size: 1.15rem; }
+    .meta { color: var(--muted); font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .pill.ok { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); }
+    .pill.warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.35); }
+    .pill.muted { color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .link-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .card-kicker { color: var(--accent); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .card-title { font-size: 1.05rem; font-weight: 700; margin: 4px 0 6px; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.88rem; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    a { color: var(--accent); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.84em; }
+    .link-list { margin: 0; padding-left: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 18px; }
+    .shot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .shot {
+      margin: 0;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .shot img { display: block; width: 100%; height: auto; max-height: 280px; object-fit: contain; background: #070b16; }
+    .shot figcaption { padding: 8px 10px; color: var(--muted); border-top: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>CTO Delivery Pack — voice-lab</h1>
+      <div class="meta">
+        <span>Run: <code>C-001-1b3068a</code></span>
+        <span>Branch: <code>cto/g1-baseline</code> @ <code>1b3068a</code></span>
+        <span>Track B</span>
+        <span>Tickets: 41/49 DONE</span>
+        <span>Exported: 2026-12-10T18:57:42.853Z</span>
+      </div>
+      <div class="pills"><span class="pill ok">G-1: PASSED</span> <span class="pill ok">G-2: PASSED</span> <span class="pill ok">G-3: PASSED</span> <span class="pill ok">G-4: PASSED</span> <span class="pill ok">G-5: PASSED</span></div>
+    </header>
+    <div class="grid">
+      <a class="card link-card" href="./cto-summary.html"><div class="card-kicker">Executive View</div><div class="card-title">CTO Executive Summary</div><p>Architecture overview, Mermaid flows, verification receipts, and next horizons.</p></a>
+      <a class="card link-card" href="./cto-journal.html"><div class="card-kicker">Glass-Box Trace</div><div class="card-title">Decision Journal (42)</div><p>Step-by-step subagent reasoning, findings tables, and architectural trade-offs.</p></a>
+      <a class="card link-card" href="./ledger-viewer.html"><div class="card-kicker">Sprint Governance</div><div class="card-title">Ticket Ledger (41/49)</div><p>Atomic 1–2 pt tickets, role handoffs, acceptance criteria, and evidence.</p></a>
+      <a class="card link-card" href="./README.md"><div class="card-kicker">GitHub Index</div><div class="card-title">README.md</div><p>Markdown summary formatted for direct GitHub PR & repository browsing.</p></a>
+    </div>
+    <section class="panel">
+      <h2>Human-in-the-Loop (HITL) Decision Trail</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Checkpoint</th><th>Challenge</th><th>Status</th><th>Approved At</th><th>Decision Summary</th><th>Form</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><code>G-1:gate</code></td>
+              <td><code>HITL-G-1-GATE-ACD0</code></td>
+              <td><span class="pill ok">APPROVED</span></td>
+              <td>2026-12-10T14:34:20.519Z</td>
+              <td>Задача состоит в том, чтобы добавить сохранение фактов, которые ребёнок о себе рассказал. Приложение состоит в том, чтобы ребёнок общался...</td>
+              <td><a href="./hitl-HITL-G-1-GATE-ACD0.html">Open form</a></td>
+            </tr>
+            <tr>
+              <td><code>G-1:init</code></td>
+              <td><code>HITL-G-1-INIT-4BB7</code></td>
+              <td><span class="pill ok">APPROVED</span></td>
+              <td>2026-12-10T14:18:24.759Z</td>
+              <td>В целом оставляем все дефолты как есть. Выбираем трек B. Таймлайн у нас максимум 90 минут, но давай оставим запас времени для того, чтобы...</td>
+              <td><a href="./hitl-HITL-G-1-INIT-4BB7.html">Open form</a></td>
+            </tr>
+            <tr>
+              <td><code>G-2:gate</code></td>
+              <td><code>HITL-G-2-GATE-1224</code></td>
+              <td><span class="pill ok">APPROVED</span></td>
+              <td>2026-12-10T17:36:02.129Z</td>
+              <td>Да, всё принимаю, всё одобряю.</td>
+              <td><a href="./hitl-HITL-G-2-GATE-1224.html">Open form</a></td>
+            </tr>
+            <tr>
+              <td><code>G-2:intake</code></td>
+              <td><code>HITL-G-2-INTAKE-9192</code></td>
+              <td><span class="pill ok">APPROVED</span></td>
+              <td>2026-12-10T16:58:19.481Z</td>
+              <td>[HITL-G-2-INTAKE-9192 · APPROVED]; Q1=A; Q2=A; Q3=A; Q4=A; Q5=A; P1=A; P2=A; P3=A; Assumptions: all 5 confirmed</td>
+              <td><a href="./hitl-HITL-G-2-INTAKE-9192.html">Open form</a></td>
+            </tr>
+            <tr>
+              <td><code>G-2:tech-design</code></td>
+              <td><code>HITL-G-2-TECH-DESIGN-3A34</code></td>
+              <td><span class="pill ok">APPROVED</span></td>
+              <td>2026-12-10T17:22:57.540Z</td>
+              <td>Да, все три тикета мы берём в спринт. По остальным я всё утверждаю, всё нормально.</td>
+              <td><a href="./hitl-HITL-G-2-TECH-DESIGN-3A34.html">Open form</a></td>
+            </tr>
+            <tr>
+              <td><code>G-2:test-plan</code></td>
+              <td><code>HITL-G-2-TEST-PLAN-BB55</code></td>
+              <td><span class="pill ok">APPROVED</span></td>
+              <td>2026-12-10T17:35:45.513Z</td>
+              <td>Да, всё принимаю, всё одобряю.</td>
+              <td><a href="./hitl-HITL-G-2-TEST-PLAN-BB55.html">Open form</a></td>
+            </tr>
+            <tr>
+              <td><code>G-5:gate</code></td>
+              <td><code>HITL-G-5-GATE-E945</code></td>
+              <td><span class="pill ok">APPROVED</span></td>
+              <td>2026-12-10T18:51:42.211Z</td>
+              <td>1 (approve G-5)</td>
+              <td><a href="./hitl-HITL-G-5-GATE-E945.html">Open form</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Interactive UI Mockups</h2>
+      <ul class="link-list">
+        <li><a href="./mockups/parent-facts.html"><code>mockups/parent-facts.html</code></a></li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Reports &amp; Engineering Specs</h2>
+      <ul class="link-list">
+        <li><a href="./intake-qa.md"><code>intake-qa.md</code></a></li>
+        <li><a href="./audit-security.md"><code>audit-security.md</code></a></li>
+        <li><a href="./e2e-report.md"><code>e2e-report.md</code></a></li>
+        <li><a href="./review-report.md"><code>review-report.md</code></a></li>
+        <li><a href="./security-report.md"><code>security-report.md</code></a></li>
+        <li><a href="./retrospective.md"><code>retrospective.md</code></a></li>
+        <li><a href="./bar-raiser-round-1.md"><code>bar-raiser-round-1.md</code></a></li>
+        <li><a href="./bar-raiser-round-2.md"><code>bar-raiser-round-2.md</code></a></li>
+        <li><a href="./bar-raiser-round-3.md"><code>bar-raiser-round-3.md</code></a></li>
+        <li><a href="../../../../live-session/voice-lab/docs/SPEC.md"><code>docs/SPEC.md</code></a></li>
+        <li><a href="../../../../live-session/voice-lab/docs/ARCHITECTURE.md"><code>docs/ARCHITECTURE.md</code></a></li>
+        <li><a href="../../../../live-session/voice-lab/docs/adr/ADR-001-standalone-zero-dependency-node-esm-memory-serve.md"><code>docs/adr/ADR-001-standalone-zero-dependency-node-esm-memory-serve.md</code></a></li>
+        <li><a href="../../../../live-session/voice-lab/docs/adr/ADR-002-reuse-existing-worker-llm-v1-chat-completions-fo.md"><code>docs/adr/ADR-002-reuse-existing-worker-llm-v1-chat-completions-fo.md</code></a></li>
+        <li><a href="../../../../live-session/voice-lab/docs/adr/ADR-003-physical-hard-delete-automatic-voicesession-reco.md"><code>docs/adr/ADR-003-physical-hard-delete-automatic-voicesession-reco.md</code></a></li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Visual E2E Evidence</h2>
+      <div class="shot-grid">
+        <figure class="shot">
+          <a href="./screenshots/child-offline.png" target="_blank" rel="noopener"><img src="./screenshots/child-offline.png" alt="child-offline.png" loading="lazy" /></a>
+          <figcaption><code>child-offline.png</code></figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="./screenshots/parent-facts-dark.png" target="_blank" rel="noopener"><img src="./screenshots/parent-facts-dark.png" alt="parent-facts-dark.png" loading="lazy" /></a>
+          <figcaption><code>parent-facts-dark.png</code></figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="./screenshots/parent-facts.png" target="_blank" rel="noopener"><img src="./screenshots/parent-facts.png" alt="parent-facts.png" loading="lazy" /></a>
+          <figcaption><code>parent-facts.png</code></figcaption>
+        </figure>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

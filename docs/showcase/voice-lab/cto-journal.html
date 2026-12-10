@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CTO Glass-Box Decision Journal</title>
+  <style>
+    :root {
+      --bg: #0b0f17; --surface: #121826; --surface2: #182135; --border: #24304a;
+      --text: #e6edf7; --muted: #8b9bb8; --accent: #5b9cf6; --purple: #a78bfa;
+      --pass: #22c55e; --partial: #f59e0b; --warn: #f59e0b; --gap: #ef4444; --cyan: #22d3ee;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    header { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: rgba(11,15,23,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    button, select, a.nav-btn { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 6px 11px; font-size: 12px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+    button:hover, a.nav-btn:hover { border-color: var(--accent); }
+    main { max-width: 1160px; margin: 0 auto; padding: 20px; }
+    .gate-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 20px; }
+    .gate-pill { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; }
+    .gate-pill .g-id { font-weight: 700; font-size: 13px; }
+    .gate-pill .g-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .timeline { display: flex; flex-direction: column; gap: 16px; }
+    .entry { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .entry-head { padding: 14px 18px; background: var(--surface2); border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .entry-title { font-size: 16px; font-weight: 700; margin: 0; }
+    .entry-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+    .tag { font-size: 11px; padding: 2px 8px; border-radius: 5px; background: #1e293b; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .tag.gate { background: rgba(91,156,246,.16); color: var(--accent); font-weight: 700; }
+    .tag.skill { background: rgba(167,139,250,.16); color: var(--purple); }
+    .tag.cmd { background: #090d14; color: var(--pass); border: 1px solid var(--border); }
+    .status-pill { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .PASS, .PASSED, .DONE { background: rgba(34,197,94,.16); color: var(--pass); }
+    .PARTIAL, .PENDING, .IN_PROGRESS, .IN_REVIEW { background: rgba(245,158,11,.16); color: var(--partial); }
+    .GAP, .FAIL, .BLOCKED { background: rgba(239,68,68,.16); color: var(--gap); }
+    .BACKLOG, .TODO, .SKIPPED { background: rgba(148,163,184,.16); color: var(--muted); }
+    .context-box { background: rgba(91,156,246,.08); border: 1px solid rgba(91,156,246,.35); border-radius: 8px; padding: 12px 14px; font-size: 13px; line-height: 1.5; }
+    .context-box h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+    .sub-block { background: rgba(255,255,255,.02); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+    .sub-block h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .decision-list { display: flex; flex-direction: column; gap: 6px; }
+    .decision-item { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ticket-btn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); color: var(--text); font-size: 12px; cursor: pointer; }
+    .ticket-btn:hover { border-color: var(--accent); background: rgba(91,156,246,.12); }
+    .mermaid-box { background: #090d14; border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; }
+    .mermaid-box pre { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--cyan); white-space: pre-wrap; }
+    .mermaid-caption { margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: rgba(255,255,255,.03); border-left: 3px solid var(--accent); font-size: 12.5px; line-height: 1.5; color: var(--text); }
+    .pros-cons-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 10px; }
+    .pc-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    .pc-card.pros { border-left: 3px solid var(--pass); }
+    .pc-card.cons { border-left: 3px solid var(--gap); }
+    .pc-card h5 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    .pc-card.pros h5 { color: var(--pass); }
+    .pc-card.cons h5 { color: var(--gap); }
+    .pc-card ul { margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 4px; }
+    .arch-stack { display: flex; flex-direction: column; gap: 12px; }
+    .tree-box { background: #090d14; border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .tree-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+    .tree-dir-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .tree-layer { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: var(--surface2); color: var(--muted); font-family: -apple-system, sans-serif; }
+    .tree-files { display: flex; flex-direction: column; gap: 4px; padding-left: 10px; border-left: 1px solid var(--border); }
+    .tree-file { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 7px; border-radius: 6px; background: rgba(255,255,255,.02); border: 1px solid transparent; font-size: 12px; }
+    .tree-file:hover { border-color: var(--border); background: rgba(91,156,246,.07); }
+    .tree-file-btn { background: transparent; border: 0; padding: 0; color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .tree-file-btn:hover { color: var(--cyan); }
+    .tree-role { font-size: 11px; color: var(--muted); font-family: -apple-system, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .atl-dot { min-width: 22px; height: 22px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; border: 0; padding: 0 6px; cursor: pointer; flex-shrink: 0; }
+    .atl-dot.ok { background: rgba(34,197,94,.18); color: var(--pass); }
+    .atl-dot.warn { background: rgba(245,158,11,.22); color: var(--warn); border: 1px solid rgba(245,158,11,.55); }
+    .atl-dot.err { background: rgba(239,68,68,.24); color: #ff6b6b; border: 1px solid rgba(239,68,68,.65); }
+    .atl-issue-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .atl-issue-card.err { border-left: 3px solid var(--gap); }
+    .atl-issue-card.warn { border-left: 3px solid var(--warn); }
+    .lang-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+    .lang-btn { border: 0; border-radius: 0; padding: 6px 10px; font-weight: 700; background: var(--surface2); color: var(--muted); }
+    .lang-btn.active { background: var(--accent); color: #0b0f17; }
+    dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; max-width: 800px; width: 94%; padding: 0; box-shadow: 0 24px 60px rgba(0,0,0,.65); }
+    dialog::backdrop { background: rgba(5,8,14,.75); backdrop-filter: blur(3px); }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border); background: var(--surface2); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .modal-body { padding: 18px 20px; max-height: 76vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .file-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--cyan); text-decoration: none; }
+    a.file-chip:hover, button.file-chip:hover { border-color: var(--accent); cursor: pointer; }
+    .text-chip { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-size: 12px; }
+    .inline-ticket-link { display: inline-flex; align-items: center; padding: 1px 6px; margin: 0 1px; border-radius: 5px; font-size: 11.5px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(59,130,246,.16); border: 1px solid rgba(59,130,246,.45); color: #93c5fd; cursor: pointer; vertical-align: baseline; line-height: 1.3; }
+    .inline-ticket-link:hover { background: rgba(59,130,246,.32); border-color: var(--accent); color: #fff; }
+    .tree-ascii { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.45; color: #cbd5e1; white-space: pre; overflow-x: auto; }
+    .chain-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+    .chain-node { padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); }
+    .chain-node.done { border-color: rgba(34,197,94,.5); color: var(--pass); }
+    .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .media-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .media-thumb { width: 100%; height: 140px; object-fit: cover; display: block; cursor: zoom-in; background: #090d14; }
+    .media-video { width: 100%; max-height: 180px; display: block; background: #090d14; }
+    .media-mockup { display: flex; align-items: center; justify-content: center; height: 92px; background: linear-gradient(135deg, rgba(91,156,246,.14), rgba(167,139,250,.14)); color: var(--accent); font-size: 13px; font-weight: 600; text-decoration: none; }
+    .media-meta { padding: 8px 10px; display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); }
+    .media-meta a { color: var(--cyan); text-decoration: none; }
+    dialog#media-lightbox { max-width: 92vw; width: auto; background: #070b12; }
+    .lightbox-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+    .lightbox-body img { max-width: 86vw; max-height: 78vh; border-radius: 6px; }
+    dialog#doc-preview-modal { max-width: 900px; width: 94%; }
+    .doc-code { background: #090d14; border: 1px solid var(--border); border-radius: 8px; overflow: auto; max-height: 68vh; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55; }
+    .doc-line { display: flex; gap: 12px; padding: 1px 12px; white-space: pre-wrap; word-break: break-word; }
+    .doc-line.hl { background: rgba(91,156,246,.22); border-left: 3px solid var(--accent); padding-left: 9px; }
+    .doc-ln { min-width: 36px; text-align: right; color: var(--muted); user-select: none; flex-shrink: 0; }
+    .doc-txt { color: var(--text); flex: 1; }
+    .skill-btn { background: rgba(167,139,250,.16); color: var(--purple); border: 1px solid rgba(167,139,250,.35); border-radius: 5px; padding: 2px 8px; font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; cursor: pointer; }
+    .skill-btn:hover { border-color: var(--accent); background: rgba(167,139,250,.28); }
+    .empty { padding: 40px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="project-name">CTO Glass-Box Decision Journal</span>
+      <span class="badge" id="updated-at">Loading...</span>
+    </div>
+    <div class="controls">
+      <select id="gate-filter">
+        <option value="ALL">All Gates</option>
+        <option value="G-1">G-1</option>
+        <option value="G-2">G-2</option>
+        <option value="G-3">G-3</option>
+        <option value="G-4">G-4</option>
+        <option value="G-5">G-5</option>
+      </select>
+      <div class="lang-toggle" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-lang="en">EN</button>
+        <button type="button" class="lang-btn" data-lang="ru">RU</button>
+      </div>
+      <a class="nav-btn" id="ledger-link" href="./ledger-viewer.html">📋 Ledger Viewer ↗</a>
+      <button id="reload-btn" type="button">↻ Reload</button>
+    </div>
+  </header>
+  <main>
+    <div class="gate-strip" id="gate-strip"></div>
+    <div class="timeline" id="timeline"><div class="empty">No journal entries yet.</div></div>
+  </main>
+  <dialog id="ticket-modal"></dialog>
+  <dialog id="media-lightbox"></dialog>
+  <dialog id="doc-preview-modal"></dialog>
+  <dialog id="atl-issue-modal"></dialog>
+
+  <script>
+    let state = { journal: null, ledger: null, previews: {}, gate: "ALL", lang: "en" };
+    const UI_STRINGS = {
+      en: {
+        brand: "Glass-Box Journal",
+        allGates: "All Gates",
+        ledgerBtn: "📋 Ledger Viewer ↗",
+        reloadBtn: "↻ Reload",
+        awaiting: "Awaiting sign-off",
+        emptyFilter: (g) => `No decision journal entries for filter "${g}".`,
+        contextTitle: "Pre-Intake / Decision Context Brief",
+        findingsTitle: (n) => `Audit Parameters & Findings (${n})`,
+        colArea: "Area / Parameter",
+        colStatus: "Status",
+        colObs: "Observation & Gap",
+        colRule: "Rule / Skill",
+        decisionsTitle: (n) => `Decisions & Rationale (${n})`,
+        diagramTitle: "Architecture & Directory ATL Map",
+        dirAuditTitle: "Directory Layout & Domain Separation Audit",
+        aiAuditTitle: "AI Pipeline Architecture Audit",
+        treeTitle: "Directory & ATL Health Map (click badges)",
+        prosTitle: "✓ Strengths (Pros)",
+        consTitle: "⚠ Weaknesses & Risks (Cons)",
+        viewFileBtn: "📄 View file",
+        noIssuesText: "All ATL rules pass for this file.",
+        artifactsTitle: "Verified Artifacts & Evidence (click to open)",
+        ticketsTitle: "Linked Ledger Tickets (click to inspect)",
+        openLedger: "Open in Ledger ↗",
+        descTitle: "Description",
+        chainTitle: "Required Handoff Chain",
+        visualsTitle: (n) => `Visual Artifacts (${n})`,
+        expectedTitle: "Expected Artifacts",
+        producedTitle: "Produced Artifacts",
+        handoffsTitle: (n) => `Role Handoffs (${n})`,
+      },
+      ru: {
+        brand: "Glass-Box Журнал решений",
+        allGates: "Все этапы",
+        ledgerBtn: "📋 Леджер тикетов ↗",
+        reloadBtn: "↻ Обновить",
+        awaiting: "Ожидает подтверждения",
+        emptyFilter: (g) => `Нет записей журнала для фильтра "${g}".`,
+        contextTitle: "Контекст перед интейком / принятием решений",
+        findingsTitle: (n) => `Параметры аудита и находки (${n})`,
+        colArea: "Область / Параметр",
+        colStatus: "Статус",
+        colObs: "Наблюдение и пробел",
+        colRule: "Правило / Скилл",
+        decisionsTitle: (n) => `Принятые решения и обоснование (${n})`,
+        diagramTitle: "Архитектура и ATL-карта директорий",
+        dirAuditTitle: "Аудит структуры директорий и разделения доменов",
+        aiAuditTitle: "Аудит архитектуры AI-пайплайна",
+        treeTitle: "Карта директорий и ATL-правил (кликните кружочки)",
+        prosTitle: "✓ Сильные стороны (Pros)",
+        consTitle: "⚠ Слабые места и риски (Cons)",
+        viewFileBtn: "📄 Открыть код",
+        noIssuesText: "Все ATL-правила для этого файла пройдены.",
+        artifactsTitle: "Подтверждённые артефакты и ссылки (кликните для открытия)",
+        ticketsTitle: "Связанные тикеты леджера (кликните для просмотра)",
+        openLedger: "Открыть в леджере ↗",
+        descTitle: "Описание",
+        chainTitle: "Обязательная цепочка ролей",
+        visualsTitle: (n) => `Визуальные артефакты (${n})`,
+        expectedTitle: "Ожидаемые артефакты",
+        producedTitle: "Созданные артефакты",
+        handoffsTitle: (n) => `Передачи ролей (Handoffs: ${n})`,
+      },
+    };
+    const tr = () => UI_STRINGS[state.lang] || UI_STRINGS.en;
+    const localizeEntry = (e) => {
+      if (state.lang === "ru" && e && e.ru && typeof e.ru === "object") {
+        return { ...e, ...e.ru };
+      }
+      return e;
+    };
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const COMPLETED_STATUSES = /^(?:DONE|ANSWERED|APPROVED|VERIFIED|PASSED|OK|CONFIRMED)$/i;
+    const statusPillClass = (s) => {
+      const v = String(s || "").trim().toUpperCase();
+      if (COMPLETED_STATUSES.test(v)) return "PASS";
+      if (/^(?:FAIL|FAILED|REJECTED|BLOCKED|ERROR)$/.test(v)) return "GAP";
+      return "PARTIAL";
+    };
+    const isFileLike = (s) => typeof s === "string" && (s.includes("/") || /\.[a-z0-9]{1,8}$/i.test(s.trim()));
+    const isGlobLike = (s) => /[*?]/.test(String(s || ""));
+    const isImageFile = (s) => /\.(?:png|jpe?g|webp|gif|svg)$/i.test(String(s || "").trim());
+    const isVideoFile = (s) => /\.(?:mp4|webm|mov)$/i.test(String(s || "").trim().split("#")[0]);
+    const isHtmlFile = (s) => /\.html?$/i.test(String(s || "").trim().split("#")[0]);
+    const isTextDocFile = (s) => /\.(?:md|ts|tsx|js|mjs|cjs|json|css|yml|yaml|sh|txt)$/i.test(String(s || "").trim().split("#")[0]);
+    const parseDocRef = (raw) => {
+      const s = String(raw || "").trim().replace(/\\/g, "/");
+      const m = s.match(/^([^#]+?)(?:#L(\d+)(?:-L?(\d+))?)?$/i);
+      const base = (m ? m[1] : s).replace(/^\.\//, "");
+      const start = m && m[2] ? Number(m[2]) : null;
+      const end = m && m[3] ? Number(m[3]) : start;
+      return { raw: s, base, start, end };
+    };
+    const resolveArtifactHref = (raw) => {
+      const { base: p } = parseDocRef(raw);
+      if (!p || isGlobLike(p)) return "#";
+      if (/^(?:javascript|vbscript|data):/i.test(p) || p.startsWith("//")) return "#";
+      if (/^(?:https?:|file:)/i.test(p)) return p;
+      const clean = p.replace(/^\.\//, "");
+      if (/^(?:skills|contracts|agents)\//i.test(clean)) return `../../.cto-kit/${clean}`;
+      if (clean.startsWith(".cto-memory/reports/")) return `./${clean.slice(".cto-memory/reports/".length)}`;
+      if (p.startsWith("/")) return location.protocol === "file:" ? `file://${p}` : p;
+      return `../../${clean}`;
+    };
+    function openDocPreview(rawRef) {
+      const ref = parseDocRef(rawRef);
+      const modal = document.getElementById("doc-preview-modal");
+      const content = state.previews?.[ref.base];
+      const href = resolveArtifactHref(ref.base);
+      const rangeBadge = ref.start ? `L${ref.start}${ref.end && ref.end !== ref.start ? `–L${ref.end}` : ""}` : "";
+      if (typeof content !== "string") {
+        modal.innerHTML = `<div class="modal-head"><div><strong>📄 ${esc(ref.raw)}</strong></div><div style="display:flex;gap:8px;"><a class="nav-btn" href="${esc(href)}" target="_blank" rel="noopener">Open file ↗</a><button type="button" onclick="document.getElementById('doc-preview-modal').close()">✕</button></div></div><div class="modal-body"><div class="empty">Inline preview not cached in cto-journal-data.js. Click "Open file ↗" to open directly.</div></div>`;
+        if (!modal.open) modal.showModal();
+        return;
+      }
+      const lines = content.split("\n");
+      const rendered = lines.map((line, idx) => {
+        const ln = idx + 1;
+        const hl = ref.start !== null && ln >= ref.start && ln <= (ref.end ?? ref.start);
+        return `<div class="doc-line${hl ? " hl" : ""}"${hl && ln === ref.start ? ' id="doc-hl-start"' : ""}><span class="doc-ln">${ln}</span><span class="doc-txt">${esc(line)}</span></div>`;
+      }).join("");
+      modal.innerHTML = `
+        <div class="modal-head">
+          <div>
+            <div class="meta-row" style="margin-bottom:4px;">
+              <span class="tag skill">📄 ${esc(ref.base)}</span>
+              ${rangeBadge ? `<span class="tag gate">${esc(rangeBadge)}</span>` : ""}
+              <a class="nav-btn" style="padding:2px 8px;font-size:11px;" href="${esc(href)}" target="_blank" rel="noopener">Open file ↗</a>
+            </div>
+          </div>
+          <button type="button" onclick="document.getElementById('doc-preview-modal').close()">✕</button>
+        </div>
+        <div class="modal-body"><div class="doc-code">${rendered}</div></div>`;
+      if (!modal.open) modal.showModal();
+      const hlEl = modal.querySelector?.("#doc-hl-start");
+      if (hlEl?.scrollIntoView) hlEl.scrollIntoView({ block: "center" });
+    }
+
+    const renderChain = (t) => {
+      const chain = Array.isArray(t.requiredChain) ? t.requiredChain : [];
+      if (!chain.length) return "";
+      const handoffs = Array.isArray(t.handoffs) ? t.handoffs : [];
+      return `<div class="sub-block"><h4>Required Handoff Chain</h4><div class="chain-strip">${chain.map((role, i) => {
+        const passed = i === 0
+          ? handoffs.some((h) => String(h?.from || "").toLowerCase() === String(role).toLowerCase() && COMPLETED_STATUSES.test(String(h?.status || "")))
+          : handoffs.some((h) => String(h?.from || "").toLowerCase() === String(chain[i - 1]).toLowerCase() && String(h?.to || "").toLowerCase() === String(role).toLowerCase() && COMPLETED_STATUSES.test(String(h?.status || "")));
+        return `${i > 0 ? "<span>→</span>" : ""}<span class="chain-node ${passed ? "done" : ""}">${passed ? "✓ " : ""}${esc(role)}</span>`;
+      }).join("")}</div></div>`;
+    };
+
+    const renderVisualArtifacts = (t) => {
+      const seen = new Set();
+      const rawPaths = [
+        ...(Array.isArray(t.artifacts) ? t.artifacts : []),
+        ...(Array.isArray(t.expectedArtifacts) ? t.expectedArtifacts : []),
+        ...(t.mockupPath && !/^(?:n\/a|none)$/i.test(String(t.mockupPath).trim()) ? [t.mockupPath] : []),
+      ].map((a) => (typeof a === "string" ? a : a?.path || "").trim()).filter(Boolean);
+      const visuals = rawPaths.filter((p) => {
+        if (isGlobLike(p)) return false;
+        const norm = p.replace(/\\/g, "/").replace(/^\.\//, "");
+        if (seen.has(norm)) return false;
+        if ((isImageFile(norm) || isVideoFile(norm) || isHtmlFile(norm)) && resolveArtifactHref(p) !== "#") {
+          seen.add(norm);
+          return true;
+        }
+        return false;
+      });
+      if (!visuals.length) return "";
+      return `<div class="sub-block"><h4>Visual Artifacts (${visuals.length})</h4><div class="media-grid">${visuals.map((p) => {
+        const href = resolveArtifactHref(p);
+        const name = p.split("/").pop() || p;
+        if (isImageFile(p)) {
+          return `<div class="media-card"><img class="media-thumb" src="${esc(href)}" alt="${esc(name)}" data-lightbox-src="${esc(href)}" data-lightbox-label="${esc(p)}" loading="lazy" /><div class="media-meta"><span>🖼 ${esc(name)}</span><a href="${esc(href)}" target="_blank" rel="noopener">Open ↗</a></div></div>`;
+        }
+        if (isVideoFile(p)) {
+          return `<div class="media-card"><video class="media-video" controls preload="metadata" src="${esc(href)}"></video><div class="media-meta"><span>🎬 ${esc(name)}</span><a href="${esc(href)}" target="_blank" rel="noopener">Open ↗</a></div></div>`;
+        }
+        return `<div class="media-card"><a class="media-mockup" href="${esc(href)}" target="_blank" rel="noopener">🌐 Open Interactive Mockup ↗</a><div class="media-meta"><span>${esc(name)}</span><a href="${esc(href)}" target="_blank" rel="noopener">Open ↗</a></div></div>`;
+      }).join("")}</div></div>`;
+    };
+
+    const renderChips = (items, emptyText = "None") => {
+      if (!items?.length) return `<span style="color:var(--muted);font-size:12px;">${emptyText}</span>`;
+      return `<div class="chip-list">${items.map((item) => {
+        const x = typeof item === "string" ? item : (item?.path || item?.title || JSON.stringify(item));
+        if (!isFileLike(x)) return `<span class="text-chip">${esc(x)}</span>`;
+        if (isGlobLike(x)) return `<span class="file-chip">📄 ${esc(x)}</span>`;
+        const href = resolveArtifactHref(x);
+        if (href === "#") return `<span class="file-chip">📄 ${esc(x)}</span>`;
+        if (isImageFile(x)) return `<button type="button" class="file-chip" data-lightbox-src="${esc(href)}" data-lightbox-label="${esc(x)}">🖼 ${esc(x)}</button>`;
+        if (isTextDocFile(x)) return `<button type="button" class="file-chip" data-doc-ref="${esc(x)}">📄 ${esc(x)}</button>`;
+        return `<a class="file-chip" href="${esc(href)}" target="_blank" rel="noopener">${isVideoFile(x) ? "🎬" : isHtmlFile(x) ? "🌐" : "📄"} ${esc(x)}</a>`;
+      }).join("")}</div>`;
+    };
+
+    function openLightbox(src, label) {
+      const lb = document.getElementById("media-lightbox");
+      lb.innerHTML = `<div class="lightbox-body"><div style="width:100%;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);"><span>🖼 ${esc(label)}</span><div style="display:flex;gap:8px;"><a class="file-chip" href="${esc(src)}" target="_blank" rel="noopener">Open original ↗</a><button type="button" onclick="document.getElementById('media-lightbox').close()">✕</button></div></div><img src="${esc(src)}" alt="${esc(label)}" /></div>`;
+      if (!lb.open) lb.showModal();
+    }
+
+    function openTicketModal(id) {
+      const t = (state.ledger?.tickets || []).find((x) => x.id === id);
+      const modal = document.getElementById("ticket-modal");
+      if (!t) {
+        modal.innerHTML = `<div class="modal-head"><strong>Ticket ${esc(id)} not found in ledger-data.js</strong><button type="button" onclick="document.getElementById('ticket-modal').close()">✕</button></div>`;
+        if (!modal.open) modal.showModal();
+        return;
+      }
+      modal.innerHTML = `
+        <div class="modal-head">
+          <div>
+            <div class="meta-row" style="margin-bottom:6px;">
+              <span class="status-pill ${esc(t.status)}">${esc(t.status)}</span>
+              <span class="tag">${esc(t.id)}</span>
+              ${t.gateId ? `<span class="tag gate">${esc(t.gateId)}</span>` : ""}
+              <span class="tag">${esc(t.points ?? "?")} pts</span>
+              <a class="nav-btn" style="padding:2px 8px;font-size:11px;" href="./ledger-viewer.html?ticket=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Open in Ledger ↗</a>
+            </div>
+            <h2 style="margin:0;font-size:17px;">${esc(t.title)}</h2>
+          </div>
+          <button type="button" onclick="document.getElementById('ticket-modal').close()">✕</button>
+        </div>
+        <div class="modal-body">
+          ${t.description ? `<div class="sub-block"><h4>Description</h4><div style="font-size:13px;line-height:1.5;">${esc(t.description)}</div></div>` : ""}
+          ${renderChain(t)}
+          ${renderVisualArtifacts(t)}
+          <div class="grid-2">
+            <div class="sub-block"><h4>Expected Artifacts</h4>${renderChips(t.expectedArtifacts)}</div>
+            <div class="sub-block"><h4>Produced Artifacts</h4>${renderChips(t.artifacts, "Pending execution")}</div>
+          </div>
+          ${Array.isArray(t.handoffs) && t.handoffs.length ? `<div class="sub-block"><h4>Role Handoffs (${t.handoffs.length})</h4>${t.handoffs.filter(Boolean).map((h) => `<div class="decision-item"><span class="status-pill ${statusPillClass(h.status)}">${esc(h.status)}</span><span><strong>${esc(h.from)} → ${esc(h.to)}</strong>${h.evidence ? ` · ${esc(h.evidence)}` : ""}</span></div>`).join("")}</div>` : ""}
+        </div>`;
+      if (!modal.open) modal.showModal();
+    }
+
+    let atlFileIndex = new Map();
+    function openAtlModal(fileKey) {
+      const f = atlFileIndex.get(fileKey);
+      const modal = document.getElementById("atl-issue-modal");
+      const tUi = tr();
+      if (!f) return;
+      const issues = Array.isArray(f.issues) ? f.issues : [];
+      modal.innerHTML = `
+        <div class="modal-head">
+          <div>
+            <div class="meta-row" style="margin-bottom:4px;">
+              <span class="tag skill">📄 ${esc(f.path)}</span>
+              ${f.loc ? `<span class="tag">${esc(f.loc)} LOC</span>` : ""}
+              <button type="button" class="nav-btn" style="padding:2px 8px;font-size:11px;" data-doc-ref="${esc(f.path)}">${esc(tUi.viewFileBtn)}</button>
+            </div>
+            ${f.role ? `<div style="font-size:12.5px;color:var(--muted);">${esc(f.role)}</div>` : ""}
+          </div>
+          <button type="button" onclick="document.getElementById('atl-issue-modal').close()">✕</button>
+        </div>
+        <div class="modal-body">
+          ${issues.length ? issues.map((iss) => {
+            const sev = iss.severity === "error" ? "err" : "warn";
+            const pill = iss.severity === "error" ? "GAP" : "PARTIAL";
+            const ruleStr = String(iss.rule || "");
+            const ruleBtn = isTextDocFile(ruleStr) ? `<button type="button" class="skill-btn" data-doc-ref="${esc(ruleStr)}">📄 ${esc(ruleStr)}</button>` : (ruleStr ? `<code>${esc(ruleStr)}</code>` : "");
+            return `<div class="atl-issue-card ${sev}"><div class="meta-row"><span class="status-pill ${pill}">${esc(iss.severity || "warn")}</span>${ruleBtn}</div><div style="font-size:13px;line-height:1.45;">${esc(iss.message || "")}</div></div>`;
+          }).join("") : `<div class="empty">${esc(tUi.noIssuesText)}</div>`}
+        </div>`;
+      if (!modal.open) modal.showModal();
+    }
+
+    function renderFileTree(tree, entryId) {
+      const dirs = Array.isArray(tree) ? tree.filter((d) => d && typeof d === "object") : [];
+      if (!dirs.length) return "";
+      const tUi = tr();
+      return `<div class="tree-box"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;">${esc(tUi.treeTitle)}</div><div class="tree-grid">${dirs.map((d) => {
+        const files = Array.isArray(d.files) ? d.files.filter((f) => f && typeof f === "object") : [];
+        return `<div><div class="tree-dir-head"><span>📁 ${esc(d.dir)}</span>${d.layer ? `<span class="tree-layer">${esc(d.layer)}</span>` : ""}</div><div class="tree-files">${files.map((f, fi) => {
+          const key = `${entryId}:${d.dir}:${fi}:${f.path}`;
+          atlFileIndex.set(key, f);
+          const issues = Array.isArray(f.issues) ? f.issues : [];
+          const hasErr = issues.some((i) => i.severity === "error");
+          const dotClass = issues.length === 0 ? "ok" : (hasErr ? "err" : "warn");
+          const dotLabel = issues.length === 0 ? "✓" : String(issues.length);
+          const name = String(f.path || "").split("/").pop() || f.path;
+          return `<div class="tree-file"><button type="button" class="tree-file-btn" data-doc-ref="${esc(f.path)}" title="${esc(f.path)}"><span>${esc(name)}</span>${f.role ? `<span class="tree-role">· ${esc(f.role)}</span>` : ""}</button><button type="button" class="atl-dot ${dotClass}" data-atl-key="${esc(key)}" title="${issues.length ? `${issues.length} issue(s)` : "ATL OK"}">${esc(dotLabel)}</button></div>`;
+        }).join("")}</div></div>`;
+      }).join("")}</div></div>`;
+    }
+
+    const isTicketId = (s) => /^(?:T|B|E|S|F)-\d{1,4}[A-Z]?$/.test(String(s || "").trim());
+    function escRich(val, ticketMap) {
+      const escaped = esc(val);
+      if (!ticketMap || ticketMap.size === 0) return escaped;
+      return escaped.replace(/\b((?:T|B|E|S|F)-\d{1,4}[A-Z]?)\b/g, (match) => {
+        const tk = ticketMap.get(match);
+        if (!tk) return match;
+        const tip = `${match}${tk.priority ? ` [${tk.priority}]` : ""}${tk.title ? `: ${tk.title}` : ""}`;
+        return `<button type="button" class="inline-ticket-link" data-ticket-id="${esc(match)}" title="${esc(tip)}">${esc(match)}</button>`;
+      });
+    }
+    function renderTicketBtn(tid, ticketMap) {
+      const tk = ticketMap.get(tid);
+      const prio = tk?.priority ? `<span class="tag">${esc(tk.priority)}</span>` : "";
+      return `<button type="button" class="ticket-btn" data-ticket-id="${esc(tid)}"><span class="status-pill ${esc(tk?.status || "TODO")}">${esc(tk?.status || "?")}</span>${prio}<strong>${esc(tid)}</strong>${tk?.title ? `<span>${esc(tk.title)}</span>` : ""}</button>`;
+    }
+    function renderTicketGroups(ticketIds, ticketMap, title) {
+      if (!Array.isArray(ticketIds) || !ticketIds.length) return "";
+      const byEpic = new Map();
+      const standalone = [];
+      for (const tid of ticketIds) {
+        const tk = ticketMap.get(tid);
+        if (tk?.type === "epic") {
+          if (!byEpic.has(tid)) byEpic.set(tid, []);
+        } else if (tk?.parentId && ticketMap.get(tk.parentId)?.type === "epic") {
+          if (!byEpic.has(tk.parentId)) byEpic.set(tk.parentId, []);
+          byEpic.get(tk.parentId).push(tid);
+        } else {
+          standalone.push(tid);
+        }
+      }
+      if (byEpic.size === 0) {
+        return `<div class="sub-block">${title ? `<h4>${esc(title)}</h4>` : ""}<div class="chip-list">${ticketIds.map((id) => renderTicketBtn(id, ticketMap)).join("")}</div></div>`;
+      }
+      const groupsHtml = [...byEpic.entries()].map(([eid, kids]) => {
+        const ep = ticketMap.get(eid);
+        return `<div style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:#0b1220;margin-top:6px;"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;"><span class="tag gate">${esc(eid)}</span><strong>${esc(ep?.title || eid)}</strong><span style="color:var(--muted);">(${kids.length})</span></div><div class="chip-list">${kids.map((id) => renderTicketBtn(id, ticketMap)).join("")}</div></div>`;
+      }).join("");
+      return `<div class="sub-block">${title ? `<h4>${esc(title)}</h4>` : ""}${standalone.length ? `<div class="chip-list" style="margin-bottom:6px;">${standalone.map((id) => renderTicketBtn(id, ticketMap)).join("")}</div>` : ""}${groupsHtml}</div>`;
+    }
+    function renderTableCell(val, ticketMap) {
+      if (Array.isArray(val)) {
+        return `<div class="chip-list">${val.map((v) => isTicketId(v) ? renderTicketBtn(v, ticketMap) : `<span class="tag">${esc(v)}</span>`).join("")}</div>`;
+      }
+      const s = String(val ?? "").trim();
+      if (/^(?:PASS|PARTIAL|GAP|OPEN|DONE|INFO|HIGH|MEDIUM|LOW)$/i.test(s)) {
+        const cls = /^(?:PASS|DONE)$/i.test(s) ? "PASS" : /^(?:GAP|HIGH)$/i.test(s) ? "GAP" : "PARTIAL";
+        return `<span class="status-pill ${cls}">${esc(s)}</span>`;
+      }
+      if (isTicketId(s)) return renderTicketBtn(s, ticketMap);
+      if (isTextDocFile(s)) return `<button type="button" class="skill-btn" data-doc-ref="${esc(s)}">📄 ${esc(s)}</button>`;
+      return escRich(s, ticketMap);
+    }
+    function renderBlock(b, entryId, ticketMap, tUi) {
+      if (!b || typeof b !== "object") return "";
+      switch (b.type) {
+        case "callout": {
+          const items = Array.isArray(b.items) ? b.items.filter((x) => typeof x === "string" && x.trim()) : [];
+          const tks = Array.isArray(b.ticketIds) ? b.ticketIds.filter(Boolean) : [];
+          return `<div class="sub-block"><h4>${esc(b.title || "")}${b.badge ? ` <span class="status-pill ${statusPillClass(b.badge)}" style="margin-left:6px;">${esc(b.badge)}</span>` : ""}</h4>${b.body ? `<div class="mermaid-caption">${escRich(b.body, ticketMap)}</div>` : ""}${items.length ? `<ul style="margin:8px 0 0 18px;font-size:12.5px;line-height:1.5;color:var(--text);">${items.map((it) => `<li>${escRich(it, ticketMap)}</li>`).join("")}</ul>` : ""}${tks.length ? `<div class="chip-list" style="margin-top:8px;">${tks.map((tid) => renderTicketBtn(tid, ticketMap)).join("")}</div>` : ""}</div>`;
+        }
+        case "table": {
+          const cols = Array.isArray(b.columns) ? b.columns : (Array.isArray(b.headers) ? b.headers : []);
+          const rows = Array.isArray(b.rows) ? b.rows : [];
+          if (!rows.length) return "";
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<table>${cols.length ? `<thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>` : ""}<tbody>${rows.map((r) => `<tr>${(Array.isArray(r) ? r : []).map((cell, ci) => `<td>${ci === 0 ? `<strong>${renderTableCell(cell, ticketMap)}</strong>` : renderTableCell(cell, ticketMap)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+        }
+        case "pros-cons": {
+          const pros = Array.isArray(b.pros) ? b.pros.filter((x) => typeof x === "string" && x.trim()) : [];
+          const cons = Array.isArray(b.cons) ? b.cons.filter((x) => typeof x === "string" && x.trim()) : [];
+          if (!pros.length && !cons.length) return "";
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<div class="pros-cons-grid">${pros.length ? `<div class="pc-card pros"><h5>${esc(tUi.prosTitle)}</h5><ul>${pros.map((p) => `<li>${escRich(p, ticketMap)}</li>`).join("")}</ul></div>` : ""}${cons.length ? `<div class="pc-card cons"><h5>${esc(tUi.consTitle)}</h5><ul>${cons.map((c) => `<li>${escRich(c, ticketMap)}</li>`).join("")}</ul></div>` : ""}</div></div>`;
+        }
+        case "mermaid": {
+          if (!b.code) return "";
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<div class="arch-stack"><div class="mermaid-box"><pre class="mermaid">${esc(b.code)}</pre></div>${b.caption ? `<div class="mermaid-caption">${escRich(b.caption, ticketMap)}</div>` : ""}</div></div>`;
+        }
+        case "file-tree": {
+          const structured = renderFileTree(b.dirs || b.fileTree, entryId);
+          const ascii = typeof b.tree === "string" && b.tree.trim() ? b.tree.trim() : (typeof b.text === "string" && b.text.trim() ? b.text.trim() : "");
+          const bodyHtml = structured || (ascii ? `<div class="mermaid-box"><pre class="tree-ascii">${esc(ascii)}</pre></div>` : "");
+          if (!bodyHtml) return "";
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}${bodyHtml}${b.caption ? `<div class="mermaid-caption">${escRich(b.caption, ticketMap)}</div>` : ""}</div>`;
+        }
+        case "decisions": {
+          const items = Array.isArray(b.items) ? b.items.filter(Boolean) : [];
+          if (!items.length) return "";
+          return `<div class="sub-block">${b.title ? `<h4>${esc(b.title)}</h4>` : ""}<div class="decision-list">${items.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${escRich(typeof d === "object" ? d.decision : d, ticketMap)}</strong>${typeof d === "object" && d.rationale ? ` — <span style="color:var(--muted)">${escRich(d.rationale, ticketMap)}</span>` : ""}</span></div>`).join("")}</div></div>`;
+        }
+        case "ticket-groups":
+          return renderTicketGroups(b.ticketIds, ticketMap, b.title || tUi.ticketsTitle);
+        default:
+          return "";
+      }
+    }
+
+    function render() {
+      atlFileIndex = new Map();
+      const tUi = tr();
+      document.getElementById("project-name").textContent = `${tUi.brand} · ${state.journal?.project || state.ledger?.project || "project"}`;
+      document.getElementById("ledger-link").textContent = tUi.ledgerBtn;
+      document.getElementById("reload-btn").textContent = tUi.reloadBtn;
+      const gf = document.getElementById("gate-filter");
+      if (gf.options[0]) gf.options[0].textContent = tUi.allGates;
+      document.querySelectorAll(".lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === state.lang));
+
+      const gates = Array.isArray(state.ledger?.gates) ? state.ledger.gates : [];
+      const dynamicGateIds = gates.length
+        ? gates.map((g) => g.id)
+        : [...new Set((state.journal?.entries || []).map((e) => e.gateId).filter(Boolean))];
+      document.getElementById("gate-strip").innerHTML = dynamicGateIds.map((gid) => {
+        const g = gates.find((x) => x.id === gid);
+        const st = g?.status || "PENDING";
+        const hitl = [g?.initApprovedAt ? "Init HITL ✓" : "", g?.intakeApprovedAt ? "Intake HITL ✓" : "", g?.hitlApprovedAt ? "Gate HITL ✓" : ""].filter(Boolean).join(" · ");
+        return `<div class="gate-pill"><div><div class="g-id">${esc(gid)}</div><div class="g-sub">${esc(hitl || tUi.awaiting)}</div></div><span class="status-pill ${esc(st)}">${esc(st)}</span></div>`;
+      }).join("");
+
+      const entries = (state.journal?.entries || []).filter((e) => state.gate === "ALL" || e.gateId === state.gate).map(localizeEntry);
+      const timeline = document.getElementById("timeline");
+      if (!entries.length) {
+        timeline.innerHTML = `<div class="empty">${esc(tUi.emptyFilter(state.gate))}</div>`;
+        return;
+      }
+      const ticketMap = new Map((state.ledger?.tickets || []).map((t) => [t.id, t]));
+      timeline.innerHTML = entries.map((e) => `
+        <article class="entry">
+          <div class="entry-head">
+            <div>
+              <div class="meta-row" style="margin-bottom:4px;">
+                <span class="tag gate">${esc(e.gateId)}</span>
+                <span class="tag">${esc(e.id)}</span>
+                ${e.actor ? `<span class="tag">${esc(e.actor)}</span>` : ""}
+                <button type="button" class="skill-btn" data-doc-ref="${esc(e.skillPath)}">⚙ ${esc(e.skillPath)}</button>
+                ${e.command ? `<span class="tag cmd">$ ${esc(e.command)}</span>` : ""}
+              </div>
+              <h3 class="entry-title">${esc(e.title)}</h3>
+            </div>
+            <span class="badge">${esc(String(e.timestamp || "").slice(0, 16).replace("T", " "))}</span>
+          </div>
+          <div class="entry-body">
+            <div style="font-size:13.5px;line-height:1.55;">${escRich(e.summary, ticketMap)}</div>
+            ${Array.isArray(e.blocks) && e.blocks.length ? e.blocks.map((b) => renderBlock(b, e.id, ticketMap, tUi)).join("") : ""}
+            ${(!Array.isArray(e.blocks) || !e.blocks.length) && e.contextBrief ? `<div class="context-box"><h4>${esc(tUi.contextTitle)}</h4><div>${escRich(e.contextBrief, ticketMap)}</div></div>` : ""}
+            ${(!Array.isArray(e.blocks) || !e.blocks.length) ? (() => {
+              const findings = Array.isArray(e.findings) ? e.findings.filter((f) => f && typeof f === "object") : [];
+              return findings.length ? `<div class="sub-block"><h4>${esc(tUi.findingsTitle(findings.length))}</h4><table><thead><tr><th>${esc(tUi.colArea)}</th><th>${esc(tUi.colStatus)}</th><th>${esc(tUi.colObs)}</th><th>${esc(tUi.colRule)}</th></tr></thead><tbody>${findings.map((f) => { const ruleStr = String(f.rule || e.skillPath || ""); const ruleHtml = isTextDocFile(ruleStr) ? `<button type="button" class="skill-btn" data-doc-ref="${esc(ruleStr)}">📄 ${esc(ruleStr)}</button>` : `<code>${esc(ruleStr)}</code>`; return `<tr><td><strong>${esc(f.area)}</strong></td><td><span class="status-pill ${esc(f.status || "PARTIAL")}">${esc(f.status || "INFO")}</span></td><td>${esc(f.observation || f.finding || "")}</td><td>${ruleHtml}</td></tr>`; }).join("")}</tbody></table></div>` : "";
+            })() : ""}
+            ${(!Array.isArray(e.blocks) || !e.blocks.length) ? (() => {
+              const decisions = Array.isArray(e.decisions) ? e.decisions.filter((d) => d !== null && d !== undefined) : [];
+              return decisions.length ? `<div class="sub-block"><h4>${esc(tUi.decisionsTitle(decisions.length))}</h4><div class="decision-list">${decisions.map((d, i) => `<div class="decision-item"><span class="tag gate">${i + 1}</span><span><strong>${esc(typeof d === "object" ? d.decision : d)}</strong>${typeof d === "object" && d.rationale ? ` — <span style="color:var(--muted)">${esc(d.rationale)}</span>` : ""}</span></div>`).join("")}</div></div>` : "";
+            })() : ""}
+            ${(!Array.isArray(e.blocks) || !e.blocks.length) ? (() => {
+              const renderAuditBox = (box, title) => {
+                if (!box || typeof box !== "object" || !box.summary) return "";
+                const items = Array.isArray(box.violations || box.gaps) ? (box.violations || box.gaps).filter((x) => typeof x === "string" && x.trim()) : [];
+                const tks = Array.isArray(box.linkedTickets) ? box.linkedTickets.filter(Boolean) : [];
+                return `<div class="sub-block"><h4>${esc(title)} ${box.verdict ? `<span class="status-pill ${statusPillClass(box.verdict)}" style="margin-left:6px;">${esc(box.verdict)}</span>` : ""}</h4><div class="mermaid-caption">${esc(box.summary)}</div>${items.length ? `<ul style="margin:8px 0 0 18px;font-size:12.5px;line-height:1.5;color:var(--text);">${items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>` : ""}${tks.length ? `<div class="chip-list" style="margin-top:8px;">${tks.map((tid) => renderTicketBtn(tid, ticketMap)).join("")}</div>` : ""}</div>`;
+              };
+              return renderAuditBox(e.aiPipelineAudit, tUi.aiAuditTitle) + renderAuditBox(e.directoryAudit, tUi.dirAuditTitle);
+            })() : ""}
+            ${(!Array.isArray(e.blocks) || !e.blocks.length) && (e.mermaid || (Array.isArray(e.fileTree) && e.fileTree.length)) ? `<div class="sub-block"><h4>${esc(tUi.diagramTitle)}</h4><div class="arch-stack">${e.mermaid ? `<div class="mermaid-box"><pre class="mermaid">${esc(e.mermaid)}</pre></div>` : ""}${e.diagramBreakdown?.howItWorks ? `<div class="mermaid-caption">${esc(e.diagramBreakdown.howItWorks)}</div>` : (e.mermaidCaption ? `<div class="mermaid-caption">${esc(e.mermaidCaption)}</div>` : "")}${(() => {
+              const pros = Array.isArray(e.diagramBreakdown?.pros) ? e.diagramBreakdown.pros.filter((x) => typeof x === "string" && x.trim()) : [];
+              const cons = Array.isArray(e.diagramBreakdown?.cons) ? e.diagramBreakdown.cons.filter((x) => typeof x === "string" && x.trim()) : [];
+              if (!pros.length && !cons.length) return "";
+              return `<div class="pros-cons-grid">${pros.length ? `<div class="pc-card pros"><h5>${esc(tUi.prosTitle)}</h5><ul>${pros.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}${cons.length ? `<div class="pc-card cons"><h5>${esc(tUi.consTitle)}</h5><ul>${cons.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}</div>`;
+            })()}${renderFileTree(e.fileTree, e.id)}</div></div>` : ""}
+            ${Array.isArray(e.artifacts) && e.artifacts.length ? `<div class="sub-block"><h4>${esc(tUi.artifactsTitle)}</h4>${renderChips(e.artifacts)}</div>` : ""}
+            ${(!Array.isArray(e.blocks) || !e.blocks.some((b) => b?.type === "ticket-groups")) && Array.isArray(e.ticketIds) && e.ticketIds.length ? renderTicketGroups(e.ticketIds, ticketMap, tUi.ticketsTitle) : ""}
+          </div>
+        </article>
+      `).join("");
+
+      if (window.mermaid?.run) {
+        Promise.resolve(window.mermaid.run({ querySelector: ".mermaid" })).catch(() => {});
+      }
+    }
+
+    function loadScript(src, key) {
+      return new Promise((resolve) => {
+        document.querySelectorAll(`script[data-dynamic="${key}"]`).forEach((el) => el.remove());
+        const s = document.createElement("script");
+        s.dataset.dynamic = key;
+        s.src = `${src}?t=${Date.now()}`;
+        s.onload = () => resolve(true);
+        s.onerror = () => resolve(false);
+        document.body.appendChild(s);
+      });
+    }
+
+    async function loadPair(jsonUrl, jsUrl, globalKey) {
+      if (location.protocol !== "file:") {
+        try {
+          const r = await fetch(`${jsonUrl}?t=${Date.now()}`, { cache: "no-store" });
+          if (r.ok) return await r.json();
+        } catch {}
+      }
+      window[globalKey] = undefined;
+      await loadScript(jsUrl, globalKey);
+      return window[globalKey] || null;
+    }
+
+    async function boot() {
+      const [journal, ledger] = await Promise.all([
+        loadPair("./journal.json", "./cto-journal-data.js", "__CTO_JOURNAL__"),
+        loadPair("./ledger.json", "./ledger-data.js", "__LEDGER_DATA__"),
+      ]);
+      state.journal = journal || { entries: [] };
+      state.ledger = ledger || { gates: [], tickets: [] };
+      state.previews = window.__CTO_JOURNAL_PREVIEWS__ || {};
+      document.getElementById("project-name").textContent = `Glass-Box Journal · ${state.journal.project || state.ledger.project || "project"}`;
+      document.getElementById("updated-at").textContent = state.journal.updatedAt ? `Updated ${state.journal.updatedAt.slice(0, 16).replace("T", " ")}` : "Loaded";
+      render();
+    }
+
+    document.getElementById("gate-filter").addEventListener("change", (e) => { state.gate = e.target.value; render(); });
+    document.getElementById("reload-btn").addEventListener("click", boot);
+    document.addEventListener("click", (e) => {
+      const langBtn = e.target.closest("[data-lang]");
+      if (langBtn) { state.lang = langBtn.dataset.lang; render(); return; }
+      const docBtn = e.target.closest("[data-doc-ref]");
+      if (docBtn) { openDocPreview(docBtn.dataset.docRef); return; }
+      const atlBtn = e.target.closest("[data-atl-key]");
+      if (atlBtn) { openAtlModal(atlBtn.dataset.atlKey); return; }
+      const lb = e.target.closest("[data-lightbox-src]");
+      if (lb) { openLightbox(lb.dataset.lightboxSrc, lb.dataset.lightboxLabel || ""); return; }
+      const tk = e.target.closest("[data-ticket-id]");
+      if (tk) openTicketModal(tk.dataset.ticketId);
+    });
+    document.querySelectorAll("dialog").forEach((d) => {
+      d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+    });
+    boot();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js" integrity="sha384-rbtjAdnIQE/aQJGEgXrVUlMibdfTSa4PQju4HDhN3sR2PmaKFzhEafuePsl9H/9I" crossorigin="anonymous" defer onload="if(window.mermaid){mermaid.initialize({startOnLoad:false,theme:'dark',securityLevel:'strict',htmlLabels:false});if(document.querySelector('.mermaid'))Promise.resolve(mermaid.run({querySelector:'.mermaid'})).catch(()=>{});}"></script>
+</body>
+</html>

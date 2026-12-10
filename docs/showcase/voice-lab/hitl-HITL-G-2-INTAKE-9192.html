@@ -1,0 +1,2354 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CTO HITL Interactive Questionnaire</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    :root {
+      --cto-bg: #0b0f17;
+      --cto-surface: #121826;
+      --cto-surface2: #182135;
+      --cto-border: #24304a;
+      --cto-accent: #5b9cf6;
+      --cto-pass: #22c55e;
+      --cto-warn: #f59e0b;
+      --cto-danger: #ef4444;
+      --cto-muted: #93a4c3;
+    }
+    body {
+      background: var(--cto-bg);
+      color: #e6edf7;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      padding-bottom: 104px;
+    }
+    .navbar-cto {
+      background: rgba(11, 15, 23, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--cto-border);
+    }
+    .card-cto {
+      background: var(--cto-surface);
+      border: 1px solid var(--cto-border);
+      border-radius: 12px;
+    }
+    .card-cto .card-header {
+      background: var(--cto-surface2);
+      border-bottom: 1px solid var(--cto-border);
+      border-top-left-radius: 11px;
+      border-top-right-radius: 11px;
+    }
+    .option-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--cto-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .option-card:hover {
+      border-color: var(--cto-accent);
+      background: rgba(91, 156, 246, 0.06);
+    }
+    .option-card.selected {
+      border-color: var(--cto-accent);
+      background: rgba(91, 156, 246, 0.13);
+      box-shadow: 0 0 0 1px rgba(91, 156, 246, 0.35);
+    }
+    .ticket-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82em;
+      font-weight: 600;
+      text-decoration: none;
+      background: rgba(91, 156, 246, 0.16);
+      color: #93c5fd;
+      border: 1px solid rgba(91, 156, 246, 0.35);
+    }
+    .ticket-link:hover {
+      background: rgba(91, 156, 246, 0.28);
+      color: #fff;
+    }
+    .file-link {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85em;
+      color: #67e8f9;
+      text-decoration: underline dotted;
+    }
+    .mermaid-wrap {
+      background: #090d14;
+      border: 1px solid var(--cto-border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+    }
+    .mermaid-caption {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-left: 3px solid var(--cto-accent);
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 6px;
+      font-size: 0.88rem;
+      color: #cbd5e1;
+    }
+    .gallery-thumb {
+      cursor: zoom-in;
+      border: 1px solid var(--cto-border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #090d14;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .gallery-thumb:hover {
+      transform: translateY(-2px);
+      border-color: var(--cto-accent);
+    }
+    .gallery-thumb img {
+      width: 100%;
+      height: 160px;
+      object-fit: cover;
+      display: block;
+    }
+    .mic-btn {
+      min-width: 42px;
+    }
+    .mic-btn.recording {
+      background: var(--cto-danger) !important;
+      border-color: var(--cto-danger) !important;
+      color: #fff !important;
+      animation: pulse-rec 1.1s infinite;
+    }
+    @keyframes pulse-rec {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    }
+    .sticky-submit-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 1030;
+      background: rgba(11, 15, 23, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--cto-border);
+      padding: 12px 16px;
+    }
+    dialog.lightbox-dialog {
+      background: #0b0f17;
+      color: #e6edf7;
+      border: 1px solid var(--cto-border);
+      border-radius: 12px;
+      max-width: 92vw;
+      max-height: 92vh;
+      padding: 16px;
+    }
+    dialog.lightbox-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.78);
+    }
+    dialog.lightbox-dialog img {
+      max-width: 86vw;
+      max-height: 78vh;
+      display: block;
+      margin: 0 auto;
+      border-radius: 8px;
+    }
+    .muted-label {
+      color: var(--cto-muted);
+      font-size: 0.85rem;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-cto sticky-top px-3 py-2">
+    <div class="container-xl d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <span class="fw-bold fs-6" id="navTitle">CTO HITL Questionnaire</span>
+        <span class="badge text-bg-primary mono" id="navGate"></span>
+        <span class="badge text-bg-secondary mono" id="navKind"></span>
+        <span class="badge text-bg-dark border border-secondary mono" id="navChallenge"></span>
+        <span class="badge text-bg-info text-dark" id="navOwner"></span>
+      </div>
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <a href="cto-journal.html" class="btn btn-sm btn-outline-secondary" data-i18n="navJournal">Journal</a>
+        <a href="ledger-viewer.html" class="btn btn-sm btn-outline-secondary" data-i18n="navLedger">Ledger</a>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Language">
+          <button type="button" class="btn btn-outline-info" id="langEnBtn">EN</button>
+          <button type="button" class="btn btn-outline-info" id="langRuBtn">RU</button>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#dictationModal" id="dictationConfigBtn">
+          🎙️ <span id="dictationStatusLabel">Web Speech (RU)</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container-xl my-4">
+    <div id="submitSuccessAlert" class="alert alert-success d-none mb-4" role="alert">
+      <div class="d-flex justify-content-between align-items-start gap-3">
+        <div>
+          <h5 class="alert-heading mb-1" id="submitSuccessTitle">Answers saved!</h5>
+          <p class="mb-2 small" id="submitSuccessBody"></p>
+          <div class="mono small bg-dark bg-opacity-50 p-2 rounded border border-success border-opacity-25" id="submitNextCmd"></div>
+        </div>
+        <button type="button" class="btn-close" aria-label="Close" onclick="document.getElementById('submitSuccessAlert').classList.add('d-none')"></button>
+      </div>
+    </div>
+
+    <div id="contextSection" class="mb-4"></div>
+    <div id="visualsSection" class="mb-4"></div>
+    <form id="hitlForm" novalidate>
+      <div id="questionsSection" class="d-flex flex-column gap-3 mb-4"></div>
+      <div id="assumptionsSection" class="mb-4"></div>
+      <div id="outcomeNotesSection" class="mb-4"></div>
+    </form>
+  </main>
+
+  <div class="sticky-submit-bar">
+    <div class="container-xl d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="small muted-label">
+        <span id="submitModeBadge" class="badge text-bg-dark border border-secondary me-2">File Mode</span>
+        <span id="progressSummary"></span>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="resetBtn" data-i18n="btnReset">Reset Defaults</button>
+        <button type="button" class="btn btn-sm btn-outline-info" id="copyChatBtn" data-i18n="btnCopyChat">Copy Reply for Chat</button>
+        <button type="button" class="btn btn-sm btn-primary fw-semibold px-3" id="submitBtn" data-i18n="btnSubmit">Submit &amp; Save Answers</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dictation Settings Modal -->
+  <div class="modal fade" id="dictationModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content bg-dark border-secondary">
+        <div class="modal-header border-secondary">
+          <h5 class="modal-title" data-i18n="dictTitle">Voice Dictation Settings</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold" data-i18n="dictEngine">Dictation Engine</label>
+            <select class="form-select" id="dictEngineSelect">
+              <option value="webspeech">Browser Web Speech API (Built-in, zero setup)</option>
+              <option value="whisper">Local Whisper HTTP Endpoint (MediaRecorder → POST)</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold" data-i18n="dictLang">Recognition Language</label>
+            <select class="form-select" id="dictLangSelect">
+              <option value="ru-RU">Русский (ru-RU)</option>
+              <option value="en-US">English (en-US)</option>
+            </select>
+          </div>
+          <div class="mb-2 d-none" id="whisperUrlGroup">
+            <label class="form-label fw-semibold" for="whisperUrlInput">Local Whisper Endpoint URL</label>
+            <input type="url" class="form-control mono" id="whisperUrlInput" placeholder="http://127.0.0.1:8765/transcribe" />
+            <div class="form-text text-secondary">
+              Accepts multipart/form-data (<code>file</code> + <code>language</code>) and returns JSON <code>{"text":"..."}</code> (compatible with local Whisper servers, whisper.cpp <code>/inference</code>, or OpenAI-compatible <code>/v1/audio/transcriptions</code>).
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-secondary">
+          <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal" id="saveDictationBtn" data-i18n="btnSave">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ticket Preview Modal -->
+  <div class="modal fade" id="ticketPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content bg-dark border-secondary">
+        <div class="modal-header border-secondary">
+          <div class="d-flex align-items-center flex-wrap gap-2">
+            <span class="badge text-bg-primary mono" id="tpId"></span>
+            <h5 class="modal-title mb-0 fs-6" id="tpTitle"></h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="tpBody"></div>
+        <div class="modal-footer border-secondary d-flex justify-content-between">
+          <span class="small text-secondary" id="tpMeta"></span>
+          <div class="d-flex gap-2">
+            <a href="ledger-viewer.html" target="_blank" class="btn btn-sm btn-outline-info" id="tpOpenLedgerBtn">Open in Ledger Viewer ↗</a>
+            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox Dialog -->
+  <dialog id="lightboxDialog" class="lightbox-dialog">
+    <div class="d-flex justify-content-between align-items-center mb-2 gap-3">
+      <span id="lightboxCaption" class="small fw-semibold"></span>
+      <button type="button" class="btn btn-sm btn-outline-light" onclick="document.getElementById('lightboxDialog').close()">✕</button>
+    </div>
+    <img id="lightboxImg" src="" alt="" />
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    window.__HITL_DATA__ = {
+  "project": "voice-lab",
+  "repoFileBase": "file:///Users/myasnikoviv/development/live-session/voice-lab",
+  "gateId": "G-2",
+  "kind": "intake",
+  "round": 1,
+  "challengeId": "HITL-G-2-INTAKE-9192",
+  "requestedAt": "2026-12-10T16:51:16.250Z",
+  "owner": "product-owner",
+  "defaultLang": "ru",
+  "availableLocales": [
+    "en",
+    "ru"
+  ],
+  "locales": {
+    "en": {
+      "summary": "Cycle C-001 Round 1 Intake Q&A: SQLite FactStore, erasureEpoch, health/telemetry, TG-3 tests, and ?parent UI polish",
+      "contextBrief": "In Cycle C-001, voice-lab hardens its local child-memory backend (server/) and polishes the parent control UI (?parent) ahead of final PR submission. Code inspection confirms server/store.mjs currently uses atomic JSON rewriting (facts.json), server/memoryService.mjs re-reads store.list() after await llm.analyzeUtterance(...) without guarding against mid-utterance erasures (so stale add facts can still be written right after a parent clicks Delete all), server/index.mjs returns a static 200 { ok: true } on GET /api/health with no structured TelemetrySink / ErrorReporter port, and ChildFact (src/lib/types.ts) plus src/Parent.tsx render only plain text without category badges or timestamps. All changes must preserve worker/ untouched, add zero new npm runtime dependencies, avoid mass refactors of legacy modules, and keep zero inline style={{...}} attributes outside tokens.css / memory.css.",
+      "featuresDraft": [
+        {
+          "id": "F-1",
+          "name": "SQLite FactStore Persistence & Physical Erasure (node:sqlite WAL, secure_delete, UNIQUE COLLATE NOCASE, ACID transactions, .gitignore *.db*)",
+          "surface": "backend"
+        },
+        {
+          "id": "F-2",
+          "name": "Monotonic erasureEpoch Counter Preventing Stale In-Flight Utterance Writes After Concurrent Erasure",
+          "surface": "backend"
+        },
+        {
+          "id": "F-3",
+          "name": "Live SQLite Ping on GET /api/health (SELECT 1, 503 on outage) & PII-Free Server TelemetrySink / ErrorReporter Port",
+          "surface": "backend"
+        },
+        {
+          "id": "F-4",
+          "name": "Parent UI (?parent) Category Badges & Readable Timestamps Using memory.css / tokens.css Variables",
+          "surface": "ui"
+        },
+        {
+          "id": "F-5",
+          "name": "Expanded Edge-Case Verification Suite for LLM Extraction, RU/EN Boundary PII & Ambiguous Voice Deletion",
+          "surface": "backend"
+        }
+      ],
+      "grayAreas": [
+        "JSON-to-SQLite transition boundary (server/store.mjs): moving from facts.json to built-in node:sqlite (DatabaseSync with PRAGMA journal_mode = WAL, PRAGMA secure_delete = ON, UNIQUE COLLATE NOCASE, and *.db* gitignored) leaves open whether legacy facts.json should auto-import once on startup or start with a fresh database, and how list ordering (oldest-first vs newest-first) behaves.",
+        "Mid-utterance erasureEpoch race (server/memoryService.mjs): processUtterance() currently reads store.list(), awaits llm.analyzeUtterance(...), re-reads store.list(), and still writes safeAdditions even if the parent clicked Delete all or deleted facts mid-turn; the exact invalidation scope (any deleteIds/clear vs clear only) and handling of concurrent voice-delete IDs must be defined.",
+        "Health readiness vs fail-open child UX (server/index.mjs): GET /api/health currently returns static 200 { ok: true } without probing storage; executing SELECT 1 through the FactStore port and returning 503 when SQLite is unavailable requires clear boundaries between fail-closed /api/facts* endpoints and fail-open child voice sessions.",
+        "PII-free TelemetrySink / ErrorReporter granularity (server/index.mjs): server/ currently logs only startup and 5xx errors; introducing structured JSON events (requestId, op, status, latencyMs, addedCount, deletedCount) must specify whether every /api/* route or only memory mutations/errors emit logs while guaranteeing zero child utterances, fact text, or tokens leak.",
+        "Category source & timestamp presentation on ?parent (src/lib/types.ts, src/Parent.tsx, src/memory.css): ChildFact currently has only { id, text, createdAt }; displaying category badges and readable timestamps with zero inline style={{...}} requires locking the category taxonomy, fallback rule for unclassified facts, and relative vs localized date/time format.",
+        "Ambiguous voice deletion & RU/EN boundary PII (server/memoryService.mjs): regex and LLM boundaries around inflected Russian/English delete phrases, mixed confirm/cancel replies, boundary PII lookalikes (partial school/address/phone/name strings), and LLM 429/500/malformed JSON degradation must be verified without modifying worker/ or adding npm runtime deps."
+      ],
+      "diagrams": [],
+      "referenceTables": [],
+      "questions": [
+        {
+          "id": "Q1",
+          "axis": "uiUxAndAccess",
+          "why": "ChildFact in src/lib/types.ts currently stores only id, text, and createdAt, and src/Parent.tsx renders plain text rows using src/memory.css and tokens.css (zero inline style={{...}}). Category taxonomy, fallback behavior, and timestamp formatting affect both data shape and ?parent layout.",
+          "prompt": "For the ?parent screen polish, which category badge taxonomy, uncategorized fallback, and readable timestamp format should we adopt?",
+          "options": [
+            "A (Recommended): Fixed 5-category badge set (Pets, Hobbies, Family, Favorites, plus General fallback) stored/classified with deterministic fallback, paired with localized short date/time <time> stamps (full ISO timestamp on hover) styled via tokens.css variables.",
+            "B: Dynamic free-form category labels from the LLM (falling back to General) paired with relative timestamps (e.g., 2m ago) and full ISO timestamp on hover.",
+            "C: Client-side keyword-only category badge inference in Parent.tsx (keeping ChildFact and SQLite schema unchanged) paired with localized short date/time stamps."
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "Q2",
+          "axis": "scopeAndUseCases",
+          "why": "Replacing facts.json in server/store.mjs with built-in node:sqlite (DatabaseSync, WAL, PRAGMA secure_delete = ON, UNIQUE COLLATE NOCASE) changes disk persistence while keeping FactStore encapsulated from memoryService.mjs and src/.",
+          "prompt": "How should server/ handle an existing facts.json when booting with SQLite, and in what order should ?parent display stored facts?",
+          "options": [
+            "A (Recommended): Perform a one-time idempotent import from facts.json if the SQLite table is empty and facts.json exists (marking/renaming the imported file so deleted facts never return on restart), and list facts oldest-first.",
+            "B: Initialize a fresh SQLite database (ignoring any legacy facts.json), and list facts newest-first so recent child facts appear at the top of ?parent.",
+            "C: Initialize a fresh SQLite database (ignoring any legacy facts.json) while keeping oldest-first append order."
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "Q3",
+          "axis": "dataPrivacyRetention",
+          "why": "In server/memoryService.mjs, await llm.analyzeUtterance(...) runs asynchronously while a parent may click Delete all or delete single facts on ?parent, creating a race that could write stale add facts immediately after erasure.",
+          "prompt": "When erasureEpoch increments during an in-flight llm.analyzeUtterance(...) call, what exact write-guard rule should apply?",
+          "options": [
+            "A (Recommended): Increment monotonic erasureEpoch on every clear and every deleteIds that removes at least one fact; if erasureEpoch changes before the post-LLM write, drop all stale add facts (return noop) and skip stale delete matches for already-erased rows.",
+            "B: Drop stale in-flight add facts only when clear (Delete all) incremented erasureEpoch, still allowing new facts if the parent only deleted a single unrelated fact.",
+            "C: Increment erasureEpoch on both deleteIds and clear to block stale add facts, while still applying non-erased voice-delete matches."
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "Q4",
+          "axis": "nfrSlaAndFailMode",
+          "why": "GET /api/health currently returns static 200 { ok: true } without probing SQLite, and server/index.mjs lacks a vendor-free, PII-free TelemetrySink / ErrorReporter port for structured observability.",
+          "prompt": "How should GET /api/health behave on SQLite ping failure, and what event scope should the server/ TelemetrySink / ErrorReporter port emit?",
+          "options": [
+            "A (Recommended): GET /api/health runs SELECT 1 via FactStore and returns 200 { ok: true, storage: \"sqlite\" } or 503 { ok: false, storage: \"sqlite\" } (child voice UI stays fail-open without memory); TelemetrySink emits structured JSON (requestId, op, status, latencyMs, addedCount, deletedCount) for every /api/* request and ErrorReporter logs scrubbed failures with zero child text, facts, or tokens.",
+            "B: Same 200/503 SELECT 1 health check, but TelemetrySink emits structured JSON only for memory mutations/utterances (/api/facts*, /api/memory/utterance) and errors, omitting routine /api/health pings.",
+            "C: Same 200/503 SELECT 1 health check, with TelemetrySink recording errors and degraded health checks only."
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "Q5",
+          "axis": "constraintsAndTimebox",
+          "why": "Cycle C-001 must stay compact before final PR submission: worker/ untouched, zero new npm runtime deps (built-in node:sqlite on Node 24/26), zero legacy refactors, and no multi-child profiles or parent PIN.",
+          "prompt": "What edge-case verification depth should we lock for LLM extraction, RU/EN boundary PII, and ambiguous voice deletion within this cycle?",
+          "options": [
+            "A (Recommended): Full deterministic Vitest coverage across SQLite WAL/secure_delete/UNIQUE COLLATE NOCASE, erasureEpoch mid-turn races, /api/health 503 & PII-free telemetry, RU/EN boundary PII, inflected RU/EN ambiguous voice-delete confirm/cancel flows, LLM 429/500/malformed JSON degradation, and ?parent badge/timestamp UI tests.",
+            "B: Targeted unit tests for the new SQLite store, erasureEpoch race, health 503, and basic PII/voice-delete cases alongside npm test and npm run build.",
+            "C: Full Vitest suite from Option A plus an updated live Playwright smoke run and fresh ?parent screenshot verification."
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "P1",
+          "axis": "productBrainstorm",
+          "why": "Product Value-Add Brainstorm (Next cycle (+1 pt)): Lets parents filter stored facts by category badge (e.g., Pets, Hobbies, Family) to locate and erase specific items faster as memory grows toward 50 facts.",
+          "prompt": "[Brainstorm] Category Filter Chips on ?parent — include in this sprint or park in Backlog (tracked under B-008)?",
+          "options": [
+            "Pull into Now (Sprint 1)",
+            "Park in Backlog Epic (Next) (tracked under B-008) (Recommended)",
+            "Drop (Out of scope)"
+          ],
+          "recommendedIndex": 1
+        },
+        {
+          "id": "P2",
+          "axis": "productBrainstorm",
+          "why": "Product Value-Add Brainstorm (Next cycle (+0.5 pt)): Surfaces GET /api/health SQLite readiness directly in the ?parent header so parents know persistent erasure is online before triggering deletions.",
+          "prompt": "[Brainstorm] Live Storage Health Pill in ?parent Header — include in this sprint or park in Backlog (tracked under B-008)?",
+          "options": [
+            "Pull into Now (Sprint 1)",
+            "Park in Backlog Epic (Next) (tracked under B-008) (Recommended)",
+            "Drop (Out of scope)"
+          ],
+          "recommendedIndex": 1
+        },
+        {
+          "id": "P3",
+          "axis": "productBrainstorm",
+          "why": "Product Value-Add Brainstorm (Drop (violates hard-delete)): Allows undoing accidental deletions for 30 seconds, though it conflicts with immediate physical disk erasure required by legal hard-delete semantics.",
+          "prompt": "[Brainstorm] 30-Second Soft-Delete Undo Grace Window — include in this sprint or park in Backlog (tracked under B-008)?",
+          "options": [
+            "Pull into Now (Sprint 1)",
+            "Park in Backlog Epic (Next) (tracked under B-008)",
+            "Drop (Out of scope) (Recommended)"
+          ],
+          "recommendedIndex": 2
+        }
+      ],
+      "assumptions": [
+        {
+          "id": "A1",
+          "statement": "SQLite implementation details (node:sqlite DatabaseSync, PRAGMA statements, SQL queries) stay strictly inside server/store.mjs behind the FactStore port and never leak into server/memoryService.mjs or src/."
+        },
+        {
+          "id": "A2",
+          "statement": "The Cloudflare Worker (worker/) remains completely unmodified and zero new npm runtime dependencies are added to package.json."
+        },
+        {
+          "id": "A3",
+          "statement": "Legacy modules outside the five C-001 target areas are not refactored, and multi-child profiles, parent PIN protection, and CI/bundle overhauls remain strictly out of scope."
+        },
+        {
+          "id": "A4",
+          "statement": "Parent UI enhancements in src/Parent.tsx and src/memory.css reuse existing tokens.css / memory.css custom properties with zero static inline style={{...}} attributes, preserving light/dark themes and keyboard focus visibility."
+        },
+        {
+          "id": "A5",
+          "statement": "Server telemetry, error logs, and git history never expose plaintext child utterances, fact contents, or auth tokens, and .gitignore ignores *.db* (including -wal and -shm sidecar files)."
+        }
+      ]
+    },
+    "ru": {
+      "summary": "Уточняющие вопросы цикла C-001 (Раунд 1): хранилище SQLite FactStore, защита erasureEpoch, /api/health и телеметрия без PII, тесты TG-3 и бейджи/время на ?parent",
+      "contextBrief": "В цикле C-001 проект voice-lab укрепляет локальный бэкенд детской памяти (server/) и полирует интерфейс родительского контроля (?parent) перед финальной отправкой PR. Анализ кода показывает: server/store.mjs сейчас атомарно перезаписывает JSON-файл (facts.json); server/memoryService.mjs перечитывает store.list() после await llm.analyzeUtterance(...), но не защищён от конкурентной очистки (устаревшие add-факты могут записаться сразу после нажатия родителем «Delete all»); server/index.mjs отдаёт статический 200 { ok: true } на GET /api/health без порта TelemetrySink / ErrorReporter; а ChildFact (src/lib/types.ts) и src/Parent.tsx показывают только голый текст без бейджей категорий и временных меток. Все изменения должны оставить worker/ нетронутым, не добавлять новых runtime-зависимостей npm, не рефакторить старые модули и не использовать статические inline-стили style={{...}} в обход tokens.css / memory.css.",
+      "featuresDraft": [
+        {
+          "id": "F-1",
+          "name": "Хранилище FactStore на базе node:sqlite и физическое стирание данных (WAL, PRAGMA secure_delete = ON, UNIQUE COLLATE NOCASE, ACID-транзакции, *.db* в .gitignore)",
+          "surface": "backend"
+        },
+        {
+          "id": "F-2",
+          "name": "Монотонный счётчик erasureEpoch для отбрасывания устаревших add-фактов после параллельной очистки памяти",
+          "surface": "backend"
+        },
+        {
+          "id": "F-3",
+          "name": "Реальная проверка SQLite в GET /api/health (SELECT 1, 503 при сбое) и PII-безопасный порт TelemetrySink / ErrorReporter в server/",
+          "surface": "backend"
+        },
+        {
+          "id": "F-4",
+          "name": "Бейджи категорий и читаемые временные метки на странице ?parent с использованием переменных memory.css / tokens.css",
+          "surface": "ui"
+        },
+        {
+          "id": "F-5",
+          "name": "Расширенные тесты граничных случаев: извлечение фактов LLM, RU/EN PII и неоднозначное голосовое удаление",
+          "surface": "backend"
+        }
+      ],
+      "grayAreas": [
+        "Переход с JSON на SQLite (server/store.mjs): замена facts.json на встроенный node:sqlite (DatabaseSync с PRAGMA journal_mode = WAL, PRAGMA secure_delete = ON, UNIQUE COLLATE NOCASE и игнорированием *.db* в .gitignore) оставляет открытым вопрос одноразового импорта старого facts.json при первом запуске и порядка сортировки фактов (от старых к новым или от новых к старым).",
+        "Гонка erasureEpoch во время обработки фразы (server/memoryService.mjs): processUtterance() читает store.list(), ждёт await llm.analyzeUtterance(...), перечитывает список, но всё равно вызывает store.addMany(safeAdditions), даже если родитель тем временем нажал Delete all или удалил факты; нужно зафиксировать точный триггер сброса эпохи (любое удаление или только clear) и поведение при конкурентном голосовом удалении.",
+        "Готовность БД vs fail-open диалог (server/index.mjs): GET /api/health сейчас всегда отдаёт 200 { ok: true } без обращения к хранилищу; переход к реальному SELECT 1 через порт FactStore с ответом 503 при недоступности SQLite требует чёткой границы между fail-closed эндпоинтами /api/facts* и fail-open голосовым режимом ребёнка.",
+        "Гранулярность PII-безопасной телеметрии (server/index.mjs): сейчас сервер логирует только старт и 5xx-ошибки; внедрение порта TelemetrySink / ErrorReporter с полями (requestId, op, status, latencyMs, addedCount, deletedCount) требует решить, логировать ли каждый запрос /api/* или только мутации и ошибки, строго исключая текст ребёнка, факты и токены.",
+        "Источник категорий и формат времени на ?parent (src/lib/types.ts, src/Parent.tsx, src/memory.css): сейчас ChildFact содержит только { id, text, createdAt }; добавление бейджей и читаемого времени без inline style={{...}} требует зафиксировать таксономию категорий, фоллбэк для неклассифицированных фактов и выбор между локальной датой/временем и относительным форматом.",
+        "Неоднозначное голосовое удаление и границы RU/EN PII (server/memoryService.mjs): регулярные выражения и ответы LLM по падежным RU/EN командам удаления, смешанным ответам подтверждения/отмены, пограничным случаям PII (адреса, школы, телефоны, полные имена и безопасные фразы) и сбоям LLM (429/500/битый JSON) должны быть покрыты тестами без правки worker/ и новых npm-зависимостей."
+      ],
+      "diagrams": [],
+      "referenceTables": [],
+      "questions": [
+        {
+          "id": "Q1",
+          "axis": "uiUxAndAccess",
+          "why": "ChildFact в src/lib/types.ts сейчас хранит только id, text и createdAt, а src/Parent.tsx выводит обычный текст через src/memory.css и tokens.css (без inline style={{...}}). Выбор таксономии, фоллбэка и формата времени влияет и на схему данных, и на вёрстку ?parent.",
+          "prompt": "Какую таксономию бейджей категорий, правило фоллбэка для неклассифицированных фактов и формат временных меток следует принять для страницы ?parent?",
+          "options": [
+            "A (Рекомендуется): Фиксированный набор из 5 категорий (Pets / Питомцы, Hobbies / Хобби, Family / Семья, Favorites / Любимое и фоллбэк General / Общее), определяемый с детерминированным фоллбэком, плюс локализованная дата и время в теге <time> (полный ISO-штамп при наведении) на токенах tokens.css.",
+            "B: Динамические категории от LLM (фоллбэк General) и относительные метки времени (например, «2 мин назад») с полной датой во всплывающей подсказке.",
+            "C: Определение категории только на клиенте в Parent.tsx по ключевым словам (без изменения ChildFact и схемы SQLite) и короткий локальный формат даты/времени."
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "Q2",
+          "axis": "scopeAndUseCases",
+          "why": "Замена facts.json в server/store.mjs на встроенный node:sqlite (DatabaseSync, WAL, PRAGMA secure_delete = ON, UNIQUE COLLATE NOCASE) меняет формат хранения на диске, сохраняя изоляцию FactStore от memoryService.mjs и src/.",
+          "prompt": "Как server/ должен обрабатывать существующий facts.json при первом запуске на SQLite, и в каком порядке отдавать факты на ?parent?",
+          "options": [
+            "A (Рекомендуется): Выполнить одноразовый идемпотентный импорт из facts.json, если таблица SQLite пуста и файл существует (с переименованием импортированного файла, чтобы удалённые факты не вернулись после рестарта), и возвращать факты в порядке добавления (от старых к новым).",
+            "B: Инициализировать чистую БД SQLite (игнорируя старый facts.json) и сортировать факты от новых к старым, чтобы недавние факты о ребёнке были наверху списка ?parent.",
+            "C: Инициализировать чистую БД SQLite (игнорируя старый facts.json) с сохранением порядка от старых к новым."
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "Q3",
+          "axis": "dataPrivacyRetention",
+          "why": "В server/memoryService.mjs вызов await llm.analyzeUtterance(...) выполняется асинхронно, пока родитель может нажать «Delete all» или удалить отдельный факт на ?parent — без защиты эпохи устаревшие add-факты запишутся поверх очищенной памяти.",
+          "prompt": "Когда erasureEpoch увеличивается во время незавершённого запроса llm.analyzeUtterance(...), какое именно правило защиты от гонки должно срабатывать?",
+          "options": [
+            "A (Рекомендуется): Увеличивать монотонный erasureEpoch при каждом clear и каждом deleteIds (удалившем хотя бы 1 факт); если erasureEpoch изменился до записи в БД, отбрасывать все устаревшие add-факты (возвращать noop) и игнорировать устаревшие голосовые удаления уже стёртых записей.",
+            "B: Отбрасывать устаревшие add-факты только при полном сбросе clear («Delete all»), разрешая добавление новых фактов при точечном удалении другого факта.",
+            "C: Увеличивать erasureEpoch и при deleteIds, и при clear для блокировки устаревших add-фактов, но разрешать голосовое удаление по ещё существующим ID."
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "Q4",
+          "axis": "nfrSlaAndFailMode",
+          "why": "Сейчас GET /api/health всегда возвращает 200 { ok: true } без проверки SQLite, а server/index.mjs не имеет PII-безопасного порта TelemetrySink / ErrorReporter для структурированного логирования.",
+          "prompt": "Какой ответ должен отдавать GET /api/health при отказе SELECT 1 в SQLite и какие события без PII должен писать порт TelemetrySink / ErrorReporter?",
+          "options": [
+            "A (Рекомендуется): GET /api/health выполняет SELECT 1 через FactStore и возвращает 200 { ok: true, storage: \"sqlite\" } либо 503 { ok: false, storage: \"sqlite\" } (голосовой диалог ребёнка остаётся fail-open без памяти); TelemetrySink пишет JSON (requestId, op, status, latencyMs, addedCount, deletedCount) по каждому /api/* запросу, а ErrorReporter фиксирует очищенные от PII ошибки без текста ребёнка, фактов и токенов.",
+            "B: Тот же контракт 200/503 по SELECT 1, но TelemetrySink логирует только операции с памятью (/api/facts*, /api/memory/utterance) и ошибки, не засоряя логи проверками /api/health.",
+            "C: Тот же контракт 200/503 по SELECT 1 с логированием только ошибок и деградаций состояния."
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "Q5",
+          "axis": "constraintsAndTimebox",
+          "why": "Цикл C-001 перед финальным PR строго ограничен: worker/ не трогаем, новых runtime-зависимостей npm не добавляем (node:sqlite встроен в Node 24/26), старые файлы не рефакторим, мульти-профили и родительский PIN не включаем.",
+          "prompt": "Какую глубину тестирования граничных случаев фиксируем для извлечения фактов LLM, RU/EN PII и неоднозначного голосового удаления в этом цикле?",
+          "options": [
+            "A (Рекомендуется): Полное детерминированное покрытие в Vitest: SQLite WAL / secure_delete / UNIQUE COLLATE NOCASE, гонки erasureEpoch, /api/health 503 и чистота логов телеметрии от PII, граничные случаи RU/EN PII, падежные RU/EN сценарии подтверждения/отмены неоднозначного удаления, деградация LLM (429/500/битый JSON) и тесты бейджей/времени в ?parent.",
+            "B: Точечные unit-тесты для нового SQLite-хранилища, гонки erasureEpoch, /api/health 503 и базовых кейсов PII/голосового удаления вместе с npm test и npm run build.",
+            "C: Полный набор Vitest из варианта A плюс повторный прогон живого Playwright smoke-теста с обновлением скриншота ?parent."
+          ],
+          "recommendedIndex": 0
+        },
+        {
+          "id": "P1",
+          "axis": "productBrainstorm",
+          "why": "Product Value-Add Brainstorm (Next cycle (+1 pt)): Lets parents filter stored facts by category badge (e.g., Pets, Hobbies, Family) to locate and erase specific items faster as memory grows toward 50 facts.",
+          "prompt": "[Brainstorm] Category Filter Chips on ?parent — include in this sprint or park in Backlog (tracked under B-008)?",
+          "options": [
+            "Pull into Now (Sprint 1)",
+            "Park in Backlog Epic (Next) (tracked under B-008) (Recommended)",
+            "Drop (Out of scope)"
+          ],
+          "recommendedIndex": 1
+        },
+        {
+          "id": "P2",
+          "axis": "productBrainstorm",
+          "why": "Product Value-Add Brainstorm (Next cycle (+0.5 pt)): Surfaces GET /api/health SQLite readiness directly in the ?parent header so parents know persistent erasure is online before triggering deletions.",
+          "prompt": "[Brainstorm] Live Storage Health Pill in ?parent Header — include in this sprint or park in Backlog (tracked under B-008)?",
+          "options": [
+            "Pull into Now (Sprint 1)",
+            "Park in Backlog Epic (Next) (tracked under B-008) (Recommended)",
+            "Drop (Out of scope)"
+          ],
+          "recommendedIndex": 1
+        },
+        {
+          "id": "P3",
+          "axis": "productBrainstorm",
+          "why": "Product Value-Add Brainstorm (Drop (violates hard-delete)): Allows undoing accidental deletions for 30 seconds, though it conflicts with immediate physical disk erasure required by legal hard-delete semantics.",
+          "prompt": "[Brainstorm] 30-Second Soft-Delete Undo Grace Window — include in this sprint or park in Backlog (tracked under B-008)?",
+          "options": [
+            "Pull into Now (Sprint 1)",
+            "Park in Backlog Epic (Next) (tracked under B-008)",
+            "Drop (Out of scope) (Recommended)"
+          ],
+          "recommendedIndex": 2
+        }
+      ],
+      "assumptions": [
+        {
+          "id": "A1",
+          "statement": "Детали реализации SQLite (node:sqlite DatabaseSync, PRAGMA-настройки, SQL-запросы) полностью инкапсулированы внутри server/store.mjs за портом FactStore и не проникают в server/memoryService.mjs или src/."
+        },
+        {
+          "id": "A2",
+          "statement": "Cloudflare Worker (worker/) остаётся полностью без изменений, а в package.json не добавляется ни одной новой runtime-зависимости npm."
+        },
+        {
+          "id": "A3",
+          "statement": "Существующие модули за пределами пяти целевых областей C-001 не рефакторятся, а мульти-профили детей, родительский PIN и перестройка CI/бандла остаются строго за рамками цикла."
+        },
+        {
+          "id": "A4",
+          "statement": "Доработки интерфейса ?parent в src/Parent.tsx и src/memory.css переиспользуют переменные tokens.css / memory.css без статических inline-стилей style={{...}}, сохраняя светлую/тёмную темы и доступность фокуса с клавиатуры."
+        },
+        {
+          "id": "A5",
+          "statement": "Логи телеметрии, отчёты об ошибках и git-история никогда не содержат текст высказываний ребёнка, сохранённые факты или токены (x-vibe-token), а файлы *.db* (включая -wal и -shm) добавлены в .gitignore."
+        }
+      ]
+    }
+  },
+  "tickets": {
+    "T-001": {
+      "id": "T-001",
+      "title": "Audit: Code, CI & ATL",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-1",
+      "type": "audit",
+      "parentId": "",
+      "owner": "",
+      "description": "Verify baseline tests/build/npm audit across src/ and worker/, extract 100% Docs vs CI rulesMatrix, and synthesize/commit native Vitest ATL tests in src/architecture.test.ts.",
+      "scope": [
+        "Baseline vitest & tsc/vite build & npm audit",
+        "Docs vs CI rulesMatrix extraction",
+        "Native Vitest ATL covering src/ and worker/"
+      ],
+      "acceptanceCriteria": [
+        "src/architecture.test.ts exists, contains executable assertions, and passes npm test",
+        "ATL test fails when a documented invariant is intentionally violated (revert-failure verified)",
+        "src/architecture.test.ts committed on feature branch and baselineSha recorded"
+      ],
+      "artifacts": [
+        "src/architecture.test.ts"
+      ]
+    },
+    "T-002": {
+      "id": "T-002",
+      "title": "Audit: Docs, DX, UI System & Deploy",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-1",
+      "type": "audit",
+      "parentId": "",
+      "owner": "",
+      "description": "Audit documentation across 5 doc-audit axes, CI/CD & Git governance, UI & Design System tokens/stylesheets, strictness/anti-patterns, and reusable repo capabilities into .cto-memory/shared/project-context.md.",
+      "scope": [
+        "All code roots mapping (src/, worker/, tools/, docs/)",
+        "5-axis doc-audit & docs-vs-code drift",
+        "UI & Design System, Git & CI/CD Governance, Reusable Repo Capabilities"
+      ],
+      "acceptanceCriteria": [
+        ".cto-memory/shared/project-context.md documents Code Roots, CI/Supply-Chain, Documentation, Strictness/Anti-Pattern, UI & Design System, Git & CI/CD Governance, and Reusable Repo Capabilities"
+      ],
+      "artifacts": [
+        ".cto-memory/shared/project-context.md"
+      ]
+    },
+    "T-003": {
+      "id": "T-003",
+      "title": "Audit: Security, Privacy & AI Boundaries",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-1",
+      "type": "audit",
+      "parentId": "",
+      "owner": "",
+      "description": "Audit worker auth/origin guards, IndexedDB tokenStore, PII/transcript privacy, AI pipeline separation/tokenomics, and observability/error reporting into .cto-memory/reports/audit-security.md.",
+      "scope": [
+        "worker/ auth, origin guard, rate/budget limits, proxy endpoints",
+        "Client tokenStore & adminKeys security",
+        "AI pipeline separation, tokenomics, observability & privacy compliance"
+      ],
+      "acceptanceCriteria": [
+        ".cto-memory/reports/audit-security.md written (>= 60 chars) with grounded findings linked to ledger tickets"
+      ],
+      "artifacts": [
+        ".cto-memory/reports/audit-security.md"
+      ]
+    },
+    "B-001": {
+      "id": "B-001",
+      "title": "Resolve ws high-severity advisory & add CI npm audit gate",
+      "status": "BACKLOG",
+      "priority": "P1",
+      "points": 1,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-001",
+      "owner": "",
+      "description": "Update ws (GHSA-37g9-w4hg-h9qr) via npm audit fix / lockfile update and add npm audit --audit-level=high to .github/workflows/ci.yml.",
+      "scope": [
+        "Resolve ws advisory GHSA-37g9-w4hg-h9qr in package-lock.json",
+        "Add npm audit --audit-level=high step to .github/workflows/ci.yml"
+      ],
+      "acceptanceCriteria": [
+        "npm audit --audit-level=high exits 0",
+        "npm test and npm run build pass"
+      ],
+      "artifacts": []
+    },
+    "B-002": {
+      "id": "B-002",
+      "title": "Reconcile docs drift for Mouth imports, bench/scripts, and LLM proxy",
+      "status": "BACKLOG",
+      "priority": "P1",
+      "points": 1,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-002",
+      "owner": "",
+      "description": "Update docs/conventions.md, README.md, and docs/pipeline.md so Mouth DSP imports, src/bench/, scripts/audit-keys.mjs, and /llm/v1/* proxy contracts are accurately documented.",
+      "scope": [
+        "Clarify Mouth.tsx pure DSP imports in docs/conventions.md",
+        "Document src/bench/ and scripts/audit-keys.mjs in README.md",
+        "Document /llm/v1/* OpenRouter proxy & LlmBudget contract in docs/pipeline.md"
+      ],
+      "acceptanceCriteria": [
+        "All 5 doc-audit axes score PASS with zero stale module/boundary claims"
+      ],
+      "artifacts": []
+    },
+    "B-003": {
+      "id": "B-003",
+      "title": "Introduce vendor-free ErrorReporter & TelemetrySink port",
+      "status": "BACKLOG",
+      "priority": "P1",
+      "points": 2,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-003",
+      "owner": "",
+      "description": "Add a lightweight PII-scrubbed ErrorReporter / TelemetrySink interface for runtime errors, EventBus listener failures, and session/token failures.",
+      "scope": [
+        "Define vendor-free ErrorReporter & TelemetrySink interfaces",
+        "Scrub tokens/emails/secrets before reporting runtime failures"
+      ],
+      "acceptanceCriteria": [
+        "Runtime and EventBus errors flow through ErrorReporter without exposing tokens or PII",
+        "Unit tests prove scrubbing and failure capture"
+      ],
+      "artifacts": []
+    },
+    "B-004": {
+      "id": "B-004",
+      "title": "Decompose oversized modules (>350 LOC) into focused units",
+      "status": "BACKLOG",
+      "priority": "P2",
+      "points": 2,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-001",
+      "owner": "",
+      "description": "Split src/App.tsx (387 LOC), src/lib/pipeline/deepgramSession.ts (382 LOC), and worker/index.js (363 LOC) below 350 LOC and remove from LEGACY_LOC_ALLOWLIST.",
+      "scope": [
+        "Extract cohesive helpers from App.tsx, deepgramSession.ts, and worker/index.js",
+        "Clear LEGACY_LOC_ALLOWLIST in src/architecture.test.ts"
+      ],
+      "acceptanceCriteria": [
+        "All production modules <= 350 LOC and LEGACY_LOC_ALLOWLIST is empty"
+      ],
+      "artifacts": []
+    },
+    "B-005": {
+      "id": "B-005",
+      "title": "Add JSDoc checkJs for worker/scripts and tighten tsconfig unused flags",
+      "status": "BACKLOG",
+      "priority": "P2",
+      "points": 1,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-001",
+      "owner": "",
+      "description": "Enable checkJs type-checking for worker/ and scripts/ and turn on noUnusedLocals/noUnusedParameters in tsconfig.json.",
+      "scope": [
+        "Add checkJs type-checking config covering worker/ and scripts/",
+        "Enable noUnusedLocals and noUnusedParameters in tsconfig.json"
+      ],
+      "acceptanceCriteria": [
+        "tsc -b passes with noUnusedLocals/noUnusedParameters and worker/scripts checkJs clean"
+      ],
+      "artifacts": []
+    },
+    "B-006": {
+      "id": "B-006",
+      "title": "Scrub or hash admin email and IP in worker/signin.js console.warn",
+      "status": "BACKLOG",
+      "priority": "P2",
+      "points": 1,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-003",
+      "owner": "",
+      "description": "Replace raw { email, ip } logging in worker/signin.js:139 with hashed/redacted identifiers matching worker/index.js logRefusal policy.",
+      "scope": [
+        "Redact or hash admin email and IP in worker/signin.js console.warn"
+      ],
+      "acceptanceCriteria": [
+        "worker/signin.js never logs raw admin email or client IP"
+      ],
+      "artifacts": []
+    },
+    "B-007": {
+      "id": "B-007",
+      "title": "Code-split admin/bench routes and vendor SDKs below 500 kB chunk limit",
+      "status": "BACKLOG",
+      "priority": "P3",
+      "points": 1,
+      "gateId": "",
+      "type": "task",
+      "parentId": "T-001",
+      "owner": "",
+      "description": "Lazy-load Admin and LipSyncBench routes and configure Rollup manualChunks so vite build stays under the 500 kB chunk warning threshold.",
+      "scope": [
+        "React.lazy split for Admin and LipSyncBench routes",
+        "Optional vendor manualChunks in vite.config.ts"
+      ],
+      "acceptanceCriteria": [
+        "vite build completes with zero >500 kB chunk warnings"
+      ],
+      "artifacts": []
+    },
+    "T-004": {
+      "id": "T-004",
+      "title": "PM Intake Q&A: Child Memory & Parent Control",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-2",
+      "type": "intake",
+      "parentId": "",
+      "owner": "",
+      "description": "Decompose Child Memory & Parent Control brief into features F-1..F-3, scout protocol gray areas, author intake-brief.json (EN + RU), run HITL #2a, and record intake-qa.md before SPEC/ARCHITECTURE.",
+      "scope": [
+        "Decompose child fact extraction, parent deletion page, and child voice/UI deletion",
+        "Author Round 1 intake-brief.json (5-7 targeted questions covering all 5 axes, EN + RU)",
+        "Finalize intake-qa.md after HITL #2a approval"
+      ],
+      "acceptanceCriteria": [
+        ".cto-memory/reports/intake-brief.json passes intake-brief.mjs with full locales.ru",
+        "HITL #2a approved and .cto-memory/reports/intake-qa.md recorded with product-manager -> product-owner -> product-manager handoffs"
+      ],
+      "artifacts": [
+        ".cto-memory/reports/intake-brief.json",
+        ".cto-memory/reports/intake-qa.md"
+      ]
+    },
+    "B-008": {
+      "id": "B-008",
+      "title": "Product Expansion: Multi-child profiles & parent PIN",
+      "status": "BACKLOG",
+      "priority": "P2",
+      "points": 3,
+      "gateId": "",
+      "type": "story",
+      "parentId": "",
+      "owner": "",
+      "description": "Future expansion: support multiple child profiles with optional parent PIN protection and exportable memory audit history.",
+      "scope": [
+        "Multi-child profile switcher and isolated memory namespaces",
+        "Optional parent PIN gate for ?parent route"
+      ],
+      "acceptanceCriteria": [
+        "Parent can switch between child profiles and gate ?parent behind an optional PIN"
+      ],
+      "artifacts": []
+    },
+    "T-005": {
+      "id": "T-005",
+      "title": "Spec Freeze & Parent HTML Mockup",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-2",
+      "type": "story",
+      "parentId": "",
+      "owner": "",
+      "description": "Freeze docs/SPEC.md (F-1..F-3, FR-1..FR-7, NFR-1..NFR-6, UC-1..UC-5, AC-1..AC-7, UI Spec) and self-contained interactive HTML mockup for parent-facts.",
+      "scope": [
+        "Author docs/SPEC.md with F-1..F-3, FR, NFR, UC-1..UC-5, UI Spec, AC-1..AC-7",
+        "Author self-contained interactive HTML mockup parent-facts.html in .cto-memory/reports/mockups/"
+      ],
+      "acceptanceCriteria": [
+        "docs/SPEC.md covers all features, use cases, edge cases, and AC scenarios",
+        "Parent interactive HTML mockup opens cleanly via file:// with interactive state toggles"
+      ],
+      "artifacts": [
+        "docs/SPEC.md",
+        ".cto-memory/reports/mockups/parent-facts.html"
+      ]
+    },
+    "T-006": {
+      "id": "T-006",
+      "title": "Architecture, CTO Decision Card & Contracts Lock",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-2",
+      "type": "task",
+      "parentId": "",
+      "owner": "",
+      "description": "Author .cto-memory/reports/tech-decision-brief.json (D1..D6, As-Is/Proposed/Target Mermaid, Entry Points, SPOFs, ADRs, EN+RU) for Human CTO review, then freeze docs/ARCHITECTURE.md, docs/adr/*, and .cto-memory/shared/contracts.md.",
+      "scope": [
+        "Author tech-decision-brief.json for HITL #2b",
+        "Freeze docs/ARCHITECTURE.md, ADRs, and .cto-memory/shared/contracts.md after CTO approval"
+      ],
+      "acceptanceCriteria": [
+        "tech-decision-brief.json passes tech-decision-brief.mjs with full locales.ru",
+        "docs/ARCHITECTURE.md and .cto-memory/shared/contracts.md frozen after CTO sign-off"
+      ],
+      "artifacts": [
+        ".cto-memory/reports/tech-decision-brief.json",
+        "docs/ARCHITECTURE.md",
+        ".cto-memory/shared/contracts.md"
+      ]
+    },
+    "T-007": {
+      "id": "T-007",
+      "title": "Test Strategy & Edge-Case Audit",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-2",
+      "type": "task",
+      "parentId": "",
+      "owner": "",
+      "description": "Audit existing tests and propose synthetic verification harnesses in .cto-memory/reports/verification-plan.json for HITL #2c before G-3 implementation.",
+      "scope": [
+        "Audit existing Vitest tests across src/ and worker/",
+        "Author .cto-memory/reports/verification-plan.json covering server/, memoryClient, Parent UI, and voice delete flows"
+      ],
+      "acceptanceCriteria": [
+        ".cto-memory/reports/verification-plan.json passes verification-plan.mjs and is approved at HITL #2c"
+      ],
+      "artifacts": [
+        ".cto-memory/reports/verification-plan.json"
+      ]
+    },
+    "B-009": {
+      "id": "B-009",
+      "title": "Target Scale-Up Epic: Managed DB, BFF Auth & Observability",
+      "status": "BACKLOG",
+      "priority": "P2",
+      "points": 5,
+      "gateId": "",
+      "type": "epic",
+      "parentId": "",
+      "owner": "",
+      "description": "Target Scale-Up architecture (moderate horizon): migrate server/ FactStore port to managed Postgres/D1, add parent auth/PIN, and integrate ErrorReporter/TelemetrySink.",
+      "scope": [
+        "Swap server/ FactStore port from atomic JSON file to Postgres/Cloudflare D1",
+        "Add parent auth/session protection and multi-child profile isolation",
+        "Wire production telemetry & error reporting"
+      ],
+      "acceptanceCriteria": [
+        "Zero data loss migration from file FactStore to DB FactStore",
+        "Parent routes require authenticated session"
+      ],
+      "artifacts": []
+    },
+    "B-010": {
+      "id": "B-010",
+      "title": "Product Expansion: Fact category badges & timestamps on ?parent",
+      "status": "BACKLOG",
+      "priority": "P2",
+      "points": 1,
+      "gateId": "",
+      "type": "story",
+      "parentId": "T-004",
+      "owner": "",
+      "description": "Deferred P2 from HITL #2a: display category tags (pets, hobbies, family, favorites) and formatted creation timestamps on ?parent.",
+      "scope": [
+        "Render category chips and formatted timestamps per fact row on ?parent"
+      ],
+      "acceptanceCriteria": [
+        "Each fact row on ?parent displays its category badge and timestamp"
+      ],
+      "artifacts": []
+    },
+    "T-008": {
+      "id": "T-008",
+      "title": "Test Harness H1: Loopback Worker LLM Contract-Stub & Real server/ Persistence Harness",
+      "status": "DONE",
+      "priority": "P0",
+      "points": 1,
+      "gateId": "G-3",
+      "type": "task",
+      "parentId": "",
+      "owner": "builder",
+      "description": "Implement synthetic verification harness H1 targeting server/index.mjs + server/store.mjs + server/llm.mjs <-> Worker /llm/v1/chat/completions: Starts a local Node HTTP stub mimicking Worker /llm/v1/chat/completions (plus 429/500/timeout faults) and exercises real server/ HTTP endpoints against temp data dir across simulated process restarts",
+      "scope": [
+        "Starts a local Node HTTP stub mimicking Worker /llm/v1/chat/completions (plus 429/500/timeout faults) and exercises real server/ HTTP endpoints against temp data dir across simulated process restarts"
+      ],
+      "acceptanceCriteria": [
+        "Harness H1 passes cleanly offline/zero-key and writes verification evidence"
+      ],
+      "artifacts": [
+        "server/server.test.mjs",
+        "server/memoryService.test.mjs"
+      ]
+    },
+    "T-009": {
+      "id": "T-009",
+      "title": "Test Harness H2: Playwright Live Vite + Real server/ Child & Parent E2E Harness",
+      "status": "DONE",
+      "priority": "P0",
+      "points": 1,
+      "gateId": "G-3",
+      "type": "task",
+      "parentId": "",
+      "owner": "builder",
+      "description": "Implement synthetic verification harness H2 targeting Browser SPA (Child ?/ offline/toast + Parent ?parent) <-> Real server/ (:8788): Runs Playwright Chromium against live Vite dev/preview and live server/ process to verify Parent single/multi/all hard-delete, persistence across reload, Child offline fail-open banner & Parent link, and dark/light screenshots",
+      "scope": [
+        "Runs Playwright Chromium against live Vite dev/preview and live server/ process to verify Parent single/multi/all hard-delete, persistence across reload, Child offline fail-open banner & Parent link, and dark/light screenshots"
+      ],
+      "acceptanceCriteria": [
+        "Harness H2 passes cleanly offline/zero-key and writes verification evidence"
+      ],
+      "artifacts": [
+        ".cto-memory/reports/screenshots/child-offline.png",
+        ".cto-memory/reports/screenshots/parent-facts.png"
+      ]
+    },
+    "T-010": {
+      "id": "T-010",
+      "title": "Close Test Gap TG-1: server/ Persistence & Concurrency",
+      "status": "DONE",
+      "priority": "P0",
+      "points": 1,
+      "gateId": "G-3",
+      "type": "task",
+      "parentId": "",
+      "owner": "builder",
+      "description": "Close high-severity test gap TG-1 (server/ Persistence & Concurrency): Atomic write queue durability across server/ process restarts, concurrent POST/DELETE races, and zero plaintext fact logging",
+      "scope": [
+        "Add integration tests for Atomic write queue durability across server/ process restarts, concurrent POST/DELETE races, and zero plaintext fact logging"
+      ],
+      "acceptanceCriteria": [
+        "Edge case TG-1 covered and verified in CI"
+      ],
+      "artifacts": [
+        "server/persistence.test.mjs"
+      ]
+    },
+    "T-011": {
+      "id": "T-011",
+      "title": "Close Test Gap TG-2: Mid-Session VoiceSession Reconnect on Voice Delete",
+      "status": "DONE",
+      "priority": "P0",
+      "points": 1,
+      "gateId": "G-3",
+      "type": "task",
+      "parentId": "",
+      "owner": "builder",
+      "description": "Close high-severity test gap TG-2 (Mid-Session VoiceSession Reconnect on Voice Delete): Voice-triggered deletion while VoiceSession is running must stop the old session and restart with the refreshed systemPrompt without stale generation races",
+      "scope": [
+        "Add component tests for Voice-triggered deletion while VoiceSession is running must stop the old session and restart with the refreshed systemPrompt without stale generation races"
+      ],
+      "acceptanceCriteria": [
+        "Edge case TG-2 covered and verified in CI"
+      ],
+      "artifacts": [
+        "src/memory-session.test.tsx"
+      ]
+    },
+    "B-011": {
+      "id": "B-011",
+      "title": "Close Test Gap TG-3: LLM Fact Extraction, PII Filtering & Ambiguous Voice Delete",
+      "status": "BACKLOG",
+      "priority": "P1",
+      "points": 1,
+      "gateId": "",
+      "type": "task",
+      "parentId": "",
+      "owner": "",
+      "description": "Close medium-severity test gap TG-3 (LLM Fact Extraction, PII Filtering & Ambiguous Voice Delete): Rejecting sensitive PII (address/phone/school), skipping <4-char filler utterances, and preserving facts on ambiguous voice delete until confirmed",
+      "scope": [
+        "Add unit tests for Rejecting sensitive PII (address/phone/school), skipping <4-char filler utterances, and preserving facts on ambiguous voice delete until confirmed"
+      ],
+      "acceptanceCriteria": [
+        "Edge case TG-3 covered and verified"
+      ],
+      "artifacts": []
+    },
+    "T-012": {
+      "id": "T-012",
+      "title": "Build server/ Persistent FactStore, LLM Engine & HTTP API",
+      "status": "DONE",
+      "priority": "",
+      "points": 2,
+      "gateId": "G-3",
+      "type": "task",
+      "parentId": "T-005",
+      "owner": "",
+      "description": "Implement zero-dependency Node ESM server/ (store.mjs, llm.mjs, memoryService.mjs, index.mjs) on :8788, add npm run server in package.json, ignore server/data/, and document startup in README.md.",
+      "scope": [
+        "Atomic JSON FactStore under server/data/facts.json with sequential write queue and hard-delete",
+        "Worker /llm/v1/chat/completions LlmClient port + PII filter + delete-intent matcher",
+        "Standalone HTTP server on :8788 + npm run server + README.md instructions"
+      ],
+      "acceptanceCriteria": [
+        "server/ starts via npm run server, persists facts across restarts, and passes H1/TG-1 tests"
+      ],
+      "artifacts": [
+        "server/store.mjs",
+        "server/llm.mjs",
+        "server/memoryService.mjs",
+        "server/index.mjs",
+        "README.md"
+      ]
+    },
+    "T-013": {
+      "id": "T-013",
+      "title": "Build memoryClient, buildSystemPrompt & Session Sync Hook",
+      "status": "DONE",
+      "priority": "",
+      "points": 2,
+      "gateId": "G-3",
+      "type": "task",
+      "parentId": "T-005",
+      "owner": "",
+      "description": "Add ChildFact types, memoryUrl config, buildSystemPrompt(facts), SessionDeps.systemPrompt support in AgentSession & DeepgramSession, memoryClient.ts, and useMemorySync.ts.",
+      "scope": [
+        "Extend SessionDeps with optional systemPrompt and buildSystemPrompt(facts)",
+        "Implement 12s timeout MemoryClient port (memoryClient.ts) and fail-open useMemorySync.ts hook"
+      ],
+      "acceptanceCriteria": [
+        "Both AgentSession and DeepgramSession honor deps.systemPrompt and memoryClient handles offline fail-open cleanly"
+      ],
+      "artifacts": [
+        "src/lib/memoryClient.ts",
+        "src/lib/useMemorySync.ts",
+        "src/lib/persona.ts"
+      ]
+    },
+    "T-014": {
+      "id": "T-014",
+      "title": "Build Parent Memory Management Page (?parent) & Tests",
+      "status": "DONE",
+      "priority": "",
+      "points": 2,
+      "gateId": "G-3",
+      "type": "story",
+      "parentId": "T-005",
+      "owner": "",
+      "description": "Add ?parent route in route.ts & main.tsx, implement Parent.tsx + memory.css reusing tokens.css, and add src/parent.test.tsx.",
+      "scope": [
+        "Route ?parent to Parent.tsx without auth",
+        "Single delete, checkboxes + Delete selected, Delete all confirmation, offline/empty/error states"
+      ],
+      "acceptanceCriteria": [
+        "?parent supports single, multi-select, and delete-all hard-delete and passes src/parent.test.tsx"
+      ],
+      "artifacts": [
+        "src/Parent.tsx",
+        "src/memory.css",
+        "src/parent.test.tsx"
+      ]
+    },
+    "T-015": {
+      "id": "T-015",
+      "title": "Wire Child Screen App.tsx (Toast, Offline Banner, Parent Link, Reconnect)",
+      "status": "DONE",
+      "priority": "",
+      "points": 2,
+      "gateId": "G-3",
+      "type": "story",
+      "parentId": "T-005",
+      "owner": "",
+      "description": "Integrate useMemorySync into src/App.tsx: inject persisted facts into VoiceSession prompt, auto-reconnect on voice deletion, render subtle Parent link, offline banner, and live toast P1.",
+      "scope": [
+        "Pass buildSystemPrompt(facts) to createSession",
+        "Auto-reconnect active VoiceSession on voice delete via generationRef",
+        "Render Parent link, fail-open offline banner, and live toast without adding child delete controls"
+      ],
+      "acceptanceCriteria": [
+        "App.tsx stays under 420 LOC (split helper if needed), preserves 0 rAF renders, and passes src/memory-session.test.tsx"
+      ],
+      "artifacts": [
+        "src/App.tsx"
+      ]
+    },
+    "T-016": {
+      "id": "T-016",
+      "title": "Live E2E & Visual Acceptance",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-4",
+      "type": "e2e",
+      "parentId": "",
+      "owner": "",
+      "description": "Verify UC-1..UC-5 across live Vite + server/ + Playwright screenshots and record e2e-evidence.json + e2e-report.md.",
+      "scope": [
+        "Verify UC-1..UC-5 against verification-plan.json without silent downgrade"
+      ],
+      "acceptanceCriteria": [
+        "e2e-evidence.json passes check-gate G-4 with real screenshots"
+      ],
+      "artifacts": [
+        ".cto-memory/reports/e2e-evidence.json",
+        ".cto-memory/reports/e2e-report.md",
+        ".cto-memory/reports/screenshots/parent-facts.png",
+        ".cto-memory/reports/screenshots/child-offline.png"
+      ]
+    },
+    "T-017": {
+      "id": "T-017",
+      "title": "Security & Red-Team Audit",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-4",
+      "type": "security",
+      "parentId": "",
+      "owner": "",
+      "description": "Verify worker/ untouched, hard-delete erasure, zero plaintext fact/token logs, PII filtering, and server/ HTTP bounds.",
+      "scope": [
+        "Security red-team audit of server/ and client integration"
+      ],
+      "acceptanceCriteria": [
+        "PASS verdict with 0 Blockers / 0 Majors in security-report.md"
+      ],
+      "artifacts": [
+        ".cto-memory/reports/security-report.md"
+      ]
+    },
+    "T-018": {
+      "id": "T-018",
+      "title": "Independent Code & Rules Compliance Review",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-4",
+      "type": "review",
+      "parentId": "",
+      "owner": "",
+      "description": "Verify SOLID/DRY/strictness and 100% R-01..R-08 repo rules compliance in review-report.md.",
+      "scope": [
+        "Independent code & rulesMatrix compliance review"
+      ],
+      "acceptanceCriteria": [
+        "PASS verdict with 0 Blockers / 0 Majors and 8/8 R-01..R-08 PASS"
+      ],
+      "artifacts": [
+        ".cto-memory/reports/review-report.md"
+      ]
+    },
+    "T-019": {
+      "id": "T-019",
+      "title": "Milestone Retrospective",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-4",
+      "type": "retrospective",
+      "parentId": "",
+      "owner": "",
+      "description": "Capture milestone retrospective and backlog carry-forward in .cto-memory/reports/retrospective.md.",
+      "scope": [
+        "Record lessons learned and carried-forward backlog"
+      ],
+      "acceptanceCriteria": [
+        "retrospective.md >= 80 chars"
+      ],
+      "artifacts": [
+        ".cto-memory/reports/retrospective.md"
+      ]
+    },
+    "T-020": {
+      "id": "T-020",
+      "title": "Zero-Context CTO Bar-Raiser (Rounds 1-3 + Remediation)",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-5",
+      "type": "bar-raiser",
+      "parentId": "",
+      "owner": "",
+      "description": "Run isolated zero-context Principal Bar-Raiser audits over git diff main..HEAD (Rounds 1-3) and remediate all Blocker/Major findings before G-5 release gate.",
+      "scope": [
+        "Zero-context independent GO/NO-GO evaluation of cto/g1-baseline vs main across Rounds 1-3"
+      ],
+      "acceptanceCriteria": [
+        "bar-raiser-round-3.md records verdict=APPROVE, B:0, M:0 after CTO-approved remediation pass"
+      ],
+      "artifacts": [
+        ".cto-memory/reports/bar-raiser-round-3.md",
+        ".cto-memory/reports/bar-raiser-round-1.md",
+        ".cto-memory/reports/bar-raiser-round-2.md"
+      ]
+    },
+    "T-021": {
+      "id": "T-021",
+      "title": "CTO Executive Summary Export",
+      "status": "DONE",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-5",
+      "type": "summary",
+      "parentId": "",
+      "owner": "",
+      "description": "Generate grounded .cto-memory/reports/cto-summary.html and cto-summary-data.js (EN + RU) validated by check-summary.mjs.",
+      "scope": [
+        "Compile grounded CTO Executive Summary dashboard from ledger.json and ARCHITECTURE.md"
+      ],
+      "acceptanceCriteria": [
+        "node .cto-kit/scripts/check-summary.mjs exits 0"
+      ],
+      "artifacts": [
+        ".cto-memory/reports/cto-summary.html",
+        ".cto-memory/reports/cto-summary-data.js"
+      ]
+    },
+    "T-022": {
+      "id": "T-022",
+      "title": "PM Intake Q&A: SQLite FactStore, erasureEpoch, Observability, TG-3 & ?parent Polish",
+      "status": "IN_PROGRESS",
+      "priority": "",
+      "points": 1,
+      "gateId": "G-2",
+      "type": "intake",
+      "parentId": "",
+      "owner": "",
+      "description": "Decompose C-001 scope (node:sqlite FactStore, erasureEpoch, /api/health + PII-free telemetry, TG-3 tests, ?parent badges/timestamps) into F-* features, scout protocol/schema gray areas, author intake-brief.json (EN + RU), run HITL #2a, and finalize intake-qa.md before SPEC/ARCHITECTURE.",
+      "scope": [
+        "Decompose the 5 C-001 improvements without touching worker/ or B-004..B-008",
+        "Author Round 1 intake-brief.json (EN + locales.ru, 5 axes covered, zero raw B-XXX in stakeholder questions)",
+        "Finalize intake-qa.md with Autonomous PM Tech-Debt Triage (B-003, B-010, B-011 Now; B-004..B-008 kept deferred)"
+      ],
+      "acceptanceCriteria": [
+        ".cto-memory/reports/intake-brief.json passes intake-brief.mjs with full locales.ru",
+        "HITL #2a approved and .cto-memory/reports/intake-qa.md recorded with handoffs"
+      ],
+      "artifacts": []
+    }
+  },
+  "summary": "Cycle C-001 Round 1 Intake Q&A: SQLite FactStore, erasureEpoch, health/telemetry, TG-3 tests, and ?parent UI polish",
+  "summaryRu": "Уточняющие вопросы цикла C-001 (Раунд 1): хранилище SQLite FactStore, защита erasureEpoch, /api/health и телеметрия без PII, тесты TG-3 и бейджи/время на ?parent",
+  "contextBrief": "In Cycle C-001, voice-lab hardens its local child-memory backend (server/) and polishes the parent control UI (?parent) ahead of final PR submission. Code inspection confirms server/store.mjs currently uses atomic JSON rewriting (facts.json), server/memoryService.mjs re-reads store.list() after await llm.analyzeUtterance(...) without guarding against mid-utterance erasures (so stale add facts can still be written right after a parent clicks Delete all), server/index.mjs returns a static 200 { ok: true } on GET /api/health with no structured TelemetrySink / ErrorReporter port, and ChildFact (src/lib/types.ts) plus src/Parent.tsx render only plain text without category badges or timestamps. All changes must preserve worker/ untouched, add zero new npm runtime dependencies, avoid mass refactors of legacy modules, and keep zero inline style={{...}} attributes outside tokens.css / memory.css.",
+  "contextBriefRu": "В цикле C-001 проект voice-lab укрепляет локальный бэкенд детской памяти (server/) и полирует интерфейс родительского контроля (?parent) перед финальной отправкой PR. Анализ кода показывает: server/store.mjs сейчас атомарно перезаписывает JSON-файл (facts.json); server/memoryService.mjs перечитывает store.list() после await llm.analyzeUtterance(...), но не защищён от конкурентной очистки (устаревшие add-факты могут записаться сразу после нажатия родителем «Delete all»); server/index.mjs отдаёт статический 200 { ok: true } на GET /api/health без порта TelemetrySink / ErrorReporter; а ChildFact (src/lib/types.ts) и src/Parent.tsx показывают только голый текст без бейджей категорий и временных меток. Все изменения должны оставить worker/ нетронутым, не добавлять новых runtime-зависимостей npm, не рефакторить старые модули и не использовать статические inline-стили style={{...}} в обход tokens.css / memory.css.",
+  "featuresDraft": [
+    {
+      "id": "F-1",
+      "name": "SQLite FactStore Persistence & Physical Erasure (node:sqlite WAL, secure_delete, UNIQUE COLLATE NOCASE, ACID transactions, .gitignore *.db*)",
+      "surface": "backend"
+    },
+    {
+      "id": "F-2",
+      "name": "Monotonic erasureEpoch Counter Preventing Stale In-Flight Utterance Writes After Concurrent Erasure",
+      "surface": "backend"
+    },
+    {
+      "id": "F-3",
+      "name": "Live SQLite Ping on GET /api/health (SELECT 1, 503 on outage) & PII-Free Server TelemetrySink / ErrorReporter Port",
+      "surface": "backend"
+    },
+    {
+      "id": "F-4",
+      "name": "Parent UI (?parent) Category Badges & Readable Timestamps Using memory.css / tokens.css Variables",
+      "surface": "ui"
+    },
+    {
+      "id": "F-5",
+      "name": "Expanded Edge-Case Verification Suite for LLM Extraction, RU/EN Boundary PII & Ambiguous Voice Deletion",
+      "surface": "backend"
+    }
+  ],
+  "grayAreas": [
+    "JSON-to-SQLite transition boundary (server/store.mjs): moving from facts.json to built-in node:sqlite (DatabaseSync with PRAGMA journal_mode = WAL, PRAGMA secure_delete = ON, UNIQUE COLLATE NOCASE, and *.db* gitignored) leaves open whether legacy facts.json should auto-import once on startup or start with a fresh database, and how list ordering (oldest-first vs newest-first) behaves.",
+    "Mid-utterance erasureEpoch race (server/memoryService.mjs): processUtterance() currently reads store.list(), awaits llm.analyzeUtterance(...), re-reads store.list(), and still writes safeAdditions even if the parent clicked Delete all or deleted facts mid-turn; the exact invalidation scope (any deleteIds/clear vs clear only) and handling of concurrent voice-delete IDs must be defined.",
+    "Health readiness vs fail-open child UX (server/index.mjs): GET /api/health currently returns static 200 { ok: true } without probing storage; executing SELECT 1 through the FactStore port and returning 503 when SQLite is unavailable requires clear boundaries between fail-closed /api/facts* endpoints and fail-open child voice sessions.",
+    "PII-free TelemetrySink / ErrorReporter granularity (server/index.mjs): server/ currently logs only startup and 5xx errors; introducing structured JSON events (requestId, op, status, latencyMs, addedCount, deletedCount) must specify whether every /api/* route or only memory mutations/errors emit logs while guaranteeing zero child utterances, fact text, or tokens leak.",
+    "Category source & timestamp presentation on ?parent (src/lib/types.ts, src/Parent.tsx, src/memory.css): ChildFact currently has only { id, text, createdAt }; displaying category badges and readable timestamps with zero inline style={{...}} requires locking the category taxonomy, fallback rule for unclassified facts, and relative vs localized date/time format.",
+    "Ambiguous voice deletion & RU/EN boundary PII (server/memoryService.mjs): regex and LLM boundaries around inflected Russian/English delete phrases, mixed confirm/cancel replies, boundary PII lookalikes (partial school/address/phone/name strings), and LLM 429/500/malformed JSON degradation must be verified without modifying worker/ or adding npm runtime deps."
+  ],
+  "diagrams": [],
+  "referenceTables": [],
+  "images": [],
+  "questions": [
+    {
+      "id": "Q1",
+      "axis": "uiUxAndAccess",
+      "why": "ChildFact in src/lib/types.ts currently stores only id, text, and createdAt, and src/Parent.tsx renders plain text rows using src/memory.css and tokens.css (zero inline style={{...}}). Category taxonomy, fallback behavior, and timestamp formatting affect both data shape and ?parent layout.",
+      "prompt": "For the ?parent screen polish, which category badge taxonomy, uncategorized fallback, and readable timestamp format should we adopt?",
+      "options": [
+        "A (Recommended): Fixed 5-category badge set (Pets, Hobbies, Family, Favorites, plus General fallback) stored/classified with deterministic fallback, paired with localized short date/time <time> stamps (full ISO timestamp on hover) styled via tokens.css variables.",
+        "B: Dynamic free-form category labels from the LLM (falling back to General) paired with relative timestamps (e.g., 2m ago) and full ISO timestamp on hover.",
+        "C: Client-side keyword-only category badge inference in Parent.tsx (keeping ChildFact and SQLite schema unchanged) paired with localized short date/time stamps."
+      ],
+      "recommendedIndex": 0
+    },
+    {
+      "id": "Q2",
+      "axis": "scopeAndUseCases",
+      "why": "Replacing facts.json in server/store.mjs with built-in node:sqlite (DatabaseSync, WAL, PRAGMA secure_delete = ON, UNIQUE COLLATE NOCASE) changes disk persistence while keeping FactStore encapsulated from memoryService.mjs and src/.",
+      "prompt": "How should server/ handle an existing facts.json when booting with SQLite, and in what order should ?parent display stored facts?",
+      "options": [
+        "A (Recommended): Perform a one-time idempotent import from facts.json if the SQLite table is empty and facts.json exists (marking/renaming the imported file so deleted facts never return on restart), and list facts oldest-first.",
+        "B: Initialize a fresh SQLite database (ignoring any legacy facts.json), and list facts newest-first so recent child facts appear at the top of ?parent.",
+        "C: Initialize a fresh SQLite database (ignoring any legacy facts.json) while keeping oldest-first append order."
+      ],
+      "recommendedIndex": 0
+    },
+    {
+      "id": "Q3",
+      "axis": "dataPrivacyRetention",
+      "why": "In server/memoryService.mjs, await llm.analyzeUtterance(...) runs asynchronously while a parent may click Delete all or delete single facts on ?parent, creating a race that could write stale add facts immediately after erasure.",
+      "prompt": "When erasureEpoch increments during an in-flight llm.analyzeUtterance(...) call, what exact write-guard rule should apply?",
+      "options": [
+        "A (Recommended): Increment monotonic erasureEpoch on every clear and every deleteIds that removes at least one fact; if erasureEpoch changes before the post-LLM write, drop all stale add facts (return noop) and skip stale delete matches for already-erased rows.",
+        "B: Drop stale in-flight add facts only when clear (Delete all) incremented erasureEpoch, still allowing new facts if the parent only deleted a single unrelated fact.",
+        "C: Increment erasureEpoch on both deleteIds and clear to block stale add facts, while still applying non-erased voice-delete matches."
+      ],
+      "recommendedIndex": 0
+    },
+    {
+      "id": "Q4",
+      "axis": "nfrSlaAndFailMode",
+      "why": "GET /api/health currently returns static 200 { ok: true } without probing SQLite, and server/index.mjs lacks a vendor-free, PII-free TelemetrySink / ErrorReporter port for structured observability.",
+      "prompt": "How should GET /api/health behave on SQLite ping failure, and what event scope should the server/ TelemetrySink / ErrorReporter port emit?",
+      "options": [
+        "A (Recommended): GET /api/health runs SELECT 1 via FactStore and returns 200 { ok: true, storage: \"sqlite\" } or 503 { ok: false, storage: \"sqlite\" } (child voice UI stays fail-open without memory); TelemetrySink emits structured JSON (requestId, op, status, latencyMs, addedCount, deletedCount) for every /api/* request and ErrorReporter logs scrubbed failures with zero child text, facts, or tokens.",
+        "B: Same 200/503 SELECT 1 health check, but TelemetrySink emits structured JSON only for memory mutations/utterances (/api/facts*, /api/memory/utterance) and errors, omitting routine /api/health pings.",
+        "C: Same 200/503 SELECT 1 health check, with TelemetrySink recording errors and degraded health checks only."
+      ],
+      "recommendedIndex": 0
+    },
+    {
+      "id": "Q5",
+      "axis": "constraintsAndTimebox",
+      "why": "Cycle C-001 must stay compact before final PR submission: worker/ untouched, zero new npm runtime deps (built-in node:sqlite on Node 24/26), zero legacy refactors, and no multi-child profiles or parent PIN.",
+      "prompt": "What edge-case verification depth should we lock for LLM extraction, RU/EN boundary PII, and ambiguous voice deletion within this cycle?",
+      "options": [
+        "A (Recommended): Full deterministic Vitest coverage across SQLite WAL/secure_delete/UNIQUE COLLATE NOCASE, erasureEpoch mid-turn races, /api/health 503 & PII-free telemetry, RU/EN boundary PII, inflected RU/EN ambiguous voice-delete confirm/cancel flows, LLM 429/500/malformed JSON degradation, and ?parent badge/timestamp UI tests.",
+        "B: Targeted unit tests for the new SQLite store, erasureEpoch race, health 503, and basic PII/voice-delete cases alongside npm test and npm run build.",
+        "C: Full Vitest suite from Option A plus an updated live Playwright smoke run and fresh ?parent screenshot verification."
+      ],
+      "recommendedIndex": 0
+    },
+    {
+      "id": "P1",
+      "axis": "productBrainstorm",
+      "why": "Product Value-Add Brainstorm (Next cycle (+1 pt)): Lets parents filter stored facts by category badge (e.g., Pets, Hobbies, Family) to locate and erase specific items faster as memory grows toward 50 facts.",
+      "prompt": "[Brainstorm] Category Filter Chips on ?parent — include in this sprint or park in Backlog (tracked under B-008)?",
+      "options": [
+        "Pull into Now (Sprint 1)",
+        "Park in Backlog Epic (Next) (tracked under B-008) (Recommended)",
+        "Drop (Out of scope)"
+      ],
+      "recommendedIndex": 1
+    },
+    {
+      "id": "P2",
+      "axis": "productBrainstorm",
+      "why": "Product Value-Add Brainstorm (Next cycle (+0.5 pt)): Surfaces GET /api/health SQLite readiness directly in the ?parent header so parents know persistent erasure is online before triggering deletions.",
+      "prompt": "[Brainstorm] Live Storage Health Pill in ?parent Header — include in this sprint or park in Backlog (tracked under B-008)?",
+      "options": [
+        "Pull into Now (Sprint 1)",
+        "Park in Backlog Epic (Next) (tracked under B-008) (Recommended)",
+        "Drop (Out of scope)"
+      ],
+      "recommendedIndex": 1
+    },
+    {
+      "id": "P3",
+      "axis": "productBrainstorm",
+      "why": "Product Value-Add Brainstorm (Drop (violates hard-delete)): Allows undoing accidental deletions for 30 seconds, though it conflicts with immediate physical disk erasure required by legal hard-delete semantics.",
+      "prompt": "[Brainstorm] 30-Second Soft-Delete Undo Grace Window — include in this sprint or park in Backlog (tracked under B-008)?",
+      "options": [
+        "Pull into Now (Sprint 1)",
+        "Park in Backlog Epic (Next) (tracked under B-008)",
+        "Drop (Out of scope) (Recommended)"
+      ],
+      "recommendedIndex": 2
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A1",
+      "statement": "SQLite implementation details (node:sqlite DatabaseSync, PRAGMA statements, SQL queries) stay strictly inside server/store.mjs behind the FactStore port and never leak into server/memoryService.mjs or src/."
+    },
+    {
+      "id": "A2",
+      "statement": "The Cloudflare Worker (worker/) remains completely unmodified and zero new npm runtime dependencies are added to package.json."
+    },
+    {
+      "id": "A3",
+      "statement": "Legacy modules outside the five C-001 target areas are not refactored, and multi-child profiles, parent PIN protection, and CI/bundle overhauls remain strictly out of scope."
+    },
+    {
+      "id": "A4",
+      "statement": "Parent UI enhancements in src/Parent.tsx and src/memory.css reuse existing tokens.css / memory.css custom properties with zero static inline style={{...}} attributes, preserving light/dark themes and keyboard focus visibility."
+    },
+    {
+      "id": "A5",
+      "statement": "Server telemetry, error logs, and git history never expose plaintext child utterances, fact contents, or auth tokens, and .gitignore ignores *.db* (including -wal and -shm sidecar files)."
+    }
+  ],
+  "ticketIds": [
+    "T-022"
+  ],
+  "artifacts": [
+    ".cto-memory/reports/hitl-state.json",
+    ".cto-memory/reports/intake-brief.json",
+    ".cto-memory/reports/cto-journal.html"
+  ]
+};
+  </script>
+  <script>
+  (function () {
+    const DATA = window.__HITL_DATA__ || {};
+    const I18N = {
+      en: {
+        navJournal: "Journal",
+        navLedger: "Ledger",
+        btnReset: "Reset Defaults",
+        btnCopyChat: "Copy Reply for Chat",
+        btnSubmit: "Submit & Save Answers",
+        btnSave: "Save",
+        dictTitle: "Voice Dictation Settings",
+        dictEngine: "Dictation Engine",
+        dictLang: "Recognition Language",
+        contextHeading: "Grounded Context & Baseline",
+        summaryHeading: "Checkpoint Summary",
+        grayAreasHeading: "Key Trade-offs & Gray Areas",
+        featuresHeading: "Draft Scope / Features",
+        artifactsHeading: "Linked Artifacts & Tickets",
+        visualsHeading: "Diagrams, Mockups & Visual Evidence",
+        questionsHeading: "Decisions & Questions (Recommended Defaults Pre-Selected)",
+        assumptionsHeading: "Explicit Assumptions (Toggle to Challenge)",
+        outcomeHeading: "Decision Outcome & Additional Notes",
+        customOptionLabel: "Custom answer (write or dictate your own option)",
+        commentPlaceholder: "Optional comment or nuance for this item...",
+        customPlaceholder: "Describe your preferred option...",
+        overallPlaceholder: "Any extra instructions, constraints, or revisions for the team...",
+        outcomeApproved: "Approve with selected options",
+        outcomeClarify: "Needs Clarification (trigger Round 2)",
+        outcomeRevise: "Request Architecture Revision (trigger Round 2)",
+        recommendedBadge: "Recommended",
+        confirmLabel: "Confirmed",
+        challengeLabel: "Challenge / Change",
+        dictateTip: "Voice dictation",
+        copiedToast: "Formatted reply copied to clipboard! You can paste it directly into chat.",
+        savedServerTitle: "Answers submitted directly to repository!",
+        savedFileTitle: "Answers saved to JSON + copied to clipboard!",
+        savedServerBody: "Saved to .cto-memory/reports/{file}. Tell the agent in chat: «отправил ответы» (or «submitted form»).",
+        savedFileBody: "Saved {file} (and copied a formatted summary to clipboard). Move/keep it in Downloads or .cto-memory/reports/ and tell the agent in chat: «отправил ответы».",
+      },
+      ru: {
+        navJournal: "Журнал",
+        navLedger: "Бэклог",
+        btnReset: "Сбросить дефолты",
+        btnCopyChat: "Копировать для чата",
+        btnSubmit: "Отправить и сохранить ответы",
+        btnSave: "Сохранить",
+        dictTitle: "Настройки голосовой диктовки",
+        dictEngine: "Движок диктовки",
+        dictLang: "Язык распознавания",
+        contextHeading: "Контекст текущей системы и основания",
+        summaryHeading: "Сводка этапа HITL",
+        grayAreasHeading: "Серые зоны и компромиссы",
+        featuresHeading: "Черновик скоупа / фич",
+        artifactsHeading: "Связанные артефакты и тикеты",
+        visualsHeading: "Схемы, макеты и визуальные материалы",
+        questionsHeading: "Вопросы и решения (рекомендованные варианты уже выбраны)",
+        assumptionsHeading: "Явные допущения (можно оспорить)",
+        outcomeHeading: "Итоговое решение и общие комментарии",
+        customOptionLabel: "Свой вариант (напишите или надиктуйте голосом)",
+        commentPlaceholder: "Опциональный комментарий или уточнение по этому пункту...",
+        customPlaceholder: "Опишите ваш предпочтительный вариант...",
+        overallPlaceholder: "Дополнительные пожелания, ограничения или правки для команды...",
+        outcomeApproved: "Утвердить выбранные варианты",
+        outcomeClarify: "Нужны уточнения (запустить Раунд 2)",
+        outcomeRevise: "Запросить ревизию архитектуры (Раунд 2)",
+        recommendedBadge: "Рекомендуется",
+        confirmLabel: "Подтверждено",
+        challengeLabel: "Изменить / оспорить",
+        dictateTip: "Голосовая диктовка",
+        copiedToast: "Готовый ответ скопирован в буфер обмена — можно вставить прямо в чат.",
+        savedServerTitle: "Ответы отправлены напрямую в репозиторий!",
+        savedFileTitle: "Ответы сохранены в JSON и скопированы в буфер!",
+        savedServerBody: "Файл записан в .cto-memory/reports/{file}. Напишите агенту в чате: «отправил ответы».",
+        savedFileBody: "Файл {file} сохранён (а текстовый ответ скопирован в буфер). Оставьте его в Загрузках или .cto-memory/reports/ и напишите агенту в чате: «отправил ответы».",
+      },
+    };
+
+    let lang = localStorage.getItem("cto_hitl_lang") || (DATA.defaultLang === "en" ? "en" : "ru");
+    const dictCfg = {
+      engine: localStorage.getItem("cto_hitl_dict_engine") || "webspeech",
+      lang: localStorage.getItem("cto_hitl_dict_lang") || "ru-RU",
+      whisperUrl: localStorage.getItem("cto_hitl_whisper_url") || "http://127.0.0.1:8765/transcribe",
+    };
+
+    const isHttpServer = location.protocol === "http:" || location.protocol === "https:";
+    const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+    const L = () => (DATA.locales && DATA.locales[lang]) || (DATA.locales && DATA.locales.en) || DATA;
+
+    function snapshotFormState() {
+      const state = { answers: {}, assumptions: {}, outcome: null, overallNotes: "" };
+      document.querySelectorAll(".question-card").forEach((card) => {
+        const id = card.getAttribute("data-qid");
+        const checked = card.querySelector(".q-radio:checked");
+        state.answers[id] = {
+          selectedOption: checked ? checked.value : null,
+          customText: document.getElementById(`custom_text_${id}`)?.value || "",
+          comment: document.getElementById(`comment_${id}`)?.value || "",
+        };
+      });
+      document.querySelectorAll(".assumption-row").forEach((row) => {
+        const id = row.getAttribute("data-aid");
+        state.assumptions[id] = {
+          confirmed: Boolean(document.getElementById(`assump_${id}`)?.checked),
+          note: document.getElementById(`assump_note_${id}`)?.value || "",
+        };
+      });
+      state.outcome = document.querySelector('input[name="hitlOutcome"]:checked')?.value || null;
+      state.overallNotes = document.getElementById("overallNotes")?.value || "";
+      return state;
+    }
+
+    function restoreFormState(state) {
+      if (!state) return;
+      for (const [id, val] of Object.entries(state.answers || {})) {
+        const card = document.querySelector(`.question-card[data-qid="${CSS.escape(id)}"]`);
+        if (!card) continue;
+        if (val.selectedOption) {
+          const r = card.querySelector(`.q-radio[value="${CSS.escape(val.selectedOption)}"]`);
+          if (r) {
+            r.checked = true;
+            card.querySelectorAll(".option-card").forEach((oc) => oc.classList.remove("selected"));
+            r.closest(".option-card")?.classList.add("selected");
+            const wrap = document.getElementById(`custom_wrap_${id}`);
+            if (wrap) wrap.classList.toggle("d-none", val.selectedOption !== "CUSTOM");
+          }
+        }
+        const ct = document.getElementById(`custom_text_${id}`);
+        if (ct) ct.value = val.customText || "";
+        const cm = document.getElementById(`comment_${id}`);
+        if (cm) cm.value = val.comment || "";
+      }
+      for (const [id, val] of Object.entries(state.assumptions || {})) {
+        const sw = document.getElementById(`assump_${id}`);
+        if (sw) {
+          sw.checked = Boolean(val.confirmed);
+          const lbl = document.getElementById(`assump_lbl_${id}`);
+          if (lbl) lbl.textContent = sw.checked ? t("confirmLabel") : t("challengeLabel");
+          const wrap = document.getElementById(`assump_note_wrap_${id}`);
+          if (wrap) wrap.classList.toggle("d-none", sw.checked);
+        }
+        const nt = document.getElementById(`assump_note_${id}`);
+        if (nt) nt.value = val.note || "";
+      }
+      if (state.outcome) {
+        const ro = document.querySelector(`input[name="hitlOutcome"][value="${CSS.escape(state.outcome)}"]`);
+        if (ro) ro.checked = true;
+      }
+      const on = document.getElementById("overallNotes");
+      if (on && state.overallNotes) on.value = state.overallNotes;
+      updateProgress();
+    }
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function linkify(text) {
+      let html = esc(text);
+      const tmap = DATA.tickets || {};
+      // Linkify Ticket / Epic IDs: T-001, B-022, E-005
+      html = html.replace(/\b((?:T|B|E)-\d{3,4})\b/g, (m, id) => {
+        const tk = tmap[id.toUpperCase()];
+        const tip = tk
+          ? `${tk.id} [${[tk.priority, tk.points != null ? `${tk.points}pt` : "", tk.status].filter(Boolean).join(" · ")}]: ${tk.title}`
+          : `Open ${id} in Ledger`;
+        return `<a class="ticket-link" href="ledger-viewer.html?ticket=${encodeURIComponent(id)}" data-ticket-id="${esc(id)}" title="${esc(tip)}">${id}</a>`;
+      });
+      // Linkify relative repo file paths like src/foo/bar.ts or docs/SPEC.md or .cto-memory/...
+      html = html.replace(/(^|[\s(`'"])((?:\.cto-memory|docs|src|server|worker|scripts|tests)\/[A-Za-z0-9._\-\/]+(?:\.[A-Za-z0-9]+)?)/g, (m, pfx, rel) => {
+        const href = DATA.repoFileBase ? `${DATA.repoFileBase}/${rel}` : `../../${rel}`;
+        return `${pfx}<a class="file-link" href="${esc(href)}" target="_blank">${rel}</a>`;
+      });
+      return html;
+    }
+
+    function openTicketPreview(id) {
+      const tk = (DATA.tickets || {})[String(id || "").toUpperCase()];
+      const ledgerUrl = `ledger-viewer.html?ticket=${encodeURIComponent(id)}`;
+      if (!tk || !window.bootstrap?.Modal) {
+        window.open(ledgerUrl, "_blank");
+        return;
+      }
+      document.getElementById("tpId").textContent = tk.id;
+      document.getElementById("tpTitle").textContent = tk.title || tk.id;
+      document.getElementById("tpOpenLedgerBtn").href = ledgerUrl;
+      document.getElementById("tpOpenLedgerBtn").textContent = lang === "ru" ? "Открыть в Ledger Viewer ↗" : "Open in Ledger Viewer ↗";
+
+      const badges = [
+        tk.status ? `<span class="badge text-bg-secondary">${esc(tk.status)}</span>` : "",
+        tk.priority ? `<span class="badge text-bg-warning text-dark">${esc(tk.priority)}</span>` : "",
+        tk.points != null ? `<span class="badge text-bg-info text-dark">${esc(tk.points)} pt</span>` : "",
+        tk.gateId ? `<span class="badge text-bg-primary">${esc(tk.gateId)}</span>` : "",
+        tk.type ? `<span class="badge text-bg-dark border border-secondary mono">${esc(tk.type)}</span>` : "",
+        tk.parentId ? `<span class="badge text-bg-dark border border-info mono">Epic: ${esc(tk.parentId)}</span>` : "",
+      ].filter(Boolean).join(" ");
+
+      let body = `<div class="d-flex flex-wrap gap-2 mb-3">${badges}</div>`;
+      if (tk.description) {
+        body += `<p class="small mb-3" style="line-height:1.55;">${esc(tk.description)}</p>`;
+      }
+      if (Array.isArray(tk.scope) && tk.scope.length) {
+        body += `<div class="mb-3"><div class="muted-label text-uppercase fw-semibold mb-1">Scope</div><ul class="small mb-0 ps-3">${tk.scope.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>`;
+      }
+      if (Array.isArray(tk.acceptanceCriteria) && tk.acceptanceCriteria.length) {
+        body += `<div class="mb-3"><div class="muted-label text-uppercase fw-semibold mb-1">Acceptance Criteria</div><ul class="small mb-0 ps-3">${tk.acceptanceCriteria.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>`;
+      }
+      if (Array.isArray(tk.artifacts) && tk.artifacts.length) {
+        body += `<div class="d-flex flex-wrap gap-2 pt-2 border-top border-secondary border-opacity-50">${tk.artifacts.map((a) => `<span class="badge text-bg-dark border border-secondary mono">${esc(a)}</span>`).join("")}</div>`;
+      }
+      document.getElementById("tpBody").innerHTML = body;
+      document.getElementById("tpMeta").textContent = tk.owner ? `Owner: ${tk.owner}` : "";
+      window.bootstrap.Modal.getOrCreateInstance(document.getElementById("ticketPreviewModal")).show();
+    }
+
+    document.addEventListener("click", (ev) => {
+      const a = ev.target.closest("a.ticket-link[data-ticket-id]");
+      if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
+      ev.preventDefault();
+      openTicketPreview(a.getAttribute("data-ticket-id"));
+    });
+
+    function updateDictationLabel() {
+      const el = document.getElementById("dictationStatusLabel");
+      const shortLang = dictCfg.lang.startsWith("ru") ? "RU" : "EN";
+      el.textContent = dictCfg.engine === "whisper" ? `Whisper (${shortLang})` : `Web Speech (${shortLang})`;
+      document.getElementById("dictEngineSelect").value = dictCfg.engine;
+      document.getElementById("dictLangSelect").value = dictCfg.lang;
+      document.getElementById("whisperUrlInput").value = dictCfg.whisperUrl;
+      document.getElementById("whisperUrlGroup").classList.toggle("d-none", dictCfg.engine !== "whisper");
+    }
+
+    // Active dictation state
+    let activeRec = null;
+    let activeRecBtn = null;
+
+    function stopActiveDictation() {
+      if (activeRec && typeof activeRec.stop === "function") {
+        try { activeRec.stop(); } catch {}
+      }
+      if (activeRecBtn) activeRecBtn.classList.remove("recording");
+      activeRec = null;
+      activeRecBtn = null;
+    }
+
+    async function toggleDictation(btn, targetInput) {
+      if (activeRecBtn === btn) {
+        stopActiveDictation();
+        return;
+      }
+      stopActiveDictation();
+      if (dictCfg.engine === "whisper") {
+        await startWhisperDictation(btn, targetInput);
+      } else {
+        startWebSpeechDictation(btn, targetInput);
+      }
+    }
+
+    function appendTranscript(input, text) {
+      const clean = String(text || "").trim();
+      if (!clean) return;
+      const cur = input.value.trim();
+      input.value = cur ? `${cur} ${clean}` : clean;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    function startWebSpeechDictation(btn, targetInput) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        alert("Browser Web Speech API is not available in this browser. Switch Dictation Engine to Local Whisper Endpoint or use Chrome/Safari/Edge.");
+        return;
+      }
+      const rec = new SR();
+      rec.lang = dictCfg.lang;
+      rec.interimResults = false;
+      rec.continuous = false;
+      btn.classList.add("recording");
+      activeRec = rec;
+      activeRecBtn = btn;
+
+      rec.onresult = (ev) => {
+        const parts = [];
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          if (ev.results[i].isFinal) parts.push(ev.results[i][0].transcript);
+        }
+        appendTranscript(targetInput, parts.join(" "));
+      };
+      rec.onerror = (ev) => {
+        console.warn("Web Speech error:", ev.error);
+        stopActiveDictation();
+      };
+      rec.onend = () => {
+        stopActiveDictation();
+      };
+      try {
+        rec.start();
+      } catch (e) {
+        stopActiveDictation();
+      }
+    }
+
+    async function startWhisperDictation(btn, targetInput) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert("Microphone capture is not available in this browser context.");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const chunks = [];
+        const mr = new MediaRecorder(stream);
+        btn.classList.add("recording");
+        activeRecBtn = btn;
+        activeRec = {
+          stop() {
+            if (mr.state !== "inactive") mr.stop();
+          },
+        };
+        mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+        mr.onstop = async () => {
+          stream.getTracks().forEach((tr) => tr.stop());
+          btn.classList.remove("recording");
+          activeRec = null;
+          activeRecBtn = null;
+          const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+          const fd = new FormData();
+          fd.append("file", blob, "dictation.webm");
+          fd.append("language", dictCfg.lang.slice(0, 2));
+          try {
+            const resp = await fetch(dictCfg.whisperUrl, { method: "POST", body: fd });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const json = await resp.json();
+            appendTranscript(targetInput, json.text || json.transcript || "");
+          } catch (err) {
+            alert(`Local Whisper request to ${dictCfg.whisperUrl} failed: ${err.message}`);
+          }
+        };
+        mr.start();
+      } catch (err) {
+        alert(`Microphone permission denied or unavailable: ${err.message}`);
+        stopActiveDictation();
+      }
+    }
+
+    function renderMicInput(id, placeholder, rows = 2, value = "") {
+      return `
+        <div class="input-group input-group-sm mt-2">
+          <textarea class="form-control bg-dark text-light border-secondary" id="${esc(id)}" rows="${rows}" placeholder="${esc(placeholder)}">${esc(value)}</textarea>
+          <button type="button" class="btn btn-outline-secondary mic-btn" data-mic-target="${esc(id)}" title="${esc(t("dictateTip"))}">🎙️</button>
+        </div>
+      `;
+    }
+
+    function renderHeader() {
+      document.getElementById("navTitle").textContent = `${DATA.project || "CTO Kit"} · HITL`;
+      document.getElementById("navGate").textContent = DATA.gateId || "";
+      document.getElementById("navKind").textContent = `${DATA.kind || "gate"}${DATA.round ? ` · R${DATA.round}` : ""}`;
+      document.getElementById("navChallenge").textContent = DATA.challengeId || "";
+      document.getElementById("navOwner").textContent = DATA.owner || "stakeholder";
+      document.getElementById("submitModeBadge").textContent = isHttpServer ? "Direct Server Mode" : "Local File + Clipboard Mode";
+      document.getElementById("langEnBtn").classList.toggle("active", lang === "en");
+      document.getElementById("langRuBtn").classList.toggle("active", lang === "ru");
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        el.textContent = t(el.getAttribute("data-i18n"));
+      });
+    }
+
+    function renderContext() {
+      const loc = L();
+      const summaryText = loc.summary || (lang === "ru" && DATA.summaryRu ? DATA.summaryRu : DATA.summary);
+      const contextText = loc.contextBrief || (lang === "ru" && DATA.contextBriefRu ? DATA.contextBriefRu : DATA.contextBrief);
+      const grayAreas = Array.isArray(loc.grayAreas) ? loc.grayAreas : [];
+      const features = Array.isArray(loc.featuresDraft) ? loc.featuresDraft : [];
+      const artifacts = Array.isArray(DATA.artifacts) ? DATA.artifacts : [];
+      const tickets = Array.isArray(DATA.ticketIds) ? DATA.ticketIds : [];
+
+      let html = `<div class="card card-cto"><div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">${esc(t("contextHeading"))}</span>
+        <span class="mono small text-secondary">${esc(DATA.requestedAt || "")}</span>
+      </div><div class="card-body">`;
+
+      if (summaryText) {
+        html += `<p class="mb-2 fw-semibold">${linkify(summaryText)}</p>`;
+      }
+      if (contextText) {
+        html += `<div class="p-3 rounded mb-3" style="background:rgba(91,156,246,.09);border:1px solid rgba(91,156,246,.32);font-size:.93rem;line-height:1.55;">${linkify(contextText)}</div>`;
+      }
+      if (features.length > 0) {
+        html += `<div class="mb-3"><div class="muted-label text-uppercase fw-semibold mb-1">${esc(t("featuresHeading"))}</div><div class="d-flex flex-wrap gap-2">`;
+        for (const f of features) {
+          html += `<span class="badge text-bg-dark border border-secondary text-wrap text-start py-2 px-2"><strong class="text-info">${esc(f.id)}</strong>: ${esc(f.name)}</span>`;
+        }
+        html += `</div></div>`;
+      }
+      if (grayAreas.length > 0) {
+        html += `<div class="mb-3"><div class="muted-label text-uppercase fw-semibold mb-1">${esc(t("grayAreasHeading"))}</div><ul class="small mb-0 ps-3 text-secondary-emphasis">`;
+        for (const g of grayAreas) html += `<li class="mb-1">${linkify(g)}</li>`;
+        html += `</ul></div>`;
+      }
+      if (tickets.length > 0 || artifacts.length > 0) {
+        html += `<div class="d-flex flex-wrap align-items-center gap-2 pt-2 border-top border-secondary border-opacity-50">
+          <span class="muted-label text-uppercase fw-semibold me-1">${esc(t("artifactsHeading"))}:</span>`;
+        for (const tid of tickets) {
+          const tk = (DATA.tickets || {})[String(tid || "").toUpperCase()];
+          const tip = tk ? `${tk.id} [${[tk.priority, tk.status].filter(Boolean).join(" · ")}]: ${tk.title}` : `Open ${tid}`;
+          html += `<a class="ticket-link" href="ledger-viewer.html?ticket=${encodeURIComponent(tid)}" data-ticket-id="${esc(tid)}" title="${esc(tip)}">${esc(tid)}</a>`;
+        }
+        for (const art of artifacts) {
+          const href = DATA.repoFileBase ? `${DATA.repoFileBase}/${art}` : `../../${art}`;
+          html += `<a class="badge text-bg-dark border border-info border-opacity-50 text-decoration-none mono" href="${esc(href)}" target="_blank">${esc(art)}</a>`;
+        }
+        html += `</div>`;
+      }
+      html += `</div></div>`;
+      document.getElementById("contextSection").innerHTML = html;
+    }
+
+    function renderVisuals() {
+      const loc = L();
+      const diagrams = Array.isArray(loc.diagrams) ? loc.diagrams : [];
+      const images = Array.isArray(DATA.images) ? DATA.images : [];
+      const tables = Array.isArray(loc.referenceTables) ? loc.referenceTables : [];
+      if (!diagrams.length && !images.length && !tables.length) {
+        document.getElementById("visualsSection").innerHTML = "";
+        return;
+      }
+      let html = `<div class="card card-cto"><div class="card-header fw-semibold">${esc(t("visualsHeading"))}</div><div class="card-body d-flex flex-column gap-3">`;
+      if (diagrams.length) {
+        html += `<div class="row g-3">`;
+        diagrams.forEach((dg, idx) => {
+          html += `<div class="col-12">
+            <div class="fw-semibold small text-info mb-1">${esc(dg.title || `Diagram ${idx + 1}`)}</div>
+            <div class="mermaid-wrap"><div class="mermaid">${esc(dg.code)}</div></div>
+            ${dg.caption ? `<div class="mermaid-caption">${linkify(dg.caption)}</div>` : ""}
+          </div>`;
+        });
+        html += `</div>`;
+      }
+      if (tables.length) {
+        tables.forEach((tbl, idx) => {
+          html += `<div class="accordion" id="refTblAcc${idx}"><div class="accordion-item bg-dark border-secondary">
+            <h2 class="accordion-header"><button class="accordion-button collapsed bg-dark text-light py-2 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#refTblBody${idx}">${esc(tbl.title)}</button></h2>
+            <div id="refTblBody${idx}" class="accordion-collapse collapse"><div class="accordion-body p-2 table-responsive">
+              <table class="table table-dark table-sm table-striped mb-0 small">
+                <thead><tr>${(tbl.columns || []).map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+                <tbody>${(tbl.rows || []).map((r) => `<tr>${r.map((cell) => `<td>${linkify(cell)}</td>`).join("")}</tr>`).join("")}</tbody>
+              </table>
+            </div></div>
+          </div></div>`;
+        });
+      }
+      if (images.length) {
+        html += `<div class="row g-3">`;
+        images.forEach((img) => {
+          html += `<div class="col-sm-6 col-md-4">
+            <div class="gallery-thumb" data-lightbox-src="${esc(img.src)}" data-lightbox-caption="${esc(img.caption || img.src)}">
+              <img src="${esc(img.src)}" alt="${esc(img.caption || "")}" loading="lazy" />
+              <div class="p-2 small text-secondary">${esc(img.caption || img.src)}</div>
+            </div>
+          </div>`;
+        });
+        html += `</div>`;
+      }
+      html += `</div></div>`;
+      document.getElementById("visualsSection").innerHTML = html;
+      document.querySelectorAll(".gallery-thumb").forEach((el) => {
+        el.addEventListener("click", () => {
+          const dlg = document.getElementById("lightboxDialog");
+          document.getElementById("lightboxImg").src = el.getAttribute("data-lightbox-src");
+          document.getElementById("lightboxCaption").textContent = el.getAttribute("data-lightbox-caption");
+          dlg.showModal();
+        });
+      });
+      if (window.mermaid && diagrams.length) {
+        try {
+          window.mermaid.initialize({ startOnLoad: false, theme: "dark", securityLevel: "loose" });
+          window.mermaid.run({ querySelector: "#visualsSection .mermaid" });
+        } catch (e) {
+          console.warn("Mermaid render fallback:", e);
+        }
+      }
+    }
+
+    function renderQuestions() {
+      const loc = L();
+      const questions = Array.isArray(loc.questions) ? loc.questions : [];
+      const container = document.getElementById("questionsSection");
+      let html = `<div class="d-flex justify-content-between align-items-center"><h5 class="mb-0">${esc(t("questionsHeading"))}</h5></div>`;
+
+      questions.forEach((q, qIdx) => {
+        const qId = q.id || `Q${qIdx + 1}`;
+        const recIdx = Number.isInteger(q.recommendedIndex) ? q.recommendedIndex : 0;
+        html += `<div class="card card-cto question-card" data-qid="${esc(qId)}">
+          <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <span class="badge text-bg-primary mono me-2">${esc(qId)}</span>
+              <span class="fw-semibold">${linkify(q.prompt || q.title || "")}</span>
+            </div>
+            ${q.axis ? `<span class="badge text-bg-dark border border-secondary mono">${esc(q.axis)}</span>` : ""}
+          </div>
+          <div class="card-body">
+            ${q.why ? `<p class="small text-info mb-3">${linkify(q.why)}</p>` : ""}
+            <div class="d-flex flex-column gap-2">`;
+
+        (q.options || []).forEach((opt, oIdx) => {
+          const optLabel = typeof opt === "string" ? opt : (opt.label || opt.name || "");
+          const optValue = typeof opt === "string" ? String.fromCharCode(65 + oIdx) : (opt.id || String.fromCharCode(65 + oIdx));
+          const isRec = oIdx === recIdx || /\(Recommended\)|\(Рекомендуется\)/i.test(optLabel);
+          const inputId = `q_${qId}_opt_${oIdx}`;
+          html += `
+            <label class="option-card ${oIdx === recIdx ? "selected" : ""}" for="${esc(inputId)}">
+              <div class="form-check m-0">
+                <input class="form-check-input q-radio" type="radio" name="q_${esc(qId)}" id="${esc(inputId)}"
+                  value="${esc(optValue)}" data-label="${esc(optLabel)}" ${oIdx === recIdx ? "checked" : ""} />
+                <span class="form-check-label ms-1">
+                  <strong class="mono me-1">${esc(optValue)}.</strong>
+                  ${linkify(optLabel)}
+                  ${isRec ? `<span class="badge text-bg-success ms-2">${esc(t("recommendedBadge"))}</span>` : ""}
+                </span>
+              </div>
+              ${typeof opt === "object" && (opt.pros || opt.cons) ? `
+                <div class="row g-2 mt-2 small">
+                  ${opt.pros ? `<div class="col-md-6 text-success-emphasis"><strong>+</strong> ${linkify(opt.pros)}</div>` : ""}
+                  ${opt.cons ? `<div class="col-md-6 text-danger-emphasis"><strong>−</strong> ${linkify(opt.cons)}</div>` : ""}
+                </div>
+              ` : ""}
+            </label>`;
+        });
+
+        // Custom option
+        const customId = `q_${qId}_opt_custom`;
+        html += `
+          <label class="option-card" for="${esc(customId)}">
+            <div class="form-check m-0">
+              <input class="form-check-input q-radio" type="radio" name="q_${esc(qId)}" id="${esc(customId)}" value="CUSTOM" data-label="Custom" />
+              <span class="form-check-label ms-1 fw-semibold text-warning">${esc(t("customOptionLabel"))}</span>
+            </div>
+            <div class="custom-box d-none mt-2" id="custom_wrap_${esc(qId)}">
+              ${renderMicInput(`custom_text_${qId}`, t("customPlaceholder"), 2)}
+            </div>
+          </label>
+        </div>`;
+
+        // Per-question comment with mic
+        html += renderMicInput(`comment_${qId}`, t("commentPlaceholder"), 1);
+        html += `</div></div>`;
+      });
+
+      container.innerHTML = html;
+
+      // Wire radio styling & custom reveal
+      container.querySelectorAll(".q-radio").forEach((radio) => {
+        radio.addEventListener("change", () => {
+          const card = radio.closest(".question-card");
+          const qid = card.getAttribute("data-qid");
+          card.querySelectorAll(".option-card").forEach((oc) => oc.classList.remove("selected"));
+          radio.closest(".option-card").classList.add("selected");
+          const wrap = document.getElementById(`custom_wrap_${qid}`);
+          if (wrap) wrap.classList.toggle("d-none", radio.value !== "CUSTOM");
+          updateProgress();
+        });
+      });
+    }
+
+    function renderAssumptions() {
+      const loc = L();
+      const assumptions = Array.isArray(loc.assumptions) ? loc.assumptions : [];
+      const container = document.getElementById("assumptionsSection");
+      if (!assumptions.length) {
+        container.innerHTML = "";
+        return;
+      }
+      let html = `<div class="card card-cto"><div class="card-header fw-semibold">${esc(t("assumptionsHeading"))}</div><div class="card-body d-flex flex-column gap-3">`;
+      assumptions.forEach((a, idx) => {
+        const aid = a.id || `A${idx + 1}`;
+        html += `<div class="p-2 rounded border border-secondary border-opacity-50 assumption-row" data-aid="${esc(aid)}">
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div class="small"><span class="badge text-bg-secondary mono me-2">${esc(aid)}</span>${linkify(a.statement || a.text || "")}</div>
+            <div class="form-check form-switch text-nowrap">
+              <input class="form-check-input assumption-toggle" type="checkbox" id="assump_${esc(aid)}" checked />
+              <label class="form-check-label small" for="assump_${esc(aid)}" id="assump_lbl_${esc(aid)}">${esc(t("confirmLabel"))}</label>
+            </div>
+          </div>
+          <div class="d-none mt-1" id="assump_note_wrap_${esc(aid)}">
+            ${renderMicInput(`assump_note_${aid}`, t("commentPlaceholder"), 1)}
+          </div>
+        </div>`;
+      });
+      html += `</div></div>`;
+      container.innerHTML = html;
+      container.querySelectorAll(".assumption-toggle").forEach((sw) => {
+        sw.addEventListener("change", () => {
+          const aid = sw.closest(".assumption-row").getAttribute("data-aid");
+          const lbl = document.getElementById(`assump_lbl_${aid}`);
+          const wrap = document.getElementById(`assump_note_wrap_${aid}`);
+          lbl.textContent = sw.checked ? t("confirmLabel") : t("challengeLabel");
+          wrap.classList.toggle("d-none", sw.checked);
+        });
+      });
+    }
+
+    function renderOutcomeNotes() {
+      const allowClarify = DATA.gateId === "G-2" && DATA.kind === "intake";
+      const allowRevise = DATA.gateId === "G-2" && DATA.kind === "tech-design";
+      let html = `<div class="card card-cto"><div class="card-header fw-semibold">${esc(t("outcomeHeading"))}</div><div class="card-body">
+        <div class="d-flex flex-wrap gap-3 mb-2">
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="hitlOutcome" id="outApproved" value="approved" checked />
+            <label class="form-check-label fw-semibold text-success" for="outApproved">${esc(t("outcomeApproved"))}</label>
+          </div>`;
+      if (allowClarify) {
+        html += `<div class="form-check">
+          <input class="form-check-input" type="radio" name="hitlOutcome" id="outClarify" value="needs-clarification" />
+          <label class="form-check-label fw-semibold text-warning" for="outClarify">${esc(t("outcomeClarify"))}</label>
+        </div>`;
+      }
+      if (allowRevise) {
+        html += `<div class="form-check">
+          <input class="form-check-input" type="radio" name="hitlOutcome" id="outRevise" value="revise" />
+          <label class="form-check-label fw-semibold text-warning" for="outRevise">${esc(t("outcomeRevise"))}</label>
+        </div>`;
+      }
+      html += `</div>${renderMicInput("overallNotes", t("overallPlaceholder"), 3)}</div></div>`;
+      document.getElementById("outcomeNotesSection").innerHTML = html;
+    }
+
+    function wireMicButtons() {
+      document.querySelectorAll("[data-mic-target]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = document.getElementById(btn.getAttribute("data-mic-target"));
+          if (target) toggleDictation(btn, target);
+        });
+      });
+    }
+
+    function collectPayload() {
+      const answers = [];
+      document.querySelectorAll(".question-card").forEach((card) => {
+        const id = card.getAttribute("data-qid");
+        const checked = card.querySelector(".q-radio:checked");
+        const selectedOption = checked ? checked.value : "";
+        const selectedLabel = checked ? (checked.getAttribute("data-label") || "") : "";
+        const customText = (document.getElementById(`custom_text_${id}`)?.value || "").trim();
+        const comment = (document.getElementById(`comment_${id}`)?.value || "").trim();
+        answers.push({ id, selectedOption, selectedLabel, customText, comment });
+      });
+      const assumptions = [];
+      document.querySelectorAll(".assumption-row").forEach((row) => {
+        const id = row.getAttribute("data-aid");
+        const confirmed = Boolean(document.getElementById(`assump_${id}`)?.checked);
+        const note = (document.getElementById(`assump_note_${id}`)?.value || "").trim();
+        assumptions.push({ id, confirmed, note });
+      });
+      const outcome = document.querySelector('input[name="hitlOutcome"]:checked')?.value || "approved";
+      const overallNotes = (document.getElementById("overallNotes")?.value || "").trim();
+      return {
+        schemaVersion: 1,
+        challengeId: DATA.challengeId,
+        gateId: DATA.gateId,
+        kind: DATA.kind,
+        round: DATA.round || 1,
+        submittedAt: new Date().toISOString(),
+        outcome,
+        answers,
+        assumptions,
+        overallNotes,
+      };
+    }
+
+    function formatChatSummary(payload) {
+      const parts = [`[${payload.challengeId} · ${payload.outcome.toUpperCase()}]`];
+      for (const a of payload.answers) {
+        let seg = `${a.id}=${a.selectedOption}`;
+        if (a.selectedOption === "CUSTOM" && a.customText) seg += `("${a.customText}")`;
+        if (a.comment) seg += ` [note: ${a.comment}]`;
+        parts.push(seg);
+      }
+      const challenged = payload.assumptions.filter((x) => !x.confirmed || x.note);
+      if (challenged.length) {
+        parts.push("Assumptions: " + challenged.map((x) => `${x.id}=${x.confirmed ? "ok" : "CHANGE"}${x.note ? `(${x.note})` : ""}`).join(", "));
+      } else if (payload.assumptions.length) {
+        parts.push(`Assumptions: all ${payload.assumptions.length} confirmed`);
+      }
+      if (payload.overallNotes) parts.push(`Notes: ${payload.overallNotes}`);
+      return parts.join("; ");
+    }
+
+    function updateProgress() {
+      const total = document.querySelectorAll(".question-card").length;
+      const answered = document.querySelectorAll(".question-card .q-radio:checked").length;
+      document.getElementById("progressSummary").textContent = total ? `${answered}/${total} selected` : "Ready to submit";
+    }
+
+    async function copyText(str) {
+      try {
+        await navigator.clipboard.writeText(str);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function handleSubmit() {
+      const payload = collectPayload();
+      const chatLine = formatChatSummary(payload);
+      const filename = `hitl-response-${DATA.challengeId}.json`;
+      const jsonStr = JSON.stringify(payload, null, 2);
+      await copyText(chatLine);
+
+      let savedViaServer = false;
+      if (isHttpServer) {
+        try {
+          const r = await fetch("/api/hitl-submit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: jsonStr,
+          });
+          if (r.ok) savedViaServer = true;
+        } catch {}
+      }
+
+      if (!savedViaServer) {
+        let savedPicker = false;
+        if (window.showSaveFilePicker) {
+          try {
+            const handle = await window.showSaveFilePicker({
+              suggestedName: filename,
+              types: [{ description: "HITL Response JSON", accept: { "application/json": [".json"] } }],
+            });
+            const writable = await handle.createWritable();
+            await writable.write(jsonStr);
+            await writable.close();
+            savedPicker = true;
+          } catch (e) {
+            if (e && e.name === "AbortError") return;
+          }
+        }
+        if (!savedPicker) {
+          const blob = new Blob([jsonStr], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        }
+      }
+
+      const alertBox = document.getElementById("submitSuccessAlert");
+      document.getElementById("submitSuccessTitle").textContent = savedViaServer ? t("savedServerTitle") : t("savedFileTitle");
+      document.getElementById("submitSuccessBody").textContent = (savedViaServer ? t("savedServerBody") : t("savedFileBody")).replace("{file}", filename);
+      document.getElementById("submitNextCmd").textContent =
+        `node .cto-kit/scripts/cto-flow.mjs approve-hitl ${DATA.gateId} --kind ${DATA.kind} --challenge ${DATA.challengeId} --from-form`;
+      alertBox.classList.remove("d-none");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderAll() {
+      renderHeader();
+      renderContext();
+      renderVisuals();
+      renderQuestions();
+      renderAssumptions();
+      renderOutcomeNotes();
+      wireMicButtons();
+      updateDictationLabel();
+      updateProgress();
+    }
+
+    // Event bindings
+    document.getElementById("langEnBtn").addEventListener("click", () => {
+      const prev = snapshotFormState();
+      lang = "en";
+      localStorage.setItem("cto_hitl_lang", lang);
+      renderAll();
+      restoreFormState(prev);
+    });
+    document.getElementById("langRuBtn").addEventListener("click", () => {
+      const prev = snapshotFormState();
+      lang = "ru";
+      localStorage.setItem("cto_hitl_lang", lang);
+      renderAll();
+      restoreFormState(prev);
+    });
+    document.getElementById("dictEngineSelect").addEventListener("change", (e) => {
+      document.getElementById("whisperUrlGroup").classList.toggle("d-none", e.target.value !== "whisper");
+    });
+    document.getElementById("saveDictationBtn").addEventListener("click", () => {
+      dictCfg.engine = document.getElementById("dictEngineSelect").value;
+      dictCfg.lang = document.getElementById("dictLangSelect").value;
+      dictCfg.whisperUrl = document.getElementById("whisperUrlInput").value.trim() || "http://127.0.0.1:8765/transcribe";
+      localStorage.setItem("cto_hitl_dict_engine", dictCfg.engine);
+      localStorage.setItem("cto_hitl_dict_lang", dictCfg.lang);
+      localStorage.setItem("cto_hitl_whisper_url", dictCfg.whisperUrl);
+      updateDictationLabel();
+    });
+    document.getElementById("copyChatBtn").addEventListener("click", async () => {
+      const line = formatChatSummary(collectPayload());
+      await copyText(line);
+      alert(t("copiedToast"));
+    });
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      renderAll();
+    });
+    document.getElementById("submitBtn").addEventListener("click", handleSubmit);
+
+    renderAll();
+  })();
+  </script>
+</body>
+</html>
