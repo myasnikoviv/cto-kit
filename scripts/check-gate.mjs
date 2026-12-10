@@ -499,6 +499,103 @@ function stripOutOfScopeSection(md) {
   return out.join("\n");
 }
 
+function stripOutOfScopeAndFutureSections(md) {
+  const lines = String(md || "").split("\n");
+  const out = [];
+  let skipLevel = 0;
+  for (const line of lines) {
+    const m = line.match(/^(#{2,4})\s+(.+)$/);
+    if (skipLevel > 0) {
+      if (m && m[1].length <= skipLevel) {
+        skipLevel = 0;
+        out.push(line);
+      }
+      continue;
+    }
+    if (m && /^\d*\.?\s*(?:Out[- ]of[- ]Scope|Target\s+Scale[- ]?Up|Future|Deferred)\b/i.test(m[2].trim())) {
+      skipLevel = m[1].length;
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
+function checkFrozenContractSymbolsReachable() {
+  const contractsText = readText(".cto-memory/shared/contracts.md");
+  if (!contractsText.trim()) return;
+  const activeContracts = stripOutOfScopeAndFutureSections(stripOutOfScopeSection(contractsText));
+  const symRe = /`([A-Z][A-Za-z0-9]*(?:Port|Store|Sink|Verifier|Builder|Session|Guardrail|Guardrails|Router|Adapter|Client|Repository|Reporter|Provider|Engine))`/g;
+  const frozenSymbols = [...new Set([...activeContracts.matchAll(symRe)].map((m) => m[1]))];
+  if (frozenSymbols.length === 0) return;
+
+  const prodSourceFiles = repoFiles.filter(
+    (f) =>
+      /^(?:src|worker|server|api|lib|app|packages)\//.test(f) &&
+      !/\.(?:test|spec)\.[^./]+$/i.test(f) &&
+      !/(?:^|\/)__tests__\/|(?:^|\/)__mocks__\//.test(f) &&
+      /\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|dart|rb|cs)$/i.test(f),
+  );
+  const prodContents = prodSourceFiles.map((f) => {
+    try {
+      return fs.readFileSync(path.join(repoRoot, f), "utf8");
+    } catch {
+      return "";
+    }
+  });
+  const missingSymbols = frozenSymbols.filter((sym) => {
+    const re = new RegExp(`\\b${sym.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
+    return !prodContents.some((txt) => re.test(txt));
+  });
+  check(
+    "Frozen contract symbols in .cto-memory/shared/contracts.md exist in production code",
+    missingSymbols.length === 0,
+    missingSymbols.length === 0
+      ? `${frozenSymbols.length}/${frozenSymbols.length} symbols found in prod code (${frozenSymbols.join(", ")})`
+      : `Missing from prod code: ${missingSymbols.join(", ")}`,
+  );
+}
+
+function checkD2SlicingCoverage(gateG3Tickets) {
+  const briefAbs = path.join(repoRoot, ".cto-memory/reports/tech-decision-brief.json");
+  if (!fs.existsSync(briefAbs)) return;
+  const briefLoaded = loadJsonFileSafe(briefAbs);
+  const brief = briefLoaded.data;
+  const nowIds = Array.isArray(brief?.techDebtTriage?.nowTicketIds)
+    ? brief.techDebtTriage.nowTicketIds.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim())
+    : [];
+  if (nowIds.length === 0) return;
+
+  const g3Ids = new Set(gateG3Tickets.map((t) => t.id));
+  const untraced = nowIds.filter((nowId) => {
+    const idRe = new RegExp(`\\b${nowId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+    const tracedInG3 = gateG3Tickets.some((gt) => {
+      if (Array.isArray(gt.coversBacklogIds) && gt.coversBacklogIds.some((c) => String(c).trim().toUpperCase() === nowId.toUpperCase())) return true;
+      if (typeof gt.sourceRef === "string" && idRe.test(gt.sourceRef)) return true;
+      const scopeStr = Array.isArray(gt.scope) ? gt.scope.join(" ") : String(gt.scope || "");
+      const textBlob = `${gt.title || ""} ${gt.description || ""} ${scopeStr}`;
+      return idRe.test(textBlob);
+    });
+    if (tracedInG3) return false;
+    const selfTicket = tickets.find((t) => String(t?.id || "").trim().toUpperCase() === nowId.toUpperCase());
+    if (!selfTicket) return true;
+    if (selfTicket.gateId === "G-3") return false;
+    const resolvers = [
+      selfTicket.resolvedByTicketId,
+      ...(Array.isArray(selfTicket.implementedByTicketIds) ? selfTicket.implementedByTicketIds : []),
+    ].filter(Boolean);
+    return !resolvers.some((rid) => g3Ids.has(rid));
+  });
+
+  check(
+    "G-3 Slicing Coverage: every D2 nowTicketId is traced to a G-3 ticket",
+    untraced.length === 0,
+    untraced.length === 0
+      ? `${nowIds.length}/${nowIds.length} D2 nowTicketIds traced`
+      : `Dropped D2 nowTicketId(s) not traced to any G-3 ticket: ${untraced.join(", ")}`,
+  );
+}
+
 function isValidImageFile(fullPath) {
   if (!fs.existsSync(fullPath)) return false;
   const stat = fs.statSync(fullPath);
@@ -1674,6 +1771,8 @@ if (gateId === "G-3") {
       check("All G-3 ticket mockupPath references exist on disk", false, `Missing: ${missingMockupPaths.join(", ")}`);
     }
   }
+  checkD2SlicingCoverage(gateTickets);
+  checkFrozenContractSymbolsReachable();
   checkVerificationReceipt("G-3");
   runAntiCheatAndHygieneChecks();
 }
@@ -1849,6 +1948,7 @@ if (gateId === "G-4") {
     !retroText ? "Missing .cto-memory/reports/retrospective.md" : `len=${retroText.trim().length}`);
 
   checkCleanGitAndDocs();
+  checkFrozenContractSymbolsReachable();
 }
 
 if (gateId === "G-5") {

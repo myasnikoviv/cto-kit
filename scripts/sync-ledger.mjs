@@ -219,6 +219,68 @@ for (const t of parsed.tickets) {
   }
 }
 
+const ticketById = new Map(parsed.tickets.filter((t) => t && t.id).map((t) => [t.id, t]));
+const isLeafTicket = (t) => t && t.type !== "epic" && !(t.type === "story" && parentIds.has(t.id));
+
+// Close "Ghost DONE" loophole: non-gate DONE tickets MUST carry verified artifacts[] or resolver ticket IDs whose status is DONE
+for (const t of parsed.tickets) {
+  if (!isLeafTicket(t) || t.gateId || t.status !== "DONE") continue;
+  const hasArtifacts =
+    Array.isArray(t.artifacts) &&
+    t.artifacts.some((a) => Boolean(typeof a === "string" ? a.trim() : String(a?.path || "").trim()));
+  const resolverIds = [
+    t.resolvedByTicketId,
+    ...(Array.isArray(t.implementedByTicketIds) ? t.implementedByTicketIds : []),
+  ].filter((x) => typeof x === "string" && x.trim());
+  const hasValidResolver = resolverIds.length > 0 && resolverIds.every((rid) => ticketById.get(rid)?.status === "DONE");
+  if (!hasArtifacts && !hasValidResolver) {
+    errors.push(
+      `${t.id}: DONE ticket without gateId cannot close with empty artifacts — provide non-empty artifacts[] or resolvedByTicketId / implementedByTicketIds[] referencing a DONE ticket`,
+    );
+  }
+}
+
+// Backlog & Active Semantic Deduplication Guard
+const DEDUP_STOPWORDS = new Set(["the", "and", "for", "with", "from", "into", "that", "this", "add", "fix"]);
+const normalizeDedupTokens = (title) =>
+  String(title || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter((tok) => tok.length >= 3 && !DEDUP_STOPWORDS.has(tok));
+
+const openDedupRows = parsed.tickets
+  .filter((t) => isLeafTicket(t) && t.status !== "DONE")
+  .map((t) => ({ ticket: t, tokens: normalizeDedupTokens(t.title) }))
+  .filter((r) => r.tokens.length >= 3);
+
+for (let i = 0; i < openDedupRows.length; i++) {
+  for (let j = i + 1; j < openDedupRows.length; j++) {
+    const a = openDedupRows[i];
+    const b = openDedupRows[j];
+    const keyA = a.tokens.join(" ");
+    const keyB = b.tokens.join(" ");
+    if (keyA === keyB) {
+      errors.push(`Duplicate non-DONE ticket title: ${a.ticket.id} <-> ${b.ticket.id} ("${b.ticket.title}")`);
+      continue;
+    }
+    if (a.tokens.length >= 4 && b.tokens.length >= 4) {
+      const setA = new Set(a.tokens);
+      const setB = new Set(b.tokens);
+      let inter = 0;
+      for (const tok of setA) if (setB.has(tok)) inter++;
+      const union = new Set([...setA, ...setB]).size;
+      const jaccard = union > 0 ? inter / union : 0;
+      if (jaccard >= 0.75) {
+        console.warn(
+          `[sync-ledger] Potential duplicate non-DONE ticket (${Math.round(jaccard * 100)}% overlap): ${a.ticket.id} ("${a.ticket.title}") <-> ${b.ticket.id} ("${b.ticket.title}")`,
+        );
+      }
+    }
+  }
+}
+
 // Prevent overlapping ownedFiles among concurrent IN_PROGRESS tickets
 const activeTickets = parsed.tickets.filter((t) => t.status === "IN_PROGRESS" && Array.isArray(t.ownedFiles) && t.ownedFiles.length > 0);
 for (let i = 0; i < activeTickets.length; i++) {

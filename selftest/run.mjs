@@ -3157,3 +3157,138 @@ test("27. HITL #0 (G-1:init) questionnaire explicitly asks Timebox & sync-ledger
     fs.rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test("28. Control-plane guards block Ghost DONE backlog tickets, duplicate titles, missing contracts.md symbols, and dropped D2 nowTicketIds", () => {
+  const repo = createTempGitRepo("feat/control-guards");
+  try {
+    fs.appendFileSync(path.join(repo, ".git/info/exclude"), "\n/.cto-memory/\n");
+    fs.mkdirSync(path.join(repo, ".cto-memory/reports"), { recursive: true });
+    fs.mkdirSync(path.join(repo, ".cto-memory/shared"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "src"), { recursive: true });
+    fs.writeFileSync(path.join(repo, "src/architecture.test.ts"), "export const LEGACY_ALLOWLIST = [];\ntest('a', () => expect(1).toBe(1));\n");
+    fs.writeFileSync(path.join(repo, ".cto-memory/shared/contracts.md"), "## Ports\n- `TelemetrySink` records bounded safety events.\n");
+    run("git", ["add", "src/architecture.test.ts"], repo);
+    run("git", ["commit", "-m", "Add ATL baseline"], repo);
+    const baselineSha = run("git", ["rev-parse", "HEAD"], repo).out.trim();
+
+    const common = {
+      project: "guards-demo",
+      projectProfile: { track: "B", timebox: "90 min live session", hasWebUi: false, hasAiPipeline: false, atlPaths: ["src/architecture.test.ts"] },
+      gates: [
+        { id: "G-1", status: "PASSED", baselineSha, initApprovedAt: "2026-12-06T10:00:00Z", hitlApprovedAt: "2026-12-06T10:05:00Z" },
+        { id: "G-2", status: "PASSED", hitlApprovedAt: "2026-12-06T10:10:00Z" },
+        { id: "G-3", status: "PENDING" },
+      ],
+    };
+
+    // 1. Ghost DONE backlog ticket (no gateId, status DONE, empty artifacts, no resolvedByTicketId) MUST FAIL sync-ledger
+    writeLedger(repo, {
+      ...common,
+      tickets: [
+        makeTicket({ id: "T-10", gateId: "G-3", frIds: ["FR-1"], ucIds: ["UC-1"], ownedFiles: ["src/telemetry.ts"], expectedArtifacts: ["src/telemetry.ts"], artifacts: ["src/telemetry.ts"] }),
+        {
+          id: "B-015",
+          type: "task",
+          status: "DONE",
+          priority: "P0",
+          title: "Extract PromptBuilder and TelemetrySink",
+          description: "Introduce TelemetrySink and PromptBuilder across voice sessions.",
+          scope: ["src/telemetry.ts"],
+          acceptanceCriteria: ["TelemetrySink implemented"],
+          verificationCommands: ["npm test"],
+        },
+      ],
+    });
+    const ghostFail = run("node", [SYNC_LEDGER, "--repo", repo], repo);
+    assert.equal(ghostFail.code, 1, ghostFail.out);
+    assert.match(ghostFail.out, /B-015: DONE ticket without gateId cannot close with empty artifacts/);
+
+    // 2. Duplicate non-DONE ticket titles MUST FAIL sync-ledger
+    writeLedger(repo, {
+      ...common,
+      tickets: [
+        {
+          id: "B-001",
+          type: "task",
+          status: "BACKLOG",
+          priority: "P1",
+          title: "Add TelemetrySink observability adapter",
+          description: "Introduce TelemetrySink interface and bounded adapter.",
+          scope: ["src/telemetry.ts"],
+          acceptanceCriteria: ["TelemetrySink implemented"],
+          verificationCommands: ["npm test"],
+        },
+        {
+          id: "B-002",
+          type: "task",
+          status: "BACKLOG",
+          priority: "P1",
+          title: "TelemetrySink observability adapter",
+          description: "Duplicate backlog ticket for observability adapter.",
+          scope: ["src/telemetry.ts"],
+          acceptanceCriteria: ["TelemetrySink implemented"],
+          verificationCommands: ["npm test"],
+        },
+      ],
+    });
+    const dupFail = run("node", [SYNC_LEDGER, "--repo", repo], repo);
+    assert.equal(dupFail.code, 1, dupFail.out);
+    assert.match(dupFail.out, /Duplicate non-DONE ticket title: B-001 <-> B-002/);
+
+    // 3 & 4. G-3 rejects missing frozen contracts.md symbol (TelemetrySink) & dropped D2 nowTicketId (B-015)
+    fs.writeFileSync(path.join(repo, ".cto-memory/reports/tech-decision-brief.json"), JSON.stringify({
+      techDebtTriage: { nowTicketIds: ["B-015"] },
+    }));
+    fs.writeFileSync(path.join(repo, "src/telemetry.ts"), "export const noop = true;\n");
+    writeLedger(repo, {
+      ...common,
+      tickets: [
+        makeTicket({ id: "T-10", gateId: "G-3", frIds: ["FR-1"], ucIds: ["UC-1"], ownedFiles: ["src/telemetry.ts"], expectedArtifacts: ["src/telemetry.ts"], artifacts: ["src/telemetry.ts"] }),
+        {
+          id: "B-015",
+          type: "task",
+          status: "DONE",
+          priority: "P0",
+          title: "Implement TelemetrySink port",
+          description: "Implement TelemetrySink port in production source.",
+          scope: ["src/telemetry.ts"],
+          acceptanceCriteria: ["TelemetrySink implemented"],
+          verificationCommands: ["npm test"],
+          resolvedByTicketId: "T-10",
+        },
+      ],
+    });
+    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
+    const g3Fail = run("node", [CHECK_GATE, "G-3", "--repo", repo], repo);
+    assert.equal(g3Fail.code, 1, g3Fail.out);
+    assert.match(g3Fail.out, /\[FAIL\] Frozen contract symbols in \.cto-memory\/shared\/contracts\.md exist in production code — Missing from prod code: TelemetrySink/);
+    assert.match(g3Fail.out, /\[PASS\] G-3 Slicing Coverage: every D2 nowTicketId is traced to a G-3 ticket/);
+
+    // 5. Drop resolvedByTicketId & add TelemetrySink in src -> G-3 catches dropped D2 nowTicketId while passing symbol check
+    fs.writeFileSync(path.join(repo, "src/telemetry.ts"), "export interface TelemetrySink { record(): void; }\n");
+    writeLedger(repo, {
+      ...common,
+      tickets: [
+        makeTicket({ id: "T-10", gateId: "G-3", frIds: ["FR-1"], ucIds: ["UC-1"], ownedFiles: ["src/telemetry.ts"], expectedArtifacts: ["src/telemetry.ts"], artifacts: ["src/telemetry.ts"] }),
+        {
+          id: "B-015",
+          type: "task",
+          status: "BACKLOG",
+          priority: "P0",
+          title: "Implement TelemetrySink port",
+          description: "Implement TelemetrySink port in production source.",
+          scope: ["src/telemetry.ts"],
+          acceptanceCriteria: ["TelemetrySink implemented"],
+          verificationCommands: ["npm test"],
+        },
+      ],
+    });
+    assert.equal(run("node", [SYNC_LEDGER, "--repo", repo], repo).code, 0);
+    const g3Drop = run("node", [CHECK_GATE, "G-3", "--repo", repo], repo);
+    assert.equal(g3Drop.code, 1, g3Drop.out);
+    assert.match(g3Drop.out, /\[PASS\] Frozen contract symbols in \.cto-memory\/shared\/contracts\.md exist in production code/);
+    assert.match(g3Drop.out, /\[FAIL\] G-3 Slicing Coverage: every D2 nowTicketId is traced to a G-3 ticket — Dropped D2 nowTicketId\(s\) not traced to any G-3 ticket: B-015/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});

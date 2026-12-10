@@ -13,6 +13,7 @@ Evaluate **Value + Risk Reduction vs. Effort + Timebox**:
 1. **High-Leverage Enablers (`1 pt`, protects all upcoming work):** e.g., missing CI/ATL gate or trivial critical vulnerability → recommend for **Phase 0 (Now)**.
 2. **Synergistic Tech Debt (Overlaps with Stakeholder Goal):** e.g., decoupling an AI pipeline or adding `PromptBuilder` / `Guardrails` when the feature requires dynamic prompts/moderation → **merge** into the Product Epic (`Now`).
 3. **High-Effort / Orthogonal Debt (`5–8+ pts`):** e.g., large-scale rewrite or full multi-tenant auth outside the current `projectProfile.timebox` → **defer to `Next / Later`** with a `Trigger to Start` and ADR.
+4. **Backlog Deduplication Rule:** Always scan existing `BACKLOG` tickets in `.cto-memory/reports/ledger.json` before opening new `productBrainstorm` or `Out of Scope` tickets to avoid creating duplicates.
 
 ## HITL Gate Alignment (`Product Owner <-> Product Manager` Flow)
 - **Step 1a — Author `.cto-memory/reports/intake-brief.json` (`type: "intake"` ticket, BEFORE HITL #2a):**
