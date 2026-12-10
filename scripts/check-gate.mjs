@@ -1452,6 +1452,29 @@ function runAntiCheatAndHygieneChecks() {
       );
     }
   }
+  if (hasAiPipeline) {
+    const promptContractDeferred = tickets.some(
+      (t) => t.status === "BACKLOG" && /prompt[-_ ]?builder|PROMPT_VERSION|normalizeUntrustedText/i.test(`${t.title || ""} ${t.description || ""}`),
+    );
+    const prodFiles = runGit(["ls-files"])
+      .out.split("\n")
+      .filter((f) => f && !isTestOrInternal(f) && /\.(?:ts|tsx|js|jsx|mjs|cjs|py)$/i.test(f));
+    let hasPromptVersion = false;
+    let hasSanitizer = false;
+    for (const f of prodFiles) {
+      const content = readText(f);
+      if (/\bPROMPT_VERSION\b/.test(content)) hasPromptVersion = true;
+      if (/\bnormalizeUntrustedText\b/.test(content)) hasSanitizer = true;
+      if (hasPromptVersion && hasSanitizer) break;
+    }
+    check(
+      "AI Prompt Contract Hygiene: PROMPT_VERSION & normalizeUntrustedText present (or explicitly in BACKLOG)",
+      promptContractDeferred || (hasPromptVersion && hasSanitizer),
+      promptContractDeferred
+        ? "Deferred explicitly in BACKLOG"
+        : `PROMPT_VERSION=${hasPromptVersion}, normalizeUntrustedText=${hasSanitizer}`,
+    );
+  }
 }
 
 if (gateId === "G-2") {
@@ -1719,9 +1742,16 @@ if (gateId === "G-2") {
 
   const contracts = readText(".cto-memory/shared/contracts.md");
   const hasHeadings = (contracts.match(/^##\s+/gm) || []).length >= 3;
+  const promptContractDeferred = tickets.some(
+    (t) => t.status === "BACKLOG" && /prompt[-_ ]?builder|PROMPT_VERSION|normalizeUntrustedText/i.test(`${t.title || ""} ${t.description || ""}`),
+  );
   const aiMatrixOk = !hasAiPipeline || (
     /sanitiz|guardrail|pii|injection/i.test(contracts) &&
-    /fail-?mode|timeout|fallback|retry|budget/i.test(contracts)
+    /fail-?mode|timeout|fallback|retry|budget/i.test(contracts) &&
+    (promptContractDeferred || (
+      /\b(?:PromptBuilder|PROMPT_VERSION)\b/.test(contracts) &&
+      /\b(?:normalizeUntrustedText|untrusted_input|json_schema|response_format)\b|delimiter/i.test(contracts)
+    ))
   );
   const uiContractOk = !uiScreensRequired || evaluateUiContract(contracts).ok;
   const contractLabel = [hasAiPipeline ? "AI" : null, uiScreensRequired ? "UI" : null, "System"].filter(Boolean).join("+");
