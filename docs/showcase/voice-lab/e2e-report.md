@@ -1,10 +1,10 @@
 # Live E2E & Visual Acceptance Report (`G-4`, Cycle `C-001`)
 
 ## Verification Summary
-- **Head Commit:** `1b3068a` (`cto/g1-baseline`)
+- **Head Commit:** `404c17e` (`cto/g1-baseline`)
 - **Automated Suites:**
   - `npm test`: **31 / 31** test files (**339 / 339** tests) passed (`vitest run`).
-  - `npm run build`: `tsc -b && vite build` passed (`✓ built in 1.31s`).
+  - `npm run build`: `tsc -b && vite build` passed (`✓ built in 1.21s`).
   - `node --test server/*.test.mjs`: **25 / 25** tests across **3 / 3** suites passed directly under Node (`server/persistence.test.mjs` 7, `server/memoryService.test.mjs` 10, `server/server.test.mjs` 8).
 
 ## Use-Case Coverage (`UC-1..UC-5`)

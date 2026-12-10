@@ -1,7 +1,7 @@
 # Independent Code & Quality Review Report (`G-4`, Cycle `C-001`)
 
 - **Verdict:** **PASS** (`Blockers: 0`, `Majors: 0`)
-- **Reviewed Commit:** `1b3068a` (`cto/g1-baseline`)
+- **Reviewed Commit:** `404c17e` (`cto/g1-baseline`)
 
 ## Engineering Quality, SOLID & Strictness Audit
 - **Hexagonal Ports & Separation of Concerns:**
@@ -11,6 +11,7 @@
   - `server/telemetry.mjs` (104 LOC) provides thin vendor-agnostic `TelemetrySink` / `ErrorReporter` interfaces without third-party SDK lock-in (`B-003` & `L-03` resolved).
   - `src/lib/parentFacts.ts` (98 LOC) keeps category metadata, counts, and localized `Intl.DateTimeFormat` formatting pure and reusable out of `src/Parent.tsx` (319 LOC).
 - **DRY, Strictness & CSS Discipline:**
+  - Centralizes shared constants and eliminates magic strings across server/ and src/lib/memoryClient.ts (`FACT_CATEGORIES`, `MEMORY_OPS`, `ERROR_CODES`, `UTTERANCE_STATUS` single sources of truth) and exposes `store.storageKind` through `FactStore` so HTTP and client health checks remain storage-agnostic (DIP).
   - Zero new `any` / `@ts-ignore` / `@ts-nocheck` suppressions (`tsc -b` passes cleanly in strict mode).
   - Zero static inline `style={{...}}` in `src/Parent.tsx` — all `B-010` badges, `P1` filter chips, `P2` status pill, and `P3` Undo banner use CSS custom properties in `src/memory.css` (395 LOC).
   - Zero hardcoded multi-locale / NL regexes in domain services (`cto-kit` hardened `Locale & NL Hygiene` check passes).

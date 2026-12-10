@@ -51,7 +51,7 @@ window.__CTO_SUMMARY__ = {
         title: "Dual-Runner Tests, Playwright E2E & Zero-Context Bar-Raiser Round 2",
         summary: "31/31 Vitest files (339 tests), 25/25 native node --test assertions, tsc -b + vite build, live Playwright E2E, hardened cto-kit Locale & NL Hygiene check, and Bar-Raiser Round 2 APPROVE (0 Blockers, 0 Majors, 5 Minors).",
         sections: [
-          { heading: "Repo Rules Compliance", items: ["worker/ and src/scene/* 0 diff lines", "0 new runtime npm dependencies", "8/8 rulesMatrix + Locale & NL Hygiene PASS"] }
+          { heading: "Repo Rules Compliance", items: ["worker/ and src/scene/* 0 diff lines", "0 new runtime npm dependencies", "8/8 rulesMatrix + DRY/SOLID/DIP + Locale & NL Hygiene PASS"] }
         ],
         proof: [".cto-memory/reports/bar-raiser-c001-round-2.md", ".cto-memory/reports/e2e-evidence.json"]
       }
@@ -92,7 +92,7 @@ window.__CTO_SUMMARY__ = {
           info: {
             eyebrow: "Independent Sign-Off Audit",
             title: "Round 2 Adversarial Audit Clean",
-            summary: "Independent Zero-Context Bar-Raiser Round 2 verified git diff main..1b3068a without access to .cto-memory/ or .cto-kit/ and returned APPROVE with 0 Blockers and 0 Majors.",
+            summary: "Independent Zero-Context Bar-Raiser Round 2 verified git diff main..404c17e without access to .cto-memory/ or .cto-kit/ and returned APPROVE with 0 Blockers and 0 Majors.",
             sections: [{ heading: "Top Watchlist", items: ["[P2] Expected-epoch check inside FactStore.addMany transaction", "[P2] Strip stateful g/y flags on external custom locale packs", "[P2] Pass optional textPolicy through createMemoryServer"] }],
             proof: [".cto-memory/reports/bar-raiser-c001-round-2.md"]
           }
@@ -335,7 +335,7 @@ window.__CTO_SUMMARY__ = {
       ],
       breakdown: [
         { phase: "G-2 Spec, ADRs & Plan", minutes: 14, duration: "14 min", points: "4 pts", info: { eyebrow: "G-2", title: "C-001 Design Lock", summary: "T-022..T-025 (SPEC, SQLite ADR-001, contracts, TG-3 + P1–P3 plan).", sections: [{ heading: "Artifacts", items: ["docs/SPEC.md", "docs/ARCHITECTURE.md", "verification-plan.json"] }], proof: [".cto-memory/reports/ledger.json"] } },
-        { phase: "G-3 Implementation", minutes: 33, duration: "33 min", points: "11 pts", info: { eyebrow: "G-3", title: "Backend SQLite & Parent UI", summary: "T-026..T-031 completed and verified cleanly.", sections: [{ heading: "Artifacts", items: ["server/store.mjs", "server/textPolicy.mjs", "server/telemetry.mjs", "src/Parent.tsx"] }], proof: [".cto-memory/reports/ledger.json"] } },
+        { phase: "G-3 Implementation", minutes: 33, duration: "33 min", points: "11 pts", info: { eyebrow: "G-3", title: "Backend SQLite & Parent UI", summary: "T-026..T-031 completed and verified cleanly.", sections: [{ heading: "Artifacts", items: ["server/store.mjs", "server/textPolicy.mjs", "server/telemetry.mjs", "src/lib/memoryClient.ts", "src/Parent.tsx"] }], proof: [".cto-memory/reports/ledger.json"] } },
         { phase: "G-4 E2E, Sec & Review", minutes: 17, duration: "17 min", points: "4 pts", info: { eyebrow: "G-4", title: "Verification & Review", summary: "T-032..T-035 closed (40/40 check-gate PASS).", sections: [{ heading: "Artifacts", items: ["e2e-evidence.json", "security-report.md", "review-report.md"] }], proof: [".cto-memory/reports/e2e-report.md"] } },
         { phase: "G-5 Bar-Raiser & Pack", minutes: 10, duration: "10 min", points: "2 pts", info: { eyebrow: "G-5", title: "Independent Sign-Off", summary: "Zero-Context Bar-Raiser Round 2 APPROVE (0 Blockers, 0 Majors, 5 Minors).", sections: [{ heading: "Artifacts", items: ["bar-raiser-c001-round-2.md", "cto-summary.html"] }], proof: [".cto-memory/reports/bar-raiser-c001-round-2.md"] } }
       ]
@@ -348,7 +348,7 @@ window.__CTO_SUMMARY__ = {
       steps: [
         { id: "G-1", name: "Baseline ATL", summary: "PASSED (035d0b1)", info: { eyebrow: "G-1", title: "ATL Baseline", summary: "6 ATL invariants enforced.", sections: [{ heading: "Result", items: ["PASSED"] }], proof: ["src/architecture.test.ts"] } },
         { id: "G-2", name: "C-001 Design & P1–P3", summary: "PASSED (HITL-9192/1224)", info: { eyebrow: "G-2", title: "Spec & ADR-001 Lock", summary: "Approved SQLite, erasureEpoch, TelemetrySink, TG-3, and P1–P3 additions.", sections: [{ heading: "Result", items: ["PASSED (32/32)"] }], proof: ["docs/SPEC.md", "docs/ARCHITECTURE.md"] } },
-        { id: "G-3", name: "C-001 Build", summary: "PASSED (1b3068a)", info: { eyebrow: "G-3", title: "Implementation", summary: "339 Vitest + 25 node --test + tsc -b + pluggable TextPolicy clean.", sections: [{ heading: "Result", items: ["PASSED (32/32)"] }], proof: ["server/store.mjs", "src/Parent.tsx"] } },
+        { id: "G-3", name: "C-001 Build", summary: "PASSED (404c17e)", info: { eyebrow: "G-3", title: "Implementation", summary: "339 Vitest + 25 node --test + tsc -b + pluggable TextPolicy & DRY/SOLID/DIP constants clean.", sections: [{ heading: "Result", items: ["PASSED (32/32)"] }], proof: ["server/store.mjs", "src/Parent.tsx"] } },
         { id: "G-4", name: "Playwright & Audit", summary: "PASSED (41/41)", info: { eyebrow: "G-4", title: "Live Acceptance", summary: "Light/dark Playwright, security red-team & R-01..R-08 review clean.", sections: [{ heading: "Result", items: ["PASSED (40/40)"] }], proof: [".cto-memory/reports/e2e-report.md"] } },
         { id: "G-5", name: "Bar-Raiser & Sign-Off", summary: "APPROVE (0 B / 0 M)", info: { eyebrow: "G-5", title: "Release Sign-Off", summary: "Zero-Context Bar-Raiser Round 2 APPROVE; awaiting Human CTO sign-off & Delivery Pack branch export.", sections: [{ heading: "Result", items: ["APPROVE (0 Blockers, 0 Majors, 5 Minors)"] }], proof: [".cto-memory/reports/bar-raiser-c001-round-2.md"] } }
       ]
@@ -433,7 +433,7 @@ window.__CTO_SUMMARY_I18N__ = {
           title: "Два тест-раннера, Playwright и Bar-Raiser Раунд 2",
           summary: "31/31 файлов Vitest (339 тестов), 25/25 тестов node --test, сборка tsc -b + vite build, живой Playwright E2E, проверка Locale & NL Hygiene и Zero-Context Bar-Raiser Раунд 2: APPROVE (0 Блокеров, 0 Мажоров, 5 Миноров).",
           sections: [
-            { heading: "Правила AGENTS.md", items: ["worker/ и src/scene/* без изменений", "0 новых runtime-зависимостей", "8/8 правил rulesMatrix + проверка Locale & NL Hygiene пройдены"] }
+            { heading: "Правила AGENTS.md", items: ["worker/ и src/scene/* без изменений", "0 новых runtime-зависимостей", "8/8 правил rulesMatrix + DRY/SOLID/DIP и Locale & NL Hygiene пройдены"] }
           ],
           proof: [".cto-memory/reports/bar-raiser-c001-round-2.md", ".cto-memory/reports/e2e-evidence.json"]
         }
@@ -474,7 +474,7 @@ window.__CTO_SUMMARY_I18N__ = {
             info: {
               eyebrow: "Независимый аудит",
               title: "Раунд 2 пройден без блокеров и мажоров",
-              summary: "Внешний Bar-Raiser без контекста .cto-memory/ проверил дифф main..1b3068a и выдал APPROVE (0 Блокеров, 0 Мажоров, 5 миноров на будущее).",
+              summary: "Внешний Bar-Raiser без контекста .cto-memory/ проверил дифф main..404c17e и выдал APPROVE (0 Блокеров, 0 Мажоров, 5 миноров на будущее).",
               sections: [{ heading: "Топ рисков (Watchlist)", items: ["[P2] Проверка expectedEpoch внутри транзакции FactStore.addMany", "[P2] Очистка флагов g/y во внешних locale-паках", "[P2] Проброс опционального textPolicy в createMemoryServer"] }],
               proof: [".cto-memory/reports/bar-raiser-c001-round-2.md"]
             }
@@ -717,7 +717,7 @@ window.__CTO_SUMMARY_I18N__ = {
         ],
         breakdown: [
           { phase: "G-2 Спека, ADR и план", minutes: 14, duration: "14 мин", points: "4 pts", info: { eyebrow: "G-2", title: "Фиксация дизайна C-001", summary: "Тикеты T-022..T-025 (SPEC, ADR-001 про SQLite, контракты, план TG-3 и P1–P3).", sections: [{ heading: "Артефакты", items: ["docs/SPEC.md", "docs/ARCHITECTURE.md", "verification-plan.json"] }], proof: [".cto-memory/reports/ledger.json"] } },
-          { phase: "G-3 Реализация", minutes: 33, duration: "33 мин", points: "11 pts", info: { eyebrow: "G-3", title: "SQLite-бэкенд и UI ?parent", summary: "Тикеты T-026..T-031 выполнены и проверены.", sections: [{ heading: "Артефакты", items: ["server/store.mjs", "server/textPolicy.mjs", "server/telemetry.mjs", "src/Parent.tsx"] }], proof: [".cto-memory/reports/ledger.json"] } },
+          { phase: "G-3 Реализация", minutes: 33, duration: "33 мин", points: "11 pts", info: { eyebrow: "G-3", title: "SQLite-бэкенд и UI ?parent", summary: "Тикеты T-026..T-031 выполнены и проверены.", sections: [{ heading: "Артефакты", items: ["server/store.mjs", "server/textPolicy.mjs", "server/telemetry.mjs", "src/lib/memoryClient.ts", "src/Parent.tsx"] }], proof: [".cto-memory/reports/ledger.json"] } },
           { phase: "G-4 E2E, аудит и ревью", minutes: 17, duration: "17 мин", points: "4 pts", info: { eyebrow: "G-4", title: "Верификация", summary: "Тикеты T-032..T-035 закрыты (40/40 проверок check-gate).", sections: [{ heading: "Артефакты", items: ["e2e-evidence.json", "security-report.md", "review-report.md"] }], proof: [".cto-memory/reports/e2e-report.md"] } },
           { phase: "G-5 Bar-Raiser и пакет", minutes: 10, duration: "10 мин", points: "2 pts", info: { eyebrow: "G-5", title: "Независимая приёмка", summary: "Zero-Context Bar-Raiser Раунд 2: APPROVE (0 Блокеров, 0 Мажоров, 5 Миноров).", sections: [{ heading: "Артефакты", items: ["Отчёт bar-raiser-c001-round-2.md", "Итоговая сводка cto-summary.html"] }], proof: [".cto-memory/reports/bar-raiser-c001-round-2.md"] } }
         ]
@@ -730,7 +730,7 @@ window.__CTO_SUMMARY_I18N__ = {
         steps: [
           { id: "G-1", name: "Базовый ATL", summary: "ПРОЙДЕН (035d0b1)", info: { eyebrow: "G-1", title: "ATL", summary: "6 инвариантов ATL зафиксированы.", sections: [{ heading: "Итог", items: ["ПРОЙДЕН"] }], proof: ["src/architecture.test.ts"] } },
           { id: "G-2", name: "Дизайн C-001 и P1–P3", summary: "ПРОЙДЕН (HITL-9192/1224)", info: { eyebrow: "G-2", title: "Дизайн и ADR-001", summary: "Утверждены SQLite, erasureEpoch, TelemetrySink, TG-3 и P1–P3.", sections: [{ heading: "Итог", items: ["ПРОЙДЕН (32/32)"] }], proof: ["docs/SPEC.md", "docs/ARCHITECTURE.md"] } },
-          { id: "G-3", name: "Сборка C-001", summary: "ПРОЙДЕН (1b3068a)", info: { eyebrow: "G-3", title: "Реализация", summary: "339 Vitest + 25 node --test + tsc -b + TextPolicy без ошибок.", sections: [{ heading: "Итог", items: ["ПРОЙДЕН (32/32)"] }], proof: ["server/store.mjs", "src/Parent.tsx"] } },
+          { id: "G-3", name: "Сборка C-001", summary: "ПРОЙДЕН (404c17e)", info: { eyebrow: "G-3", title: "Реализация", summary: "339 Vitest + 25 node --test + tsc -b + TextPolicy и DRY/SOLID/DIP рефакторинг без ошибок.", sections: [{ heading: "Итог", items: ["ПРОЙДЕН (32/32)"] }], proof: ["server/store.mjs", "src/Parent.tsx"] } },
           { id: "G-4", name: "Playwright и аудит", summary: "ПРОЙДЕН (41/41)", info: { eyebrow: "G-4", title: "Приёмка", summary: "Светлая/тёмная темы Playwright, безопасность и код-ревью чистые.", sections: [{ heading: "Итог", items: ["ПРОЙДЕН (40/40)"] }], proof: [".cto-memory/reports/e2e-report.md"] } },
           { id: "G-5", name: "Bar-Raiser и релиз", summary: "APPROVE (0 B / 0 M)", info: { eyebrow: "G-5", title: "Финальный гейт", summary: "Zero-Context Bar-Raiser Раунд 2 утвердил; ожидает подписи CTO и выноса Delivery Pack в reports/child-memory.", sections: [{ heading: "Итог", items: ["APPROVE (0 Блокеров, 0 Мажоров, 5 Миноров)"] }], proof: [".cto-memory/reports/bar-raiser-c001-round-2.md"] } }
         ]

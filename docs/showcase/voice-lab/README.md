@@ -1,16 +1,16 @@
-# CTO Delivery Pack — voice-lab (`C-001-1b3068a`)
+# CTO Delivery Pack — voice-lab (`C-001-404c17e`)
 
 > **Offline Interactive Viewing:** GitHub displays `.html` files as source code. After `git clone` or unzipping this archive, open [`index.html`](./index.html) locally in any browser for interactive dashboards (`Executive Summary`, `Glass-Box Journal`, `Ticket Ledger`, `HITL Questionnaires`, and `UI Mockups`).
 
 | Field | Value |
 |---|---|
 | **Project** | voice-lab |
-| **Run ID** | `C-001-1b3068a` |
-| **Branch / Commit** | `cto/g1-baseline` @ `1b3068a` |
+| **Run ID** | `C-001-404c17e` |
+| **Branch / Commit** | `cto/g1-baseline` @ `404c17e` |
 | **Governance Track** | Track B |
 | **Tickets** | 41 / 49 DONE |
-| **Glass-Box Journal Entries** | 42 |
-| **Exported At** | 2026-12-10T18:57:42.853Z |
+| **Glass-Box Journal Entries** | 43 |
+| **Exported At** | 2026-12-10T19:08:27.286Z |
 
 ## Stage-Gate Status
 
